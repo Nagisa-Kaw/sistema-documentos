@@ -29,3 +29,12 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.swp
+
+# .NET and Visual Studio generated files
+**/bin/
+**/obj/
+**/.vs/
+*.user
+
+# Local configuration and credentials
+**/secrets.json

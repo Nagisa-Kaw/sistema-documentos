@@ -100,6 +100,7 @@ Para mantener compatibilidad entre Entity Framework Core y el proveedor de MySQL
 Pomelo.EntityFrameworkCore.MySql       9.0.0
 Microsoft.EntityFrameworkCore.Design   9.0.0
 Microsoft.EntityFrameworkCore.Tools    9.0.0
+Microsoft.AspNetCore.Identity.EntityFrameworkCore 9.0.0
 ```
 
 Aunque la aplicación utiliza .NET 10, los paquetes relacionados con Entity Framework se mantienen actualmente en la familia 9.0 para alinearlos con `Pomelo.EntityFrameworkCore.MySql 9.0.0`.
@@ -121,29 +122,39 @@ Hasta este punto está completado:
 - [x] Pomelo para MySQL instalado.
 - [x] Entity Framework Core Design instalado.
 - [x] Entity Framework Core Tools instalado.
-- [ ] Configurar cadena de conexión de forma segura.
-- [ ] Crear `DbContext`.
-- [ ] Diseñar las primeras entidades/tablas.
-- [ ] Crear primera migración de Entity Framework.
-- [ ] Aplicar migración a MySQL.
-- [ ] Comprobar comunicación API -> MySQL.
+- [x] Configurar cadena de conexión de forma segura mediante User Secrets.
+- [x] Crear y registrar `ApplicationDbContext`.
+- [x] Crear la entidad inicial `ApplicationUser` con ASP.NET Core Identity.
+- [x] Crear la primera migración de Entity Framework (`InitialIdentity`).
+- [x] Aplicar la migración a MySQL.
+- [x] Comprobar comunicación API -> MySQL.
 - [ ] Implementar autenticación y roles.
 
-## 7. Próximo paso
+## 7. Esquema inicial de identidad
 
-El siguiente paso del equipo es conectar `SistemaDocumentos.Api` con la base `sistema_documentos`.
+La API ahora usa ASP.NET Core Identity como base para usuarios y roles. La migración `InitialIdentity` creó las tablas estándar de Identity en `sistema_documentos`, incluidas `AspNetUsers`, `AspNetRoles`, sus relaciones, claims, tokens y el historial de migraciones.
+
+El código fuente de la API se integra en el monorepo en:
+
+```text
+backend/SistemaDocumentos.Api/
+```
+
+Las contraseñas de MySQL siguen siendo locales: se cargan desde User Secrets y nunca se incluyen en el repositorio.
+
+## 8. Próximo paso
+
+El siguiente paso del equipo es implementar el acceso autenticado a la API.
 
 La secuencia prevista es:
 
-1. Configurar la cadena de conexión sin publicar contraseñas.
-2. Crear el `ApplicationDbContext`.
-3. Crear las entidades iniciales.
-4. Registrar Entity Framework y MySQL en `Program.cs`.
-5. Crear la primera migración.
-6. Ejecutar la migración contra MySQL.
-7. Verificar desde MySQL Workbench que las tablas fueron creadas correctamente.
+1. Configurar JWT mediante valores locales seguros.
+2. Crear endpoints de registro e inicio de sesión.
+3. Crear y asignar los roles iniciales.
+4. Proteger los endpoints que requieran autenticación.
+5. Probar el flujo desde OpenAPI o Postman.
 
-## 8. Importante para el equipo
+## 9. Importante para el equipo
 
 No subir al repositorio:
 

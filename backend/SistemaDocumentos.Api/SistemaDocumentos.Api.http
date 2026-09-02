@@ -1,0 +1,6 @@
+@SistemaDocumentos.Api_HostAddress = http://localhost:5139
+
+GET {{SistemaDocumentos.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
