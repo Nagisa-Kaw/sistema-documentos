@@ -1,0 +1,160 @@
+# Avance de desarrollo y configuración del entorno
+
+Este documento registra los pasos realizados durante la configuración inicial del proyecto para que todos los integrantes del equipo puedan conocer el estado actual, reproducir el entorno y continuar trabajando sobre la misma base.
+
+> Rama de integración utilizada: `develop`.
+
+## 1. Stack confirmado
+
+Se decidió utilizar:
+
+- Backend/API: C# con ASP.NET Core Web API.
+- Framework del proyecto: .NET 10.0 LTS.
+- ORM: Entity Framework Core.
+- Base de datos: MySQL Server.
+- Administración de base de datos: MySQL Workbench.
+- Frontend web: React + Vite + TypeScript.
+- Editor visual: Fabric.js.
+- Aplicación móvil: React Native + Expo + TypeScript.
+- Excel: ClosedXML.
+- PDF: QuestPDF.
+- QR: QRCoder.
+
+La descripción completa del stack se encuentra en `docs/STACK.md`.
+
+## 2. Creación inicial del backend en Visual Studio
+
+Se creó un proyecto ASP.NET Core Web API con el nombre:
+
+```text
+SistemaDocumentos.Api
+```
+
+Configuración seleccionada al crear el proyecto:
+
+- Framework: `.NET 10.0 (Compatibilidad a largo plazo)`.
+- Autenticación: Ninguno por el momento.
+- HTTPS: habilitado.
+- Compatibilidad con contenedores: deshabilitada inicialmente.
+- OpenAPI: habilitado.
+- Instrucciones de nivel superior: habilitadas (no se marcó la opción para desactivarlas).
+- Controladores: habilitados.
+- Aspire: deshabilitado.
+
+La autenticación definitiva se implementará posteriormente con ASP.NET Core Identity y JWT.
+
+## 3. Primera ejecución de la API
+
+Se ejecutó el proyecto desde Visual Studio y se instaló/confió en el certificado HTTPS de desarrollo de ASP.NET Core para `localhost`.
+
+La aplicación inició correctamente en el entorno Development y quedó escuchando localmente en:
+
+```text
+https://localhost:7005
+http://localhost:5139
+```
+
+Estos puertos corresponden al entorno local actual y pueden ser diferentes en las computadoras de otros integrantes.
+
+La especificación OpenAPI se comprobó correctamente mediante:
+
+```text
+https://localhost:7005/openapi/v1.json
+```
+
+Por el momento no se agregó Swagger UI. OpenAPI funciona correctamente y la interfaz visual podrá incorporarse posteriormente si resulta necesaria.
+
+## 4. Configuración inicial de MySQL
+
+En MySQL Workbench se configuró una conexión local con los siguientes parámetros generales:
+
+```text
+Hostname: 127.0.0.1
+Port: 3306
+Username: root
+```
+
+Cada integrante debe utilizar su propia contraseña local de MySQL. Las contraseñas NO deben agregarse a GitHub.
+
+Se creó la base de datos principal mediante:
+
+```sql
+CREATE DATABASE sistema_documentos
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+```
+
+Se verificó su creación mediante:
+
+```sql
+SHOW DATABASES;
+```
+
+La base `sistema_documentos` fue creada correctamente. En este punto todavía no se han creado las tablas del sistema.
+
+## 5. Entity Framework Core y proveedor MySQL
+
+Para mantener compatibilidad entre Entity Framework Core y el proveedor de MySQL, se instalaron las siguientes versiones en `SistemaDocumentos.Api`:
+
+```text
+Pomelo.EntityFrameworkCore.MySql       9.0.0
+Microsoft.EntityFrameworkCore.Design   9.0.0
+Microsoft.EntityFrameworkCore.Tools    9.0.0
+```
+
+Aunque la aplicación utiliza .NET 10, los paquetes relacionados con Entity Framework se mantienen actualmente en la familia 9.0 para alinearlos con `Pomelo.EntityFrameworkCore.MySql 9.0.0`.
+
+No se deben actualizar individualmente estos paquetes a EF Core 10 sin verificar primero la compatibilidad del proveedor de MySQL.
+
+## 6. Estado actual
+
+Hasta este punto está completado:
+
+- [x] Definición del stack tecnológico.
+- [x] Creación del proyecto ASP.NET Core Web API.
+- [x] Configuración del proyecto en .NET 10 LTS.
+- [x] Primera compilación y ejecución correcta.
+- [x] Certificado HTTPS local configurado.
+- [x] OpenAPI funcionando.
+- [x] MySQL Server accesible desde MySQL Workbench.
+- [x] Base `sistema_documentos` creada.
+- [x] Pomelo para MySQL instalado.
+- [x] Entity Framework Core Design instalado.
+- [x] Entity Framework Core Tools instalado.
+- [ ] Configurar cadena de conexión de forma segura.
+- [ ] Crear `DbContext`.
+- [ ] Diseñar las primeras entidades/tablas.
+- [ ] Crear primera migración de Entity Framework.
+- [ ] Aplicar migración a MySQL.
+- [ ] Comprobar comunicación API -> MySQL.
+- [ ] Implementar autenticación y roles.
+
+## 7. Próximo paso
+
+El siguiente paso del equipo es conectar `SistemaDocumentos.Api` con la base `sistema_documentos`.
+
+La secuencia prevista es:
+
+1. Configurar la cadena de conexión sin publicar contraseñas.
+2. Crear el `ApplicationDbContext`.
+3. Crear las entidades iniciales.
+4. Registrar Entity Framework y MySQL en `Program.cs`.
+5. Crear la primera migración.
+6. Ejecutar la migración contra MySQL.
+7. Verificar desde MySQL Workbench que las tablas fueron creadas correctamente.
+
+## 8. Importante para el equipo
+
+No subir al repositorio:
+
+- Contraseñas de MySQL.
+- Tokens JWT.
+- Secretos de desarrollo.
+- Archivos `.env` con credenciales.
+- Cualquier llave o credencial personal.
+
+Los valores sensibles se configurarán mediante mecanismos locales/seguros y se documentarán utilizando ejemplos sin credenciales reales.
+
+---
+
+Este archivo debe actualizarse conforme avance la configuración técnica para que `develop` mantenga un registro comprensible del estado del proyecto.
