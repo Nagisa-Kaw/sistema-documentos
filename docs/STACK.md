@@ -1,6 +1,6 @@
 # Stack tecnológico
 
-Este proyecto utilizará un stack basado principalmente en TypeScript para reducir la complejidad entre frontend, backend y aplicación móvil.
+El proyecto utilizará C# y ASP.NET Core para el backend, MySQL como base de datos y React/TypeScript para las interfaces. El objetivo es mantener una arquitectura clara, con tecnologías conocidas por el equipo y adecuadas para los requerimientos del sistema.
 
 ## Frontend web
 - React
@@ -9,38 +9,68 @@ Este proyecto utilizará un stack basado principalmente en TypeScript para reduc
 - Fabric.js para el editor visual tipo Canva
 
 ## Backend / API
-- Node.js
-- NestJS
-- TypeScript
-- JWT para autenticación
-- bcrypt para contraseñas
+- C#
+- ASP.NET Core Web API
+- Entity Framework Core
+- ASP.NET Core Identity
+- JWT para autenticación y autorización
 
 ## Base de datos
-- PostgreSQL
-- Prisma ORM
+- MySQL Server
+- MySQL Workbench para diseño, administración y consulta de la base de datos
+- Entity Framework Core como ORM
+- Proveedor de MySQL para Entity Framework Core
 
 ## Aplicación móvil
 - React Native
 - Expo
+- TypeScript
 
 ## Generación y procesamiento
-- SheetJS (`xlsx`) para importación de Excel
-- `qrcode` para códigos QR
-- `pdf-lib` como primera opción para generación/manipulación de PDF
-- Puppeteer se evaluará cuando sea necesario renderizar documentos complejos desde HTML
+- ClosedXML para importación y exportación de archivos Excel
+- QRCoder para generación de códigos QR
+- QuestPDF como primera opción para generación de documentos PDF
+- Fabric.js en web para composición y edición visual de plantillas
 
-## Infraestructura de desarrollo
-- Docker Desktop
-- Docker Compose para PostgreSQL y servicios auxiliares
+## Infraestructura y herramientas de desarrollo
+- Visual Studio 2022 para backend C# / ASP.NET Core
+- Visual Studio Code para frontend y aplicación móvil
+- .NET SDK
+- Node.js LTS
+- MySQL Server
+- MySQL Workbench
 - Git y GitHub
 - GitHub Desktop recomendado para integrantes nuevos en Git
-- Visual Studio Code
-- DBeaver o Prisma Studio para revisar la base de datos
+- Postman o Swagger/OpenAPI para probar la API
+- Docker Desktop opcional; podrá utilizarse posteriormente para estandarizar servicios del proyecto
 
-## Flujo de integración
-- `main`: versión estable
-- `develop`: integración del equipo
-- `feature/*`: trabajo individual por funcionalidad
+## Arquitectura general
+
+```text
+React Web
+    |
+    | REST API / JSON
+    v
+ASP.NET Core Web API -------- MySQL
+    |                           ^
+    | Entity Framework Core ----|
+    |
+    +-- Identity / JWT
+    +-- ClosedXML (Excel)
+    +-- QuestPDF (PDF)
+    +-- QRCoder (QR)
+    |
+    ^
+    | REST API / JSON
+    |
+React Native / Expo
+```
+
+## Flujo de integración en GitHub
+- `main`: versión estable.
+- `develop`: integración del equipo.
+- `feature/*`: trabajo individual por funcionalidad.
+- Los cambios se integrarán mediante Pull Requests.
 
 ## Objetivo del MVP
 El primer entregable funcional debe permitir:
@@ -53,7 +83,11 @@ El primer entregable funcional debe permitir:
 6. Generar el documento en PDF.
 7. Asignar un folio único.
 8. Generar un QR único.
-9. Registrar el documento en PostgreSQL.
+9. Registrar el documento en MySQL.
 10. Validarlo mediante una página pública.
 
-Las funciones avanzadas del editor, historial completo, generación a gran escala, PDF como plantilla base y estadísticas avanzadas se implementarán progresivamente después de tener completo este flujo de punta a punta.
+## Funciones posteriores al MVP
+Después de completar el flujo principal se incorporarán progresivamente las funciones avanzadas del editor, historial de versiones, cambio masivo de firmantes, generación a gran escala, PDF como plantilla base, estadísticas avanzadas y demás requerimientos.
+
+## Decisión tecnológica
+Se descarta para este proyecto la propuesta inicial de NestJS + PostgreSQL + Prisma. La implementación oficial partirá de ASP.NET Core + Entity Framework Core + MySQL.
