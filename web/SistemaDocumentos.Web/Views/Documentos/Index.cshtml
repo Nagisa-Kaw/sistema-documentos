@@ -1,0 +1,314 @@
+﻿@{
+    ViewData["Title"] = "Documentos";
+}
+
+<div class="content-card">
+
+    <div class="documents-header">
+
+        <div>
+            <h3>Gestión de documentos</h3>
+
+            <p class="text-muted mb-0">
+                Consulta y administra los documentos generados por el sistema.
+            </p>
+        </div>
+
+        <button class="btn btn-primary"
+                type="button"
+                data-bs-toggle="modal"
+                data-bs-target="#nuevoDocumentoModal">
+
+            <i class="fa-solid fa-plus"></i>
+            Nuevo documento
+
+        </button>
+
+    </div>
+
+    <div class="documents-filters">
+
+        <div class="search-box">
+
+            <i class="fa-solid fa-magnifying-glass"></i>
+
+            <input type="text"
+                   class="form-control"
+                   placeholder="Buscar por folio, propietario o tipo..." />
+
+        </div>
+
+        <select class="form-select">
+
+            <option selected>Todos los estados</option>
+            <option>Vigente</option>
+            <option>Vencido</option>
+            <option>Cancelado</option>
+
+        </select>
+
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="table align-middle documents-table">
+
+            <thead>
+
+                <tr>
+                    <th>Folio</th>
+                    <th>Tipo</th>
+                    <th>Propietario</th>
+                    <th>Fecha de emisión</th>
+                    <th>Vigencia</th>
+                    <th>Estado</th>
+                    <th class="text-end">Acciones</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                <tr>
+
+                    <td>DOC-000128</td>
+                    <td>Constancia</td>
+                    <td>Juan Pérez</td>
+                    <td>03/09/2026</td>
+                    <td>03/09/2027</td>
+
+                    <td>
+                        <span class="status-badge status-active">
+                            Vigente
+                        </span>
+                    </td>
+
+                    <td class="text-end">
+
+                        <button class="action-button" title="Ver">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+
+                        <button class="action-button" title="Descargar">
+                            <i class="fa-solid fa-download"></i>
+                        </button>
+
+                        <button class="action-button" title="Código QR">
+                            <i class="fa-solid fa-qrcode"></i>
+                        </button>
+
+                    </td>
+
+                </tr>
+
+                <tr>
+
+                    <td>DOC-000127</td>
+                    <td>Certificado</td>
+                    <td>María González</td>
+                    <td>01/09/2026</td>
+                    <td>01/09/2027</td>
+
+                    <td>
+                        <span class="status-badge status-active">
+                            Vigente
+                        </span>
+                    </td>
+
+                    <td class="text-end">
+
+                        <button class="action-button">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+
+                        <button class="action-button">
+                            <i class="fa-solid fa-download"></i>
+                        </button>
+
+                        <button class="action-button">
+                            <i class="fa-solid fa-qrcode"></i>
+                        </button>
+
+                    </td>
+
+                </tr>
+
+                <tr>
+
+                    <td>DOC-000126</td>
+                    <td>Constancia</td>
+                    <td>Carlos Ramírez</td>
+                    <td>25/08/2025</td>
+                    <td>25/08/2026</td>
+
+                    <td>
+                        <span class="status-badge status-expired">
+                            Vencido
+                        </span>
+                    </td>
+
+                    <td class="text-end">
+
+                        <button class="action-button">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+
+                        <button class="action-button">
+                            <i class="fa-solid fa-download"></i>
+                        </button>
+
+                        <button class="action-button">
+                            <i class="fa-solid fa-qrcode"></i>
+                        </button>
+
+                    </td>
+
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+
+<!-- MODAL NUEVO DOCUMENTO -->
+
+<div class="modal fade"
+     id="nuevoDocumentoModal"
+     tabindex="-1"
+     aria-labelledby="nuevoDocumentoModalLabel"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+
+        <div class="modal-content">
+
+            <div class="modal-header">
+
+                <div>
+
+                    <h5 class="modal-title"
+                        id="nuevoDocumentoModalLabel">
+                        Nuevo documento
+                    </h5>
+
+                    <small class="text-muted">
+                        Registra la información inicial del documento.
+                    </small>
+
+                </div>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Cerrar">
+                </button>
+
+            </div>
+
+            <div class="modal-body">
+
+                <form>
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                Tipo de documento
+                            </label>
+
+                            <select class="form-select">
+
+                                <option selected disabled>
+                                    Selecciona un tipo
+                                </option>
+
+                                <option>Constancia</option>
+                                <option>Certificado</option>
+                                <option>Reconocimiento</option>
+                                <option>Oficio</option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                Propietario
+                            </label>
+
+                            <input type="text"
+                                   class="form-control"
+                                   placeholder="Nombre del propietario" />
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                Fecha de emisión
+                            </label>
+
+                            <input type="date"
+                                   class="form-control" />
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                Fecha de vigencia
+                            </label>
+
+                            <input type="date"
+                                   class="form-control" />
+
+                        </div>
+
+                        <div class="col-12">
+
+                            <label class="form-label">
+                                Observaciones
+                            </label>
+
+                            <textarea class="form-control"
+                                      rows="4"
+                                      placeholder="Observaciones opcionales">
+                            </textarea>
+
+                        </div>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+            <div class="modal-footer">
+
+                <button type="button"
+                        class="btn btn-light"
+                        data-bs-dismiss="modal">
+                    Cancelar
+                </button>
+
+                <button type="button"
+                        class="btn btn-primary">
+
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    Guardar documento
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>

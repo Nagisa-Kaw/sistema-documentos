@@ -1,0 +1,155 @@
+﻿@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>@ViewData["Title"] - Sistema de Documentos</title>
+
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/SistemaDocumentos.Web.styles.css" asp-append-version="true" />
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <aside class="sidebar">
+
+            <div class="sidebar-header">
+
+                <div class="sidebar-logo">
+                    <i class="fa-solid fa-file-shield"></i>
+                </div>
+
+                <div>
+                    <h2>SistemaDocs</h2>
+                    <span>Gestión documental</span>
+                </div>
+
+            </div>
+
+            <nav class="sidebar-nav">
+
+                <a class="sidebar-link @(currentController == "Home" ? "active" : "")"
+                   asp-controller="Home"
+                   asp-action="Index">
+
+                    <i class="fa-solid fa-house"></i>
+                    <span>Dashboard</span>
+
+                </a>
+
+                <a class="sidebar-link @(currentController == "Documentos" ? "active" : "")"
+                   asp-controller="Documentos"
+                   asp-action="Index">
+
+                    <i class="fa-solid fa-file-lines"></i>
+                    <span>Documentos</span>
+
+                </a>
+
+                <a class="sidebar-link @(currentController == "Usuarios" ? "active" : "")"
+                   asp-controller="Usuarios"
+                   asp-action="Index">
+
+                    <i class="fa-solid fa-users"></i>
+                    <span>Usuarios</span>
+
+                </a>
+
+                <a class="sidebar-link @(currentController == "Validacion" ? "active" : "")"
+                   asp-controller="Validacion"
+                   asp-action="Index">
+
+                    <i class="fa-solid fa-qrcode"></i>
+                    <span>Validación QR</span>
+
+                </a>
+
+                <a class="sidebar-link"
+                   asp-controller="Home"
+                   asp-action="Privacy">
+
+                    <i class="fa-solid fa-gear"></i>
+                    <span>Configuración</span>
+
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+
+                <div class="user-mini-profile">
+
+                    <div class="user-avatar">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+
+                    <div>
+                        <strong>Administrador</strong>
+                        <span>admin@sistema.com</span>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </aside>
+
+        <div class="main-wrapper">
+
+            <header class="topbar">
+
+                <div>
+                    <h1>@ViewData["Title"]</h1>
+                    <p>Panel administrativo del sistema</p>
+                </div>
+
+                <div class="topbar-actions">
+
+                    <button class="topbar-button" type="button">
+                        <i class="fa-regular fa-bell"></i>
+                    </button>
+
+                    <div class="topbar-user">
+
+                        <div class="topbar-user-icon">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+
+                        <div>
+                            <strong>Administrador</strong>
+                            <span>Administrador del sistema</span>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </header>
+
+            <main class="main-content">
+                @RenderBody()
+            </main>
+
+        </div>
+
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+
+</body>
+</html>
