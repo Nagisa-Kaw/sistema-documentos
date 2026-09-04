@@ -1188,6 +1188,77 @@ body {
     min-width: 0;
 }
 
+.template-canvas-options {
+    margin-left: auto;
+}
+
+.template-canvas-options .editor-icon-button.is-active {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.template-selection-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 52px;
+    margin-top: 12px;
+    padding: 8px 14px;
+    border: 1px solid #dbeafe;
+    border-radius: 12px;
+    background: #f8fbff;
+}
+
+.template-selection-toolbar[hidden] {
+    display: none;
+}
+
+.template-selection-toolbar-heading,
+.template-selection-toolbar-actions,
+.template-context-action-group {
+    display: flex;
+    align-items: center;
+}
+
+.template-selection-toolbar-heading {
+    flex: 0 0 auto;
+    gap: 7px;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.template-selection-toolbar-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.template-context-action-group {
+    gap: 5px;
+}
+
+.template-context-action-group + .template-context-action-group {
+    padding-left: 12px;
+    border-left: 1px solid #dbeafe;
+}
+
+.template-context-action-group > span {
+    margin-right: 2px;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.template-context-action-group .editor-icon-button {
+    width: 30px;
+    height: 30px;
+}
+
 .template-paper-controls label {
     margin: 0 0 0 4px;
     color: #475569;
@@ -1474,6 +1545,7 @@ body {
     display: inline-block;
     flex: 0 0 auto;
     line-height: 0;
+    position: relative;
     background: #ffffff;
     box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
 }
@@ -1484,6 +1556,45 @@ body {
 
 .template-canvas-frame canvas {
     display: block;
+}
+
+.template-canvas-overlay {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.template-canvas-overlay.is-grid-visible {
+    background-image:
+        linear-gradient(to right, rgba(100, 116, 139, 0.13) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(100, 116, 139, 0.13) 1px, transparent 1px);
+    background-size: var(--template-grid-size, 18px) var(--template-grid-size, 18px);
+}
+
+.template-alignment-guide {
+    position: absolute;
+    z-index: 1;
+    background: rgba(37, 99, 235, 0.68);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.56);
+}
+
+.template-alignment-guide.is-center {
+    background: rgba(59, 130, 246, 0.3);
+    box-shadow: none;
+}
+
+.template-alignment-guide.is-vertical {
+    top: 0;
+    bottom: 0;
+    width: 1px;
+}
+
+.template-alignment-guide.is-horizontal {
+    right: 0;
+    left: 0;
+    height: 1px;
 }
 
 .template-editor-status {
@@ -1738,6 +1849,18 @@ body {
     color: #2563eb;
 }
 
+.template-layer-item.is-group .template-layer-icon {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
+.template-layer-group-count {
+    margin-left: 4px;
+    color: #7c3aed;
+    font-size: 10px;
+    font-weight: 700;
+}
+
 .template-layer-visibility {
     display: inline-flex;
     width: 32px;
@@ -1808,6 +1931,19 @@ body {
     .template-paper-controls {
         width: 100%;
         flex-wrap: wrap;
+    }
+
+    .template-canvas-options {
+        margin-left: 0;
+    }
+
+    .template-selection-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .template-selection-toolbar-actions {
+        justify-content: flex-start;
     }
 
     .template-editor-workspace {
@@ -1884,6 +2020,19 @@ body {
     .template-paper-controls {
         width: 100%;
         flex-wrap: wrap;
+    }
+
+    .template-selection-toolbar {
+        padding: 10px;
+    }
+
+    .template-selection-toolbar-actions {
+        width: 100%;
+        gap: 8px;
+    }
+
+    .template-context-action-group + .template-context-action-group {
+        padding-left: 8px;
     }
 
     .template-editor-workspace {

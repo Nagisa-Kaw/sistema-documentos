@@ -71,6 +71,66 @@
                 <i class="fa-solid fa-plus"></i>
             </button>
         </div>
+
+        <div class="template-toolbar-group template-canvas-options" aria-label="Ayudas del lienzo">
+            <button class="editor-icon-button" id="toggleGrid" type="button" title="Mostrar cuadrícula" aria-label="Mostrar cuadrícula" aria-pressed="false">
+                <i class="fa-solid fa-border-all"></i>
+            </button>
+            <button class="editor-icon-button is-active" id="toggleSnapping" type="button" title="Desactivar alineación automática" aria-label="Desactivar alineación automática" aria-pressed="true">
+                <i class="fa-solid fa-magnet"></i>
+            </button>
+        </div>
+    </section>
+
+    <section class="template-selection-toolbar" id="selectionToolbar" aria-label="Herramientas de selección" hidden>
+        <div class="template-selection-toolbar-heading">
+            <i class="fa-solid fa-object-group"></i>
+            <span id="selectionToolbarLabel">Selección</span>
+        </div>
+
+        <div class="template-selection-toolbar-actions">
+            <div class="template-context-action-group" aria-label="Alineación">
+                <span>Alinear</span>
+                <button class="editor-icon-button" id="alignLeft" type="button" title="Alinear a la izquierda" aria-label="Alinear a la izquierda">
+                    <i class="fa-solid fa-align-left"></i>
+                </button>
+                <button class="editor-icon-button" id="alignCenterHorizontal" type="button" title="Centrar horizontalmente" aria-label="Centrar horizontalmente">
+                    <i class="fa-solid fa-align-center"></i>
+                </button>
+                <button class="editor-icon-button" id="alignRight" type="button" title="Alinear a la derecha" aria-label="Alinear a la derecha">
+                    <i class="fa-solid fa-align-right"></i>
+                </button>
+                <button class="editor-icon-button" id="alignTop" type="button" title="Alinear arriba" aria-label="Alinear arriba">
+                    <i class="fa-solid fa-arrow-up"></i>
+                </button>
+                <button class="editor-icon-button" id="alignCenterVertical" type="button" title="Centrar verticalmente" aria-label="Centrar verticalmente">
+                    <i class="fa-solid fa-arrows-up-down"></i>
+                </button>
+                <button class="editor-icon-button" id="alignBottom" type="button" title="Alinear abajo" aria-label="Alinear abajo">
+                    <i class="fa-solid fa-arrow-down"></i>
+                </button>
+            </div>
+
+            <div class="template-context-action-group" aria-label="Distribución">
+                <span>Distribuir</span>
+                <button class="editor-icon-button" id="distributeHorizontal" type="button" title="Distribuir horizontalmente" aria-label="Distribuir horizontalmente">
+                    <i class="fa-solid fa-arrows-left-right-to-line"></i>
+                </button>
+                <button class="editor-icon-button" id="distributeVertical" type="button" title="Distribuir verticalmente" aria-label="Distribuir verticalmente">
+                    <i class="fa-solid fa-arrows-up-down-to-line"></i>
+                </button>
+            </div>
+
+            <div class="template-context-action-group" aria-label="Agrupación">
+                <span>Grupo</span>
+                <button class="editor-icon-button" id="groupSelection" type="button" title="Agrupar selección" aria-label="Agrupar selección">
+                    <i class="fa-solid fa-object-group"></i>
+                </button>
+                <button class="editor-icon-button" id="ungroupSelection" type="button" title="Desagrupar selección" aria-label="Desagrupar selección">
+                    <i class="fa-solid fa-object-ungroup"></i>
+                </button>
+            </div>
+        </div>
     </section>
 
     <div class="template-editor-workspace">
@@ -118,7 +178,7 @@
 
             <div class="template-future-note">
                 <i class="fa-solid fa-wand-magic-sparkles"></i>
-                <p>En próximas fases: firmas, guías, agrupación e importación de PDF.</p>
+                <p>En próximas fases: firmas, capas avanzadas e importación de PDF.</p>
             </div>
 
             <input id="imageUpload" type="file" accept="image/png,image/jpeg,image/webp" hidden />
@@ -137,6 +197,7 @@
             <div class="template-canvas-viewport" id="templateCanvasViewport">
                 <div class="template-canvas-frame">
                     <canvas id="templateCanvas" aria-label="Lienzo de edición de plantilla"></canvas>
+                    <div class="template-canvas-overlay" id="templateCanvasOverlay" aria-hidden="true"></div>
                 </div>
             </div>
 

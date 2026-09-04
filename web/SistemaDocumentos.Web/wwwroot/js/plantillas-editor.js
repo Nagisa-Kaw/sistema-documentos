@@ -39,6 +39,23 @@
         const layersList = document.getElementById("layersList");
         const layersEmpty = document.getElementById("layersEmpty");
         const layersCount = document.getElementById("layersCount");
+        const canvasOverlay = document.getElementById("templateCanvasOverlay");
+        const toggleGridButton = document.getElementById("toggleGrid");
+        const toggleSnappingButton = document.getElementById("toggleSnapping");
+        const selectionToolbar = document.getElementById("selectionToolbar");
+        const selectionToolbarLabel = document.getElementById("selectionToolbarLabel");
+        const selectionActionButtons = {
+            alignLeft: document.getElementById("alignLeft"),
+            alignCenterHorizontal: document.getElementById("alignCenterHorizontal"),
+            alignRight: document.getElementById("alignRight"),
+            alignTop: document.getElementById("alignTop"),
+            alignCenterVertical: document.getElementById("alignCenterVertical"),
+            alignBottom: document.getElementById("alignBottom"),
+            distributeHorizontal: document.getElementById("distributeHorizontal"),
+            distributeVertical: document.getElementById("distributeVertical"),
+            groupSelection: document.getElementById("groupSelection"),
+            ungroupSelection: document.getElementById("ungroupSelection")
+        };
         const layerActionButtons = {
             bringToFront: document.getElementById("bringToFront"),
             bringForward: document.getElementById("bringForward"),
@@ -92,13 +109,18 @@
             nextPlacementIndex: 0,
             placementDirectionX: 1,
             placementDirectionY: 1,
-            lastPlacement: null
+            lastPlacement: null,
+            showGrid: false,
+            snappingEnabled: true,
+            gridSize: 24,
+            activeGuides: []
         };
 
         const canvas = new fabric.Canvas(canvasElement, {
             backgroundColor: "#ffffff",
             preserveObjectStacking: true,
             selection: true,
+            selectionKey: "shiftKey",
             stopContextMenu: true
         });
 
@@ -115,10 +137,34 @@
             hasType(object, ["IText", "i-text", "Text", "text", "Textbox", "textbox"])
         );
         const isActiveSelection = (object) => hasType(object, ["ActiveSelection", "activeSelection", "active-selection"]);
+        const isGroupObject = (object) => Boolean(
+            object && !isActiveSelection(object) && (
+                object?.data?.kind === "group" || hasType(object, ["Group", "group"])
+            )
+        );
         const isTypingTarget = (target) => ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName);
 
         const getSelectedObject = () => {
             return canvas.getActiveObject() || null;
+        };
+
+        const getSelectionObjects = (selected = getSelectedObject()) => {
+            if (!selected) {
+                return [];
+            }
+
+            return isActiveSelection(selected) ? [...(selected.getObjects?.() || [])] : [selected];
+        };
+
+        const getEditableSelectionObjects = (selected = getSelectedObject()) => {
+            return getSelectionObjects(selected).filter((object) => object && !object.isBackground);
+        };
+
+        const clearTemporaryGuides = () => {
+            if (state.activeGuides.length) {
+                state.activeGuides = [];
+                updateCanvasOverlay();
+            }
         };
 
         const updatePaperSummary = () => {
@@ -149,6 +195,58 @@
             });
         };
 
+        const addOverlayGuide = (orientation, position, isCenter = false) => {
+            if (!canvasOverlay || !Number.isFinite(position)) {
+                return;
+            }
+
+            const guide = document.createElement("span");
+            guide.className = [
+                "template-alignment-guide",
+                `is-${orientation}`,
+                isCenter ? "is-center" : ""
+            ].filter(Boolean).join(" ");
+
+            if (orientation === "vertical") {
+                guide.style.left = `${clamp(position / state.pageWidth, 0, 1) * 100}%`;
+            } else {
+                guide.style.top = `${clamp(position / state.pageHeight, 0, 1) * 100}%`;
+            }
+
+            canvasOverlay.append(guide);
+        };
+
+        const updateCanvasOverlay = () => {
+            if (!canvasOverlay) {
+                return;
+            }
+
+            canvasOverlay.replaceChildren();
+            canvasOverlay.classList.toggle("is-grid-visible", state.showGrid);
+            canvasOverlay.style.setProperty("--template-grid-size", `${Math.max(8, state.gridSize * state.zoom)}px`);
+            addOverlayGuide("vertical", state.pageWidth / 2, true);
+            addOverlayGuide("horizontal", state.pageHeight / 2, true);
+
+            const renderedGuides = new Set();
+            state.activeGuides.forEach((guide) => {
+                const key = `${guide.orientation}-${Math.round(guide.position * 100) / 100}`;
+
+                if (!renderedGuides.has(key)) {
+                    renderedGuides.add(key);
+                    addOverlayGuide(guide.orientation, guide.position);
+                }
+            });
+
+            toggleGridButton?.classList.toggle("is-active", state.showGrid);
+            toggleGridButton?.setAttribute("aria-pressed", String(state.showGrid));
+            toggleGridButton?.setAttribute("title", state.showGrid ? "Ocultar cuadrícula" : "Mostrar cuadrícula");
+            toggleGridButton?.setAttribute("aria-label", state.showGrid ? "Ocultar cuadrícula" : "Mostrar cuadrícula");
+            toggleSnappingButton?.classList.toggle("is-active", state.snappingEnabled);
+            toggleSnappingButton?.setAttribute("aria-pressed", String(state.snappingEnabled));
+            toggleSnappingButton?.setAttribute("title", state.snappingEnabled ? "Desactivar alineación automática" : "Activar alineación automática");
+            toggleSnappingButton?.setAttribute("aria-label", state.snappingEnabled ? "Desactivar alineación automática" : "Activar alineación automática");
+        };
+
         const applyCanvasViewport = () => {
             canvas.setDimensions({
                 width: Math.round(state.pageWidth * state.zoom),
@@ -158,6 +256,7 @@
             canvas.calcOffset();
             canvas.requestRenderAll();
             zoomValue.textContent = `${Math.round(state.zoom * 100)}%`;
+            updateCanvasOverlay();
         };
 
         const applyPageSize = () => {
@@ -310,9 +409,11 @@
         const sendObjectToBack = (object) => moveObjectTo(object, 0);
 
         const createSnapshot = () => JSON.stringify({
-            schemaVersion: 3,
+            schemaVersion: 4,
             format: state.format,
             orientation: state.orientation,
+            showGrid: state.showGrid,
+            snappingEnabled: state.snappingEnabled,
             canvas: canvas.toJSON(["id", "data", "isBackground"]),
             objectMetadata: canvas.getObjects().map((object) => ({
                 id: object.id,
@@ -394,6 +495,10 @@
                 return "background";
             }
 
+            if (isGroupObject(object)) {
+                return "group";
+            }
+
             if (isTextObject(object)) {
                 return /^\{\{[^}]+\}\}$/.test(object.text?.trim() || "") ? "variable" : "text";
             }
@@ -416,6 +521,11 @@
                 return "Imagen";
             }
 
+            if (kind === "group") {
+                const count = object.getObjects?.().length || 0;
+                return `Grupo${count ? ` (${count})` : ""}`;
+            }
+
             return isTextObject(object) ? "Texto" : "Elemento";
         };
 
@@ -428,6 +538,10 @@
 
             if (kind === "image") {
                 return "fa-image";
+            }
+
+            if (kind === "group") {
+                return "fa-object-group";
             }
 
             return kind === "variable" ? "fa-code" : "fa-font";
@@ -445,6 +559,8 @@
             const selected = getSelectedObject();
             const hasSingleObject = Boolean(selected && !isActiveSelection(selected));
             const canOrder = hasSingleObject && !selected.isBackground;
+            const editableSelection = getEditableSelectionObjects(selected);
+            const canToggleLock = editableSelection.length > 0;
             const objects = canvas.getObjects();
             const selectedIndex = objects.indexOf(selected);
             const minimumIndex = state.backgroundObject && objects.includes(state.backgroundObject) ? 1 : 0;
@@ -453,13 +569,51 @@
             layerActionButtons.bringForward.disabled = !canOrder || selectedIndex >= objects.length - 1;
             layerActionButtons.sendBackward.disabled = !canOrder || selectedIndex <= minimumIndex;
             layerActionButtons.sendToBack.disabled = !canOrder || selectedIndex <= minimumIndex;
-            layerActionButtons.toggleLock.disabled = !hasSingleObject || selected.isBackground;
+            layerActionButtons.toggleLock.disabled = !canToggleLock;
 
             const lockIcon = layerActionButtons.toggleLock.querySelector("i");
-            const nextAction = isObjectLocked(selected) ? "Desbloquear" : "Bloquear";
-            layerActionButtons.toggleLock.title = `${nextAction} elemento`;
-            layerActionButtons.toggleLock.setAttribute("aria-label", `${nextAction} elemento`);
-            lockIcon.className = `fa-solid ${isObjectLocked(selected) ? "fa-lock-open" : "fa-lock"}`;
+            const isEveryObjectLocked = canToggleLock && editableSelection.every((object) => isObjectLocked(object));
+            const nextAction = isEveryObjectLocked ? "Desbloquear" : "Bloquear";
+            const labelSuffix = editableSelection.length > 1 ? " elementos" : " elemento";
+            layerActionButtons.toggleLock.title = `${nextAction}${labelSuffix}`;
+            layerActionButtons.toggleLock.setAttribute("aria-label", `${nextAction}${labelSuffix}`);
+            lockIcon.className = `fa-solid ${isEveryObjectLocked ? "fa-lock-open" : "fa-lock"}`;
+        };
+
+        const updateSelectionToolbar = () => {
+            const selected = getSelectedObject();
+            const selectionObjects = getEditableSelectionObjects(selected);
+            const isMultiSelection = isActiveSelection(selected) && selectionObjects.length > 1;
+            const isSingleGroup = isGroupObject(selected);
+            const shouldShow = isMultiSelection || isSingleGroup;
+            const containsLockedObject = selectionObjects.some((object) => isObjectLocked(object));
+            const canTransform = isMultiSelection && !containsLockedObject;
+
+            selectionToolbar.hidden = !shouldShow;
+
+            if (!shouldShow) {
+                return;
+            }
+
+            selectionToolbarLabel.textContent = isSingleGroup
+                ? "Grupo seleccionado"
+                : `${selectionObjects.length} elementos seleccionados`;
+
+            [
+                selectionActionButtons.alignLeft,
+                selectionActionButtons.alignCenterHorizontal,
+                selectionActionButtons.alignRight,
+                selectionActionButtons.alignTop,
+                selectionActionButtons.alignCenterVertical,
+                selectionActionButtons.alignBottom
+            ].forEach((button) => {
+                button.disabled = !canTransform;
+            });
+
+            selectionActionButtons.distributeHorizontal.disabled = !canTransform || selectionObjects.length < 3;
+            selectionActionButtons.distributeVertical.disabled = !canTransform || selectionObjects.length < 3;
+            selectionActionButtons.groupSelection.disabled = !canTransform;
+            selectionActionButtons.ungroupSelection.disabled = !isSingleGroup || isObjectLocked(selected);
         };
 
         const renderLayers = () => {
@@ -478,7 +632,8 @@
                     "template-layer-item",
                     selected ? "is-selected" : "",
                     locked ? "is-locked" : "",
-                    hidden ? "is-hidden" : ""
+                    hidden ? "is-hidden" : "",
+                    isGroupObject(object) ? "is-group" : ""
                 ].filter(Boolean).join(" ");
                 item.setAttribute("role", "listitem");
 
@@ -496,6 +651,13 @@
                 const name = document.createElement("span");
                 name.className = "template-layer-name";
                 name.textContent = getLayerName(object);
+
+                if (isGroupObject(object)) {
+                    const groupCount = document.createElement("small");
+                    groupCount.className = "template-layer-group-count";
+                    groupCount.textContent = `${object.getObjects?.().length || 0} elementos`;
+                    name.append(groupCount);
+                }
 
                 const indicators = document.createElement("span");
                 indicators.className = "template-layer-indicators";
@@ -531,11 +693,15 @@
             const isLocked = isObjectLocked(selected);
             const canEditProperties = hasSingleObject && !isBackground && !isLocked;
 
-            duplicateButton.disabled = !hasSingleObject || isBackground;
-            deleteButton.disabled = !selected || isBackground;
+            duplicateButton.disabled = !selected || isBackground;
+            const isMultiSelection = isActiveSelection(selected) && getEditableSelectionObjects(selected).length > 1;
+            duplicateButton.title = isMultiSelection ? "Duplicar selección" : "Duplicar elemento seleccionado";
+            duplicateButton.setAttribute("aria-label", duplicateButton.title);
+            deleteButton.disabled = !selected || getEditableSelectionObjects(selected).length === 0;
             propertiesEmpty.hidden = hasSingleObject && !isBackground;
             textProperties.hidden = !selectedIsText || !hasSingleObject;
             updateLayerActionButtons();
+            updateSelectionToolbar();
 
             if (!hasSingleObject) {
                 selectedElementLabel.textContent = selected ? "Hay varios elementos seleccionados." : "Selecciona un elemento del lienzo.";
@@ -599,7 +765,14 @@
         };
 
         const renderSelectedObject = () => {
-            getSelectedObject()?.setCoords();
+            const selected = getSelectedObject();
+
+            if (selected && !isActiveSelection(selected)) {
+                fitObjectInsidePage(selected, 0);
+                keepObjectsInsidePage([selected]);
+            }
+
+            selected?.setCoords();
             canvas.requestRenderAll();
             refreshEditorUi();
             scheduleHistory();
@@ -616,6 +789,224 @@
                 width: (width * cosine) + (height * sine),
                 height: (width * sine) + (height * cosine)
             };
+        };
+
+        const getObjectBounds = (object) => {
+            const absoluteBounds = object?.getBoundingRect?.();
+
+            if (absoluteBounds && [absoluteBounds.left, absoluteBounds.top, absoluteBounds.width, absoluteBounds.height]
+                .every((value) => Number.isFinite(value))) {
+                const left = absoluteBounds.left;
+                const top = absoluteBounds.top;
+                const width = absoluteBounds.width;
+                const height = absoluteBounds.height;
+
+                return {
+                    left,
+                    right: left + width,
+                    top,
+                    bottom: top + height,
+                    centerX: left + (width / 2),
+                    centerY: top + (height / 2),
+                    width,
+                    height
+                };
+            }
+
+            const footprint = getObjectFootprint(object);
+            const centerX = Number(object?.left) || 0;
+            const centerY = Number(object?.top) || 0;
+
+            return {
+                left: centerX - (footprint.width / 2),
+                right: centerX + (footprint.width / 2),
+                top: centerY - (footprint.height / 2),
+                bottom: centerY + (footprint.height / 2),
+                centerX,
+                centerY,
+                width: footprint.width,
+                height: footprint.height
+            };
+        };
+
+        const getObjectsBounds = (objects) => {
+            const validObjects = objects.filter(Boolean);
+
+            if (!validObjects.length) {
+                return null;
+            }
+
+            const boundaries = validObjects.map(getObjectBounds);
+            const left = Math.min(...boundaries.map((bounds) => bounds.left));
+            const right = Math.max(...boundaries.map((bounds) => bounds.right));
+            const top = Math.min(...boundaries.map((bounds) => bounds.top));
+            const bottom = Math.max(...boundaries.map((bounds) => bounds.bottom));
+
+            return {
+                left,
+                right,
+                top,
+                bottom,
+                centerX: (left + right) / 2,
+                centerY: (top + bottom) / 2,
+                width: right - left,
+                height: bottom - top
+            };
+        };
+
+        const offsetObjects = (objects, offsetX = 0, offsetY = 0) => {
+            objects.forEach((object) => {
+                object.set({
+                    left: (Number(object.left) || 0) + offsetX,
+                    top: (Number(object.top) || 0) + offsetY
+                });
+                object.setCoords();
+            });
+        };
+
+        const keepObjectsInsidePage = (objects) => {
+            const bounds = getObjectsBounds(objects);
+
+            if (!bounds) {
+                return;
+            }
+
+            let offsetX = 0;
+            let offsetY = 0;
+
+            if (bounds.width >= state.pageWidth) {
+                offsetX = (state.pageWidth / 2) - bounds.centerX;
+            } else if (bounds.left < 0) {
+                offsetX = -bounds.left;
+            } else if (bounds.right > state.pageWidth) {
+                offsetX = state.pageWidth - bounds.right;
+            }
+
+            if (bounds.height >= state.pageHeight) {
+                offsetY = (state.pageHeight / 2) - bounds.centerY;
+            } else if (bounds.top < 0) {
+                offsetY = -bounds.top;
+            } else if (bounds.bottom > state.pageHeight) {
+                offsetY = state.pageHeight - bounds.bottom;
+            }
+
+            if (offsetX || offsetY) {
+                offsetObjects(objects, offsetX, offsetY);
+            }
+        };
+
+        const getSnapReferencePoints = (bounds, axis) => {
+            if (axis === "x") {
+                return [
+                    { value: bounds.left, guide: "vertical" },
+                    { value: bounds.centerX, guide: "vertical" },
+                    { value: bounds.right, guide: "vertical" }
+                ];
+            }
+
+            return [
+                { value: bounds.top, guide: "horizontal" },
+                { value: bounds.centerY, guide: "horizontal" },
+                { value: bounds.bottom, guide: "horizontal" }
+            ];
+        };
+
+        const findSnapOffset = (bounds, selectedObjects, axis) => {
+            const isHorizontalAxis = axis === "x";
+            const pageLimit = isHorizontalAxis ? state.pageWidth : state.pageHeight;
+            const center = pageLimit / 2;
+            const orientation = isHorizontalAxis ? "vertical" : "horizontal";
+            const tolerance = 8 / state.zoom;
+            const candidates = [0, center, pageLimit];
+            const selectedSet = new Set(selectedObjects);
+
+            canvas.getObjects().forEach((object) => {
+                if (selectedSet.has(object) || object.isBackground || isObjectHidden(object)) {
+                    return;
+                }
+
+                const objectBounds = getObjectBounds(object);
+                const references = isHorizontalAxis
+                    ? [objectBounds.left, objectBounds.centerX, objectBounds.right]
+                    : [objectBounds.top, objectBounds.centerY, objectBounds.bottom];
+                candidates.push(...references);
+            });
+
+            let closestMatch = null;
+            getSnapReferencePoints(bounds, axis).forEach((reference) => {
+                candidates.forEach((candidate) => {
+                    const offset = candidate - reference.value;
+
+                    if (Math.abs(offset) <= tolerance && (!closestMatch || Math.abs(offset) < Math.abs(closestMatch.offset))) {
+                        closestMatch = { offset, orientation, position: candidate };
+                    }
+                });
+            });
+
+            return closestMatch;
+        };
+
+        const snapMovingSelection = (target) => {
+            const selectedObjects = getEditableSelectionObjects(target);
+
+            if (!state.snappingEnabled || !selectedObjects.length || selectedObjects.some((object) => isObjectLocked(object))) {
+                clearTemporaryGuides();
+                return;
+            }
+
+            const bounds = getObjectsBounds(selectedObjects);
+
+            if (!bounds) {
+                return;
+            }
+
+            const horizontalMatch = findSnapOffset(bounds, selectedObjects, "x");
+            const verticalMatch = findSnapOffset(bounds, selectedObjects, "y");
+            const offsetX = horizontalMatch?.offset || 0;
+            const offsetY = verticalMatch?.offset || 0;
+
+            if (offsetX || offsetY) {
+                offsetObjects(selectedObjects, offsetX, offsetY);
+            }
+
+            keepObjectsInsidePage(selectedObjects);
+            state.activeGuides = [horizontalMatch, verticalMatch]
+                .filter(Boolean)
+                .map(({ orientation, position }) => ({ orientation, position }));
+            updateCanvasOverlay();
+        };
+
+        const constrainTransformedSelection = (target) => {
+            const objects = getEditableSelectionObjects(target);
+
+            if (!objects.length || objects.some((object) => isObjectLocked(object))) {
+                return;
+            }
+
+            if (!isActiveSelection(target)) {
+                fitObjectInsidePage(target, 0);
+            }
+
+            keepObjectsInsidePage(objects);
+            target?.setCoords?.();
+        };
+
+        const applyActiveSelectionLockState = () => {
+            const selected = getSelectedObject();
+
+            if (!isActiveSelection(selected)) {
+                return;
+            }
+
+            const containsLockedObject = getSelectionObjects(selected).some((object) => isObjectLocked(object));
+            selected.set({
+                lockMovementX: containsLockedObject,
+                lockMovementY: containsLockedObject,
+                lockScalingX: containsLockedObject,
+                lockScalingY: containsLockedObject,
+                lockRotation: containsLockedObject,
+                hasControls: !containsLockedObject
+            });
         };
 
         const getSafePositionBounds = (object, margin = 24) => {
@@ -747,16 +1138,20 @@
 
         const toggleSelectedObjectLock = () => {
             const selected = getSelectedObject();
+            const objects = getEditableSelectionObjects(selected);
 
-            if (!selected || isActiveSelection(selected) || selected.isBackground) {
+            if (!objects.length) {
                 return;
             }
 
-            const shouldLock = !isObjectLocked(selected);
+            const shouldLock = !objects.every((object) => isObjectLocked(object));
             flushPendingHistory();
-            setObjectLocked(selected, shouldLock);
+            objects.forEach((object) => setObjectLocked(object, shouldLock));
+            applyActiveSelectionLockState();
             commitCanvasChange();
-            showStatus(shouldLock ? "Elemento bloqueado." : "Elemento desbloqueado.", "success");
+            showStatus(shouldLock
+                ? `${objects.length > 1 ? "Elementos bloqueados" : "Elemento bloqueado"}.`
+                : `${objects.length > 1 ? "Elementos desbloqueados" : "Elemento desbloqueado"}.`, "success");
         };
 
         const changeLayerOrder = (direction) => {
@@ -797,6 +1192,189 @@
             if (moveObjectTo(selected, nextIndex)) {
                 commitCanvasChange();
                 showStatus(message, "success");
+            }
+        };
+
+        const getTransformableSelection = (minimum = 2) => {
+            const objects = getEditableSelectionObjects();
+
+            if (objects.length < minimum) {
+                showStatus(minimum > 2 ? "Selecciona al menos tres elementos para distribuirlos." : "Selecciona al menos dos elementos.", "error");
+                return null;
+            }
+
+            if (objects.some((object) => isObjectLocked(object))) {
+                showStatus("Desbloquea los elementos seleccionados antes de modificar su posición.", "error");
+                return null;
+            }
+
+            return objects;
+        };
+
+        const alignSelection = (alignment) => {
+            const objects = getTransformableSelection();
+
+            if (!objects) {
+                return;
+            }
+
+            const selectionBounds = getObjectsBounds(objects);
+            flushPendingHistory();
+
+            objects.forEach((object) => {
+                const bounds = getObjectBounds(object);
+                let offsetX = 0;
+                let offsetY = 0;
+
+                if (alignment === "left") {
+                    offsetX = selectionBounds.left - bounds.left;
+                }
+
+                if (alignment === "center-horizontal") {
+                    offsetX = selectionBounds.centerX - bounds.centerX;
+                }
+
+                if (alignment === "right") {
+                    offsetX = selectionBounds.right - bounds.right;
+                }
+
+                if (alignment === "top") {
+                    offsetY = selectionBounds.top - bounds.top;
+                }
+
+                if (alignment === "center-vertical") {
+                    offsetY = selectionBounds.centerY - bounds.centerY;
+                }
+
+                if (alignment === "bottom") {
+                    offsetY = selectionBounds.bottom - bounds.bottom;
+                }
+
+                offsetObjects([object], offsetX, offsetY);
+            });
+
+            keepObjectsInsidePage(objects);
+            clearTemporaryGuides();
+            commitCanvasChange();
+            showStatus("Elementos alineados.", "success");
+        };
+
+        const distributeSelection = (axis) => {
+            const objects = getTransformableSelection(3);
+
+            if (!objects) {
+                return;
+            }
+
+            const isHorizontal = axis === "horizontal";
+            const ordered = [...objects].sort((first, second) => {
+                const firstBounds = getObjectBounds(first);
+                const secondBounds = getObjectBounds(second);
+                return (isHorizontal ? firstBounds.left : firstBounds.top) - (isHorizontal ? secondBounds.left : secondBounds.top);
+            });
+            const selectionBounds = getObjectsBounds(ordered);
+            const totalSize = ordered.reduce((total, object) => {
+                const bounds = getObjectBounds(object);
+                return total + (isHorizontal ? bounds.width : bounds.height);
+            }, 0);
+            const availableSize = isHorizontal ? selectionBounds.width : selectionBounds.height;
+            const gap = Math.max(0, (availableSize - totalSize) / (ordered.length - 1));
+            let cursor = isHorizontal ? selectionBounds.left : selectionBounds.top;
+
+            flushPendingHistory();
+            ordered.forEach((object) => {
+                const bounds = getObjectBounds(object);
+                const size = isHorizontal ? bounds.width : bounds.height;
+                const targetCenter = cursor + (size / 2);
+                offsetObjects([object], isHorizontal ? targetCenter - bounds.centerX : 0, isHorizontal ? 0 : targetCenter - bounds.centerY);
+                cursor += size + gap;
+            });
+
+            keepObjectsInsidePage(ordered);
+            clearTemporaryGuides();
+            commitCanvasChange();
+            showStatus(`Elementos distribuidos ${isHorizontal ? "horizontalmente" : "verticalmente"}.`, "success");
+        };
+
+        const groupSelection = () => {
+            const selected = getSelectedObject();
+            const objects = getTransformableSelection();
+
+            if (!selected || !objects || !isActiveSelection(selected)) {
+                return;
+            }
+
+            flushPendingHistory();
+
+            try {
+                let group = null;
+
+                if (typeof selected.toGroup === "function") {
+                    group = selected.toGroup();
+                } else if (fabric.Group) {
+                    const bounds = getObjectsBounds(objects);
+                    canvas.discardActiveObject();
+                    objects.forEach((object) => canvas.remove(object));
+                    group = new fabric.Group(objects, {
+                        left: bounds.centerX,
+                        top: bounds.centerY,
+                        originX: "center",
+                        originY: "center"
+                    });
+                    canvas.add(group);
+                }
+
+                if (!group) {
+                    throw new Error("La agrupación no está disponible en esta versión del editor.");
+                }
+
+                assignObjectMetadata(group, "group");
+                setObjectLocked(group, false);
+                keepObjectsInsidePage([group]);
+                canvas.setActiveObject(group);
+                clearTemporaryGuides();
+                commitCanvasChange();
+                showStatus("Elementos agrupados.", "success");
+            } catch (error) {
+                showStatus(error.message || "No fue posible agrupar los elementos.", "error");
+            }
+        };
+
+        const ungroupSelection = () => {
+            const group = getSelectedObject();
+
+            if (!isGroupObject(group) || isObjectLocked(group)) {
+                return;
+            }
+
+            flushPendingHistory();
+
+            try {
+                let activeSelection = null;
+
+                if (typeof group.toActiveSelection === "function") {
+                    activeSelection = group.toActiveSelection();
+                } else {
+                    const objects = [...(group.getObjects?.() || [])];
+                    group._restoreObjectsState?.();
+                    canvas.remove(group);
+                    objects.forEach((object) => canvas.add(object));
+                    activeSelection = new fabric.ActiveSelection(objects, { canvas });
+                }
+
+                if (!activeSelection) {
+                    throw new Error("La desagrupación no está disponible en esta versión del editor.");
+                }
+
+                canvas.setActiveObject(activeSelection);
+                const objects = getSelectionObjects(activeSelection);
+                keepObjectsInsidePage(objects);
+                applyActiveSelectionLockState();
+                clearTemporaryGuides();
+                commitCanvasChange();
+                showStatus("Grupo desagrupado.", "success");
+            } catch (error) {
+                showStatus(error.message || "No fue posible desagrupar los elementos.", "error");
             }
         };
 
@@ -914,50 +1492,68 @@
 
         const deleteSelection = () => {
             const selected = getSelectedObject();
+            const objects = getEditableSelectionObjects(selected);
 
-            if (!selected || selected.isBackground) {
+            if (!objects.length) {
                 return;
             }
 
             flushPendingHistory();
 
-            if (isActiveSelection(selected)) {
-                [...selected.getObjects()].forEach((object) => canvas.remove(object));
-            } else {
-                canvas.remove(selected);
-            }
+            objects.forEach((object) => canvas.remove(object));
 
             canvas.discardActiveObject();
             commitCanvasChange();
-            showStatus("Elemento eliminado del lienzo.", "success");
+            showStatus(`${objects.length > 1 ? "Elementos eliminados" : "Elemento eliminado"} del lienzo.`, "success");
         };
 
         const duplicateSelection = async () => {
             const selected = getSelectedObject();
+            const objects = getEditableSelectionObjects(selected);
 
-            if (!selected || isActiveSelection(selected) || selected.isBackground) {
+            if (!selected || !objects.length) {
                 return;
             }
 
             try {
-                const duplicate = await selected.clone();
-                assignObjectMetadata(duplicate, selected.data?.kind || "element");
-                setObjectData(duplicate, { hidden: false });
-                setObjectLocked(duplicate, false);
-                fitObjectInsidePage(duplicate);
-                const position = getNextElementPosition(duplicate, 0.4);
-                duplicate.set({
-                    ...position,
-                    visible: true
-                });
+                const duplicates = await Promise.all(objects.map((object) => object.clone()));
+                const prepareDuplicate = (duplicate, source) => {
+                    assignObjectMetadata(duplicate, source.data?.kind || inferObjectKind(source));
+                    setObjectData(duplicate, { hidden: false });
+                    setObjectLocked(duplicate, false);
+                    duplicate.set({ visible: true });
+
+                    if (isGroupObject(duplicate)) {
+                        duplicate.getObjects?.().forEach((child) => {
+                            assignObjectMetadata(child, child.data?.kind || inferObjectKind(child));
+                            setObjectData(child, { hidden: false });
+                            setObjectLocked(child, false);
+                        });
+                    }
+                };
+
+                duplicates.forEach((duplicate, index) => prepareDuplicate(duplicate, objects[index]));
 
                 flushPendingHistory();
-                canvas.add(duplicate);
-                canvas.setActiveObject(duplicate);
+                canvas.add(...duplicates);
+
+                if (duplicates.length === 1) {
+                    fitObjectInsidePage(duplicates[0]);
+                    const position = getNextElementPosition(duplicates[0], 0.4);
+                    duplicates[0].set({ ...position, visible: true });
+                    canvas.setActiveObject(duplicates[0]);
+                } else {
+                    offsetObjects(duplicates, 28, 28);
+                    keepObjectsInsidePage(duplicates);
+                    const duplicateSelection = new fabric.ActiveSelection(duplicates, { canvas });
+                    canvas.setActiveObject(duplicateSelection);
+                    applyActiveSelectionLockState();
+                }
+
                 commitCanvasChange();
-                showStatus("Elemento duplicado.", "success");
+                showStatus(`${duplicates.length > 1 ? "Elementos duplicados" : "Elemento duplicado"}.`, "success");
             } catch (error) {
-                showStatus("No fue posible duplicar el elemento seleccionado.", "error");
+                showStatus("No fue posible duplicar la selección.", "error");
             }
         };
 
@@ -968,6 +1564,8 @@
             try {
                 state.format = paperFormats[snapshot.format] ? snapshot.format : "letter";
                 state.orientation = snapshot.orientation === "landscape" ? "landscape" : "portrait";
+                state.showGrid = Boolean(snapshot.showGrid);
+                state.snappingEnabled = snapshot.snappingEnabled !== false;
                 formatSelect.value = state.format;
                 orientationSelect.value = state.orientation;
                 applyPageSize();
@@ -1015,6 +1613,7 @@
 
                 canvas.discardActiveObject();
                 canvas.requestRenderAll();
+                updateCanvasOverlay();
             } finally {
                 state.isRestoring = false;
                 refreshEditorUi();
@@ -1054,7 +1653,7 @@
         const saveTemplate = () => {
             try {
                 const payload = {
-                    schemaVersion: 3,
+                    schemaVersion: 4,
                     savedAt: new Date().toISOString(),
                     snapshot: JSON.parse(createSnapshot())
                 };
@@ -1143,14 +1742,44 @@
         });
 
         canvas.on({
-            "selection:created": refreshEditorUi,
-            "selection:updated": refreshEditorUi,
-            "selection:cleared": refreshEditorUi,
+            "selection:created": () => {
+                applyActiveSelectionLockState();
+                refreshEditorUi();
+            },
+            "selection:updated": () => {
+                applyActiveSelectionLockState();
+                refreshEditorUi();
+            },
+            "selection:cleared": () => {
+                clearTemporaryGuides();
+                refreshEditorUi();
+            },
+            "object:moving": ({ target }) => {
+                if (state.snappingEnabled) {
+                    snapMovingSelection(target);
+                } else {
+                    constrainTransformedSelection(target);
+                    clearTemporaryGuides();
+                }
+            },
+            "object:scaling": ({ target }) => {
+                constrainTransformedSelection(target);
+                clearTemporaryGuides();
+            },
+            "object:rotating": ({ target }) => {
+                constrainTransformedSelection(target);
+                clearTemporaryGuides();
+            },
             "object:added": () => {
                 refreshEditorUi();
                 scheduleHistory();
             },
-            "object:modified": () => {
+            "object:modified": ({ target }) => {
+                if (state.snappingEnabled) {
+                    snapMovingSelection(target);
+                }
+                constrainTransformedSelection(target);
+                clearTemporaryGuides();
                 refreshEditorUi();
                 scheduleHistory();
             },
@@ -1163,6 +1792,8 @@
                 scheduleHistory();
             }
         });
+
+        canvas.on("mouse:up", () => clearTemporaryGuides());
 
         document.querySelectorAll("[data-editor-action]").forEach((button) => {
             button.addEventListener("click", () => {
@@ -1234,6 +1865,27 @@
         layerActionButtons.sendBackward.addEventListener("click", () => changeLayerOrder("backward"));
         layerActionButtons.sendToBack.addEventListener("click", () => changeLayerOrder("back"));
         layerActionButtons.toggleLock.addEventListener("click", toggleSelectedObjectLock);
+        toggleGridButton.addEventListener("click", () => {
+            state.showGrid = !state.showGrid;
+            updateCanvasOverlay();
+            showStatus(state.showGrid ? "Cuadrícula activada." : "Cuadrícula ocultada.", "success");
+        });
+        toggleSnappingButton.addEventListener("click", () => {
+            state.snappingEnabled = !state.snappingEnabled;
+            clearTemporaryGuides();
+            updateCanvasOverlay();
+            showStatus(state.snappingEnabled ? "Alineación automática activada." : "Alineación automática desactivada.", "success");
+        });
+        selectionActionButtons.alignLeft.addEventListener("click", () => alignSelection("left"));
+        selectionActionButtons.alignCenterHorizontal.addEventListener("click", () => alignSelection("center-horizontal"));
+        selectionActionButtons.alignRight.addEventListener("click", () => alignSelection("right"));
+        selectionActionButtons.alignTop.addEventListener("click", () => alignSelection("top"));
+        selectionActionButtons.alignCenterVertical.addEventListener("click", () => alignSelection("center-vertical"));
+        selectionActionButtons.alignBottom.addEventListener("click", () => alignSelection("bottom"));
+        selectionActionButtons.distributeHorizontal.addEventListener("click", () => distributeSelection("horizontal"));
+        selectionActionButtons.distributeVertical.addEventListener("click", () => distributeSelection("vertical"));
+        selectionActionButtons.groupSelection.addEventListener("click", groupSelection);
+        selectionActionButtons.ungroupSelection.addEventListener("click", ungroupSelection);
 
         document.addEventListener("keydown", (event) => {
             if (isTypingTarget(event.target)) {
