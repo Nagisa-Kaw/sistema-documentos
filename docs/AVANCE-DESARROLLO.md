@@ -166,6 +166,45 @@ No subir al repositorio:
 
 Los valores sensibles se configurarán mediante mecanismos locales/seguros y se documentarán utilizando ejemplos sin credenciales reales.
 
+## 10. Avance de la interfaz web `SistemaDocumentos.Web`
+
+Se creó y revisó la interfaz administrativa antes de iniciar la integración con la API y MySQL. El trabajo se encuentra en la rama:
+
+```text
+feature/web-ui-review
+```
+
+La interfaz conserva un estilo institucional uniforme e incluye las siguientes pantallas:
+
+- **Dashboard:** tarjetas de resumen, actividad reciente, últimos documentos, accesos rápidos y distribución de documentos por estado.
+- **Documentos:** tabla de documentos simulados, filtros visuales y modal para registrar un nuevo documento.
+- **Usuarios:** tabla de usuarios simulados, estados, acciones visuales y modal de registro.
+- **Validación QR:** área visual de lector QR, captura manual de código y ejemplos de documento válido, vencido y no encontrado.
+- **Configuración:** pantalla inicial de preferencias institucionales, notificaciones y seguridad.
+
+También se mejoraron elementos compartidos:
+
+- Sidebar con opción activa según la pantalla y navegación móvil desplegable.
+- Topbar y botones con etiquetas accesibles.
+- Ajustes responsive para tablas, filtros, panel de QR, tarjetas y modales.
+- Estados visuales diferenciados para documentos vigentes, vencidos, cancelados y usuarios inactivos.
+
+### Alcance actual de la web
+
+Los datos que se muestran actualmente son simulados. Todavía no se consulta ni se guarda información en la API o en MySQL. Las acciones de crear, editar, descargar, restablecer contraseña y validar QR son visuales mientras se definen los endpoints reales.
+
+### Preparación para la integración real
+
+Antes de conectar la interfaz, se necesitan contratos y endpoints para:
+
+1. Resumen del dashboard, actividad reciente y últimos documentos.
+2. Consulta, registro, estados, descarga y código QR de documentos.
+3. Consulta, alta, roles, estado y restablecimiento de contraseña de usuarios.
+4. Validación de documentos por folio o código QR.
+5. Preferencias institucionales y notificaciones.
+
+La integración deberá incluir autenticación, autorización por roles, validación de datos, manejo de errores y paginación/filtros en las listas.
+
 ---
 
 Este archivo debe actualizarse conforme avance la configuración técnica para que `develop` mantenga un registro comprensible del estado del proyecto.

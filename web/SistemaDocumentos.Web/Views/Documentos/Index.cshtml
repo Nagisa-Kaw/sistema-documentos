@@ -85,15 +85,15 @@
 
                     <td class="text-end">
 
-                        <button class="action-button" title="Ver">
+                        <button class="action-button" type="button" title="Ver" aria-label="Ver documento DOC-000128">
                             <i class="fa-regular fa-eye"></i>
                         </button>
 
-                        <button class="action-button" title="Descargar">
+                        <button class="action-button" type="button" title="Descargar" aria-label="Descargar documento DOC-000128">
                             <i class="fa-solid fa-download"></i>
                         </button>
 
-                        <button class="action-button" title="Código QR">
+                        <button class="action-button" type="button" title="Código QR" aria-label="Ver código QR de DOC-000128">
                             <i class="fa-solid fa-qrcode"></i>
                         </button>
 
@@ -117,15 +117,15 @@
 
                     <td class="text-end">
 
-                        <button class="action-button">
+                        <button class="action-button" type="button" title="Ver" aria-label="Ver documento DOC-000127">
                             <i class="fa-regular fa-eye"></i>
                         </button>
 
-                        <button class="action-button">
+                        <button class="action-button" type="button" title="Descargar" aria-label="Descargar documento DOC-000127">
                             <i class="fa-solid fa-download"></i>
                         </button>
 
-                        <button class="action-button">
+                        <button class="action-button" type="button" title="Código QR" aria-label="Ver código QR de DOC-000127">
                             <i class="fa-solid fa-qrcode"></i>
                         </button>
 
@@ -149,15 +149,47 @@
 
                     <td class="text-end">
 
-                        <button class="action-button">
+                        <button class="action-button" type="button" title="Ver" aria-label="Ver documento DOC-000126">
                             <i class="fa-regular fa-eye"></i>
                         </button>
 
-                        <button class="action-button">
+                        <button class="action-button" type="button" title="Descargar" aria-label="Descargar documento DOC-000126">
                             <i class="fa-solid fa-download"></i>
                         </button>
 
-                        <button class="action-button">
+                        <button class="action-button" type="button" title="Código QR" aria-label="Ver código QR de DOC-000126">
+                            <i class="fa-solid fa-qrcode"></i>
+                        </button>
+
+                    </td>
+
+                </tr>
+
+                <tr>
+
+                    <td>DOC-000125</td>
+                    <td>Oficio</td>
+                    <td>Ana Torres</td>
+                    <td>20/08/2026</td>
+                    <td>No aplica</td>
+
+                    <td>
+                        <span class="status-badge status-cancelled">
+                            Cancelado
+                        </span>
+                    </td>
+
+                    <td class="text-end">
+
+                        <button class="action-button" type="button" title="Ver" aria-label="Ver documento DOC-000125">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+
+                        <button class="action-button" type="button" title="Descargar" aria-label="Descargar documento DOC-000125">
+                            <i class="fa-solid fa-download"></i>
+                        </button>
+
+                        <button class="action-button" type="button" title="Código QR" aria-label="Ver código QR de DOC-000125">
                             <i class="fa-solid fa-qrcode"></i>
                         </button>
 
@@ -217,11 +249,11 @@
 
                         <div class="col-md-6">
 
-                            <label class="form-label">
+                            <label class="form-label" for="tipoDocumento">
                                 Tipo de documento
                             </label>
 
-                            <select class="form-select">
+                            <select id="tipoDocumento" class="form-select">
 
                                 <option selected disabled>
                                     Selecciona un tipo
@@ -238,11 +270,12 @@
 
                         <div class="col-md-6">
 
-                            <label class="form-label">
+                            <label class="form-label" for="propietarioDocumento">
                                 Propietario
                             </label>
 
-                            <input type="text"
+                            <input id="propietarioDocumento"
+                                   type="text"
                                    class="form-control"
                                    placeholder="Nombre del propietario" />
 
@@ -250,36 +283,38 @@
 
                         <div class="col-md-6">
 
-                            <label class="form-label">
+                            <label class="form-label" for="fechaEmisionDocumento">
                                 Fecha de emisión
                             </label>
 
-                            <input type="date"
+                            <input id="fechaEmisionDocumento"
+                                   type="date"
                                    class="form-control" />
 
                         </div>
 
                         <div class="col-md-6">
 
-                            <label class="form-label">
+                            <label class="form-label" for="fechaVigenciaDocumento">
                                 Fecha de vigencia
                             </label>
 
-                            <input type="date"
+                            <input id="fechaVigenciaDocumento"
+                                   type="date"
                                    class="form-control" />
 
                         </div>
 
                         <div class="col-12">
 
-                            <label class="form-label">
+                            <label class="form-label" for="observacionesDocumento">
                                 Observaciones
                             </label>
 
-                            <textarea class="form-control"
+                            <textarea id="observacionesDocumento"
+                                      class="form-control"
                                       rows="4"
-                                      placeholder="Observaciones opcionales">
-                            </textarea>
+                                      placeholder="Observaciones opcionales"></textarea>
 
                         </div>
 

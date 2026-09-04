@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Dashboard";
 }
 
@@ -6,9 +6,7 @@
 
     <div class="stat-card">
         <div class="stat-card-header">
-            <div class="stat-card-icon">
-                <i class="fa-solid fa-file-lines"></i>
-            </div>
+            <div class="stat-card-icon"><i class="fa-solid fa-file-lines"></i></div>
         </div>
         <div class="stat-card-title">Documentos generados</div>
         <div class="stat-card-value">128</div>
@@ -16,9 +14,7 @@
 
     <div class="stat-card">
         <div class="stat-card-header">
-            <div class="stat-card-icon">
-                <i class="fa-solid fa-users"></i>
-            </div>
+            <div class="stat-card-icon"><i class="fa-solid fa-users"></i></div>
         </div>
         <div class="stat-card-title">Usuarios registrados</div>
         <div class="stat-card-value">34</div>
@@ -26,9 +22,7 @@
 
     <div class="stat-card">
         <div class="stat-card-header">
-            <div class="stat-card-icon">
-                <i class="fa-solid fa-qrcode"></i>
-            </div>
+            <div class="stat-card-icon"><i class="fa-solid fa-qrcode"></i></div>
         </div>
         <div class="stat-card-title">Validaciones QR</div>
         <div class="stat-card-value">87</div>
@@ -36,9 +30,7 @@
 
     <div class="stat-card">
         <div class="stat-card-header">
-            <div class="stat-card-icon">
-                <i class="fa-solid fa-circle-check"></i>
-            </div>
+            <div class="stat-card-icon"><i class="fa-solid fa-circle-check"></i></div>
         </div>
         <div class="stat-card-title">Documentos vigentes</div>
         <div class="stat-card-value">115</div>
@@ -46,9 +38,155 @@
 
 </div>
 
-<div class="content-card">
-    <h4>Actividad reciente</h4>
-    <p class="text-muted mb-0">
-        Aquí mostraremos los documentos generados, validaciones y movimientos recientes del sistema.
-    </p>
+<div class="dashboard-content-grid">
+
+    <div class="dashboard-main-stack">
+
+        <section class="content-card dashboard-activity-card">
+            <div class="dashboard-section-header">
+                <div>
+                    <h3>Actividad reciente</h3>
+                    <p>Movimientos más recientes del sistema.</p>
+                </div>
+                <span class="dashboard-live-label"><i class="fa-solid fa-clock"></i> Hoy</span>
+            </div>
+
+            <div class="dashboard-activity-list">
+                <div class="dashboard-activity-item">
+                    <div class="dashboard-activity-icon activity-document"><i class="fa-solid fa-file-circle-plus"></i></div>
+                    <div><strong>Se generó la constancia DOC-000128</strong><span>Para Juan Pérez</span></div>
+                    <time>Hace 12 min</time>
+                </div>
+
+                <div class="dashboard-activity-item">
+                    <div class="dashboard-activity-icon activity-qr"><i class="fa-solid fa-qrcode"></i></div>
+                    <div><strong>Documento validado mediante código QR</strong><span>Folio DOC-000127</span></div>
+                    <time>Hace 35 min</time>
+                </div>
+
+                <div class="dashboard-activity-item">
+                    <div class="dashboard-activity-icon activity-user"><i class="fa-solid fa-user-plus"></i></div>
+                    <div><strong>Nuevo usuario registrado</strong><span>María González · Administradora</span></div>
+                    <time>Hace 1 h</time>
+                </div>
+
+                <div class="dashboard-activity-item">
+                    <div class="dashboard-activity-icon activity-alert"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <div><strong>Un documento cambió a estado vencido</strong><span>Folio DOC-000126</span></div>
+                    <time>Hace 2 h</time>
+                </div>
+            </div>
+        </section>
+
+        <section class="content-card dashboard-documents-card">
+            <div class="dashboard-section-header">
+                <div>
+                    <h3>Últimos documentos generados</h3>
+                    <p>Consulta los registros más recientes.</p>
+                </div>
+                <a class="dashboard-text-link" asp-controller="Documentos" asp-action="Index">Ver documentos <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table align-middle documents-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Folio</th>
+                            <th>Tipo</th>
+                            <th>Propietario</th>
+                            <th>Emisión</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>DOC-000128</td>
+                            <td>Constancia</td>
+                            <td>Juan Pérez</td>
+                            <td>03/09/2026</td>
+                            <td><span class="status-badge status-active">Vigente</span></td>
+                        </tr>
+                        <tr>
+                            <td>DOC-000127</td>
+                            <td>Certificado</td>
+                            <td>María González</td>
+                            <td>01/09/2026</td>
+                            <td><span class="status-badge status-active">Vigente</span></td>
+                        </tr>
+                        <tr>
+                            <td>DOC-000126</td>
+                            <td>Constancia</td>
+                            <td>Carlos Ramírez</td>
+                            <td>25/08/2025</td>
+                            <td><span class="status-badge status-expired">Vencido</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </div>
+
+    <div class="dashboard-side-stack">
+
+        <section class="content-card">
+            <div class="dashboard-section-header">
+                <div>
+                    <h3>Accesos rápidos</h3>
+                    <p>Acciones frecuentes.</p>
+                </div>
+            </div>
+
+            <div class="dashboard-quick-actions">
+                <a class="dashboard-quick-action"
+                   asp-controller="Documentos"
+                   asp-action="Index"
+                   asp-route-openModal="nuevoDocumentoModal">
+                    <span><i class="fa-solid fa-file-circle-plus"></i></span>
+                    <div><strong>Nuevo documento</strong><small>Crear un registro</small></div>
+                </a>
+
+                <a class="dashboard-quick-action"
+                   asp-controller="Usuarios"
+                   asp-action="Index"
+                   asp-route-openModal="nuevoUsuarioModal">
+                    <span><i class="fa-solid fa-user-plus"></i></span>
+                    <div><strong>Nuevo usuario</strong><small>Registrar acceso</small></div>
+                </a>
+
+                <a class="dashboard-quick-action" asp-controller="Validacion" asp-action="Index">
+                    <span><i class="fa-solid fa-qrcode"></i></span>
+                    <div><strong>Validar QR</strong><small>Consultar documento</small></div>
+                </a>
+            </div>
+        </section>
+
+        <section class="content-card dashboard-status-card">
+            <div class="dashboard-section-header">
+                <div>
+                    <h3>Documentos por estado</h3>
+                    <p>Resumen de los 128 documentos.</p>
+                </div>
+            </div>
+
+            <div class="dashboard-status-list">
+                <div class="dashboard-status-item">
+                    <div class="dashboard-status-label"><span class="dashboard-status-dot dot-vigente"></span><strong>Vigentes</strong><span>115</span></div>
+                    <div class="dashboard-status-bar"><span class="bar-vigente" style="width: 90%;"></span></div>
+                </div>
+
+                <div class="dashboard-status-item">
+                    <div class="dashboard-status-label"><span class="dashboard-status-dot dot-vencido"></span><strong>Vencidos</strong><span>9</span></div>
+                    <div class="dashboard-status-bar"><span class="bar-vencido" style="width: 7%;"></span></div>
+                </div>
+
+                <div class="dashboard-status-item">
+                    <div class="dashboard-status-label"><span class="dashboard-status-dot dot-cancelado"></span><strong>Cancelados</strong><span>4</span></div>
+                    <div class="dashboard-status-bar"><span class="bar-cancelado" style="width: 3%;"></span></div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
 </div>
