@@ -36,6 +36,16 @@
         const propertiesEmpty = document.getElementById("propertiesEmpty");
         const textProperties = document.getElementById("textProperties");
         const previewImage = document.getElementById("templatePreviewImage");
+        const layersList = document.getElementById("layersList");
+        const layersEmpty = document.getElementById("layersEmpty");
+        const layersCount = document.getElementById("layersCount");
+        const layerActionButtons = {
+            bringToFront: document.getElementById("bringToFront"),
+            bringForward: document.getElementById("bringForward"),
+            sendBackward: document.getElementById("sendBackward"),
+            sendToBack: document.getElementById("sendToBack"),
+            toggleLock: document.getElementById("toggleLock")
+        };
 
         const propertyFields = {
             x: document.getElementById("propertyX"),
@@ -77,7 +87,12 @@
             historyIndex: -1,
             historyTimer: null,
             isRestoring: false,
-            backgroundObject: null
+            isNavigatingHistory: false,
+            backgroundObject: null,
+            nextPlacementIndex: 0,
+            placementDirectionX: 1,
+            placementDirectionY: 1,
+            lastPlacement: null
         };
 
         const canvas = new fabric.Canvas(canvasElement, {
@@ -103,8 +118,7 @@
         const isTypingTarget = (target) => ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName);
 
         const getSelectedObject = () => {
-            const object = canvas.getActiveObject();
-            return object && !object.isBackground ? object : null;
+            return canvas.getActiveObject() || null;
         };
 
         const updatePaperSummary = () => {
@@ -166,13 +180,25 @@
             applyCanvasViewport();
         };
 
+        const setObjectData = (object, values) => {
+            object.set("data", {
+                ...(object.data || {}),
+                ...values
+            });
+        };
+
+        const isObjectHidden = (object) => Boolean(object?.data?.hidden);
+        const isObjectLocked = (object) => Boolean(object?.isBackground || object?.data?.locked);
+
         const assignObjectMetadata = (object, kind) => {
             elementSequence += 1;
             object.set({
                 id: `element-${Date.now()}-${elementSequence}`,
                 data: {
                     ...(object.data || {}),
-                    kind
+                    kind,
+                    locked: Boolean(object.data?.locked),
+                    hidden: Boolean(object.data?.hidden)
                 }
             });
 
@@ -180,12 +206,19 @@
         };
 
         const lockBackground = (object) => {
+            if (!object) {
+                return;
+            }
+
+            const hidden = isObjectHidden(object);
+            setObjectData(object, { kind: "background", locked: true });
             object.set({
                 isBackground: true,
-                selectable: false,
-                evented: false,
+                visible: !hidden,
+                selectable: !hidden,
+                evented: !hidden,
                 hasControls: false,
-                hasBorders: false,
+                hasBorders: !hidden,
                 lockMovementX: true,
                 lockMovementY: true,
                 lockScalingX: true,
@@ -193,29 +226,106 @@
                 lockRotation: true,
                 hoverCursor: "default"
             });
+            object.setCoords();
         };
 
-        const sendObjectToBack = (object) => {
-            if (typeof canvas.sendObjectToBack === "function") {
-                canvas.sendObjectToBack(object);
+        const setObjectLocked = (object, locked) => {
+            if (!object) {
                 return;
             }
 
-            if (typeof canvas.sendToBack === "function") {
-                canvas.sendToBack(object);
+            if (object.isBackground) {
+                lockBackground(object);
+                return;
             }
+
+            const hidden = isObjectHidden(object);
+            const shouldLock = Boolean(locked);
+            setObjectData(object, { locked: shouldLock });
+            object.set({
+                visible: !hidden,
+                selectable: !hidden,
+                evented: !hidden,
+                hasControls: !hidden && !shouldLock,
+                hasBorders: !hidden,
+                lockMovementX: shouldLock,
+                lockMovementY: shouldLock,
+                lockScalingX: shouldLock,
+                lockScalingY: shouldLock,
+                lockRotation: shouldLock,
+                editable: !shouldLock,
+                hoverCursor: shouldLock ? "default" : "move"
+            });
+
+            if (shouldLock && object.isEditing) {
+                object.exitEditing?.();
+            }
+
+            object.setCoords();
         };
 
+        const setObjectVisibility = (object, visible) => {
+            if (!object) {
+                return;
+            }
+
+            setObjectData(object, { hidden: !visible });
+
+            if (object.isBackground) {
+                lockBackground(object);
+                return;
+            }
+
+            setObjectLocked(object, isObjectLocked(object));
+        };
+
+        const moveObjectTo = (object, targetIndex) => {
+            const objects = canvas.getObjects();
+            const currentIndex = objects.indexOf(object);
+
+            if (currentIndex < 0) {
+                return false;
+            }
+
+            const safeIndex = clamp(targetIndex, 0, objects.length - 1);
+
+            if (currentIndex === safeIndex) {
+                return false;
+            }
+
+            if (typeof canvas.moveObjectTo === "function") {
+                canvas.moveObjectTo(object, safeIndex);
+                return true;
+            }
+
+            if (Array.isArray(canvas._objects)) {
+                canvas._objects.splice(currentIndex, 1);
+                canvas._objects.splice(safeIndex, 0, object);
+                return true;
+            }
+
+            return false;
+        };
+
+        const sendObjectToBack = (object) => moveObjectTo(object, 0);
+
         const createSnapshot = () => JSON.stringify({
-            schemaVersion: 1,
+            schemaVersion: 3,
             format: state.format,
             orientation: state.orientation,
-            canvas: canvas.toJSON(["id", "data", "isBackground"])
+            canvas: canvas.toJSON(["id", "data", "isBackground"]),
+            objectMetadata: canvas.getObjects().map((object) => ({
+                id: object.id,
+                kind: inferObjectKind(object),
+                locked: isObjectLocked(object),
+                hidden: isObjectHidden(object),
+                isBackground: Boolean(object.isBackground)
+            }))
         });
 
         const updateHistoryControls = () => {
-            undoButton.disabled = state.historyIndex <= 0;
-            redoButton.disabled = state.historyIndex < 0 || state.historyIndex >= state.history.length - 1;
+            undoButton.disabled = state.isNavigatingHistory || state.historyIndex <= 0;
+            redoButton.disabled = state.isNavigatingHistory || state.historyIndex < 0 || state.historyIndex >= state.history.length - 1;
         };
 
         const recordHistory = () => {
@@ -275,15 +385,157 @@
             }
         };
 
+        const inferObjectKind = (object) => {
+            if (object?.data?.kind) {
+                return object.data.kind;
+            }
+
+            if (object?.isBackground) {
+                return "background";
+            }
+
+            if (isTextObject(object)) {
+                return /^\{\{[^}]+\}\}$/.test(object.text?.trim() || "") ? "variable" : "text";
+            }
+
+            return hasType(object, ["Image", "image"]) ? "image" : "element";
+        };
+
+        const getLayerName = (object) => {
+            if (object?.isBackground) {
+                return "Fondo";
+            }
+
+            const kind = inferObjectKind(object);
+
+            if (kind === "variable") {
+                return object.text?.trim() || "{{VARIABLE}}";
+            }
+
+            if (kind === "image") {
+                return "Imagen";
+            }
+
+            return isTextObject(object) ? "Texto" : "Elemento";
+        };
+
+        const getLayerIcon = (object) => {
+            if (object?.isBackground) {
+                return "fa-panorama";
+            }
+
+            const kind = inferObjectKind(object);
+
+            if (kind === "image") {
+                return "fa-image";
+            }
+
+            return kind === "variable" ? "fa-code" : "fa-font";
+        };
+
+        const isLayerSelected = (object) => {
+            const selected = getSelectedObject();
+
+            return selected === object || Boolean(
+                isActiveSelection(selected) && selected.getObjects?.().includes(object)
+            );
+        };
+
+        const updateLayerActionButtons = () => {
+            const selected = getSelectedObject();
+            const hasSingleObject = Boolean(selected && !isActiveSelection(selected));
+            const canOrder = hasSingleObject && !selected.isBackground;
+            const objects = canvas.getObjects();
+            const selectedIndex = objects.indexOf(selected);
+            const minimumIndex = state.backgroundObject && objects.includes(state.backgroundObject) ? 1 : 0;
+
+            layerActionButtons.bringToFront.disabled = !canOrder || selectedIndex >= objects.length - 1;
+            layerActionButtons.bringForward.disabled = !canOrder || selectedIndex >= objects.length - 1;
+            layerActionButtons.sendBackward.disabled = !canOrder || selectedIndex <= minimumIndex;
+            layerActionButtons.sendToBack.disabled = !canOrder || selectedIndex <= minimumIndex;
+            layerActionButtons.toggleLock.disabled = !hasSingleObject || selected.isBackground;
+
+            const lockIcon = layerActionButtons.toggleLock.querySelector("i");
+            const nextAction = isObjectLocked(selected) ? "Desbloquear" : "Bloquear";
+            layerActionButtons.toggleLock.title = `${nextAction} elemento`;
+            layerActionButtons.toggleLock.setAttribute("aria-label", `${nextAction} elemento`);
+            lockIcon.className = `fa-solid ${isObjectLocked(selected) ? "fa-lock-open" : "fa-lock"}`;
+        };
+
+        const renderLayers = () => {
+            const objects = canvas.getObjects();
+            layersList.replaceChildren();
+            layersCount.textContent = String(objects.length);
+            layersEmpty.hidden = objects.length > 0;
+
+            [...objects].reverse().forEach((object) => {
+                const item = document.createElement("div");
+                const selected = isLayerSelected(object);
+                const locked = isObjectLocked(object);
+                const hidden = isObjectHidden(object);
+
+                item.className = [
+                    "template-layer-item",
+                    selected ? "is-selected" : "",
+                    locked ? "is-locked" : "",
+                    hidden ? "is-hidden" : ""
+                ].filter(Boolean).join(" ");
+                item.setAttribute("role", "listitem");
+
+                const selectButton = document.createElement("button");
+                selectButton.type = "button";
+                selectButton.className = "template-layer-select";
+                selectButton.setAttribute("aria-pressed", String(selected));
+                selectButton.setAttribute("aria-label", `Seleccionar ${getLayerName(object)}`);
+                selectButton.addEventListener("click", () => selectLayerObject(object));
+
+                const icon = document.createElement("span");
+                icon.className = "template-layer-icon";
+                icon.innerHTML = `<i class="fa-solid ${getLayerIcon(object)}"></i>`;
+
+                const name = document.createElement("span");
+                name.className = "template-layer-name";
+                name.textContent = getLayerName(object);
+
+                const indicators = document.createElement("span");
+                indicators.className = "template-layer-indicators";
+
+                if (locked) {
+                    const lock = document.createElement("i");
+                    lock.className = "fa-solid fa-lock";
+                    lock.title = "Bloqueado";
+                    lock.setAttribute("aria-label", "Bloqueado");
+                    indicators.append(lock);
+                }
+
+                selectButton.append(icon, name, indicators);
+
+                const visibilityButton = document.createElement("button");
+                visibilityButton.type = "button";
+                visibilityButton.className = "template-layer-visibility";
+                visibilityButton.title = hidden ? "Mostrar capa" : "Ocultar capa";
+                visibilityButton.setAttribute("aria-label", visibilityButton.title);
+                visibilityButton.innerHTML = `<i class="fa-solid ${hidden ? "fa-eye-slash" : "fa-eye"}"></i>`;
+                visibilityButton.addEventListener("click", () => toggleObjectVisibility(object));
+
+                item.append(selectButton, visibilityButton);
+                layersList.append(item);
+            });
+        };
+
         const updateProperties = () => {
             const selected = getSelectedObject();
             const selectedIsText = isTextObject(selected);
             const hasSingleObject = Boolean(selected && !isActiveSelection(selected));
+            const isBackground = Boolean(selected?.isBackground);
+            const isLocked = isObjectLocked(selected);
+            const canEditProperties = hasSingleObject && !isBackground && !isLocked;
 
-            duplicateButton.disabled = !selected;
-            deleteButton.disabled = !selected;
-            propertiesEmpty.hidden = hasSingleObject;
+            duplicateButton.disabled = !hasSingleObject || isBackground;
+            deleteButton.disabled = !selected || isBackground;
+            propertiesEmpty.hidden = hasSingleObject && !isBackground;
             textProperties.hidden = !selectedIsText || !hasSingleObject;
+            updateLayerActionButtons();
 
             if (!hasSingleObject) {
                 selectedElementLabel.textContent = selected ? "Hay varios elementos seleccionados." : "Selecciona un elemento del lienzo.";
@@ -291,11 +543,18 @@
                 return;
             }
 
-            selectedElementLabel.textContent = selectedIsText
-                ? "Texto seleccionado"
-                : selected.data?.kind === "image" ? "Imagen seleccionada" : "Elemento seleccionado";
+            if (isBackground) {
+                selectedElementLabel.textContent = "Fondo bloqueado";
+                setFieldsDisabled(true);
+                return;
+            }
 
-            setFieldsDisabled(false);
+            const layerName = getLayerName(selected);
+            selectedElementLabel.textContent = isLocked
+                ? `${layerName} bloqueado`
+                : `${layerName} seleccionado`;
+
+            setFieldsDisabled(!canEditProperties);
 
             if (!selectedIsText) {
                 [propertyFields.text, propertyFields.fontSize, propertyFields.color].forEach((field) => {
@@ -313,6 +572,11 @@
                 propertyFields.fontSize.value = roundValue(selected.fontSize || 16);
                 propertyFields.color.value = normalizeColor(selected.fill, "#1f2937");
             }
+        };
+
+        const refreshEditorUi = () => {
+            updateProperties();
+            renderLayers();
         };
 
         const normalizeColor = (value, fallback) => {
@@ -337,25 +601,209 @@
         const renderSelectedObject = () => {
             getSelectedObject()?.setCoords();
             canvas.requestRenderAll();
-            updateProperties();
+            refreshEditorUi();
             scheduleHistory();
         };
 
-        const getNextElementPosition = (verticalRatio = 0.32) => {
-            const existingElements = canvas.getObjects().filter((object) => !object.isBackground).length;
-            const offset = (existingElements % 6) * 24;
+        const getObjectFootprint = (object) => {
+            const width = object.getScaledWidth?.() || object.width || 1;
+            const height = object.getScaledHeight?.() || object.height || 1;
+            const radians = (Number(object.angle) || 0) * (Math.PI / 180);
+            const cosine = Math.abs(Math.cos(radians));
+            const sine = Math.abs(Math.sin(radians));
 
             return {
-                left: state.pageWidth / 2 + offset,
-                top: state.pageHeight * verticalRatio + offset
+                width: (width * cosine) + (height * sine),
+                height: (width * sine) + (height * cosine)
             };
         };
 
+        const getSafePositionBounds = (object, margin = 24) => {
+            const footprint = getObjectFootprint(object);
+            const safeWidth = Math.min(footprint.width, state.pageWidth - (margin * 2));
+            const safeHeight = Math.min(footprint.height, state.pageHeight - (margin * 2));
+
+            return {
+                minimumLeft: margin + (safeWidth / 2),
+                maximumLeft: state.pageWidth - margin - (safeWidth / 2),
+                minimumTop: margin + (safeHeight / 2),
+                maximumTop: state.pageHeight - margin - (safeHeight / 2)
+            };
+        };
+
+        const fitObjectInsidePage = (object, margin = 24) => {
+            const maximumWidth = Math.max(1, state.pageWidth - (margin * 2));
+            const maximumHeight = Math.max(1, state.pageHeight - (margin * 2));
+            const footprint = getObjectFootprint(object);
+            const scaleFactor = Math.min(1, maximumWidth / footprint.width, maximumHeight / footprint.height);
+
+            if (scaleFactor < 1 && object.scaleX && object.scaleY) {
+                object.set({
+                    scaleX: object.scaleX * scaleFactor,
+                    scaleY: object.scaleY * scaleFactor
+                });
+            }
+        };
+
+        const getLastElementPosition = () => {
+            if (state.lastPlacement) {
+                return state.lastPlacement;
+            }
+
+            const lastObject = [...canvas.getObjects()].reverse().find((object) => !object.isBackground);
+
+            if (!lastObject) {
+                return null;
+            }
+
+            return {
+                left: Number(lastObject.left) || 0,
+                top: Number(lastObject.top) || 0
+            };
+        };
+
+        const getNextElementPosition = (object, verticalRatio = 0.32) => {
+            const bounds = getSafePositionBounds(object);
+            const offset = 28;
+            const lastPosition = getLastElementPosition();
+            let left = clamp(state.pageWidth / 2, bounds.minimumLeft, bounds.maximumLeft);
+            let top = clamp(state.pageHeight * verticalRatio, bounds.minimumTop, bounds.maximumTop);
+
+            if (lastPosition) {
+                left = lastPosition.left + (offset * state.placementDirectionX);
+                top = lastPosition.top + (offset * state.placementDirectionY);
+
+                if (left < bounds.minimumLeft || left > bounds.maximumLeft) {
+                    state.placementDirectionX *= -1;
+                    left = lastPosition.left + (offset * state.placementDirectionX);
+                }
+
+                if (top < bounds.minimumTop || top > bounds.maximumTop) {
+                    state.placementDirectionY *= -1;
+                    top = lastPosition.top + (offset * state.placementDirectionY);
+                }
+
+                left = clamp(left, bounds.minimumLeft, bounds.maximumLeft);
+                top = clamp(top, bounds.minimumTop, bounds.maximumTop);
+            }
+
+            state.nextPlacementIndex += 1;
+            state.lastPlacement = { left, top };
+
+            return { left, top };
+        };
+
+        const commitCanvasChange = () => {
+            canvas.requestRenderAll();
+            refreshEditorUi();
+            recordHistory();
+        };
+
+        const selectLayerObject = (object) => {
+            if (!object || !canvas.getObjects().includes(object)) {
+                return;
+            }
+
+            const wasHidden = isObjectHidden(object);
+
+            if (wasHidden) {
+                flushPendingHistory();
+                setObjectVisibility(object, true);
+            }
+
+            canvas.setActiveObject(object);
+            canvas.requestRenderAll();
+
+            if (wasHidden) {
+                commitCanvasChange();
+                showStatus(`${getLayerName(object)} se mostró y quedó seleccionado.`, "success");
+                return;
+            }
+
+            refreshEditorUi();
+        };
+
+        const toggleObjectVisibility = (object) => {
+            if (!object || !canvas.getObjects().includes(object)) {
+                return;
+            }
+
+            const shouldShow = isObjectHidden(object);
+            flushPendingHistory();
+            setObjectVisibility(object, shouldShow);
+
+            const activeObject = getSelectedObject();
+            const objectWasSelected = activeObject === object || Boolean(
+                isActiveSelection(activeObject) && activeObject.getObjects?.().includes(object)
+            );
+
+            if (!shouldShow && objectWasSelected) {
+                canvas.discardActiveObject();
+            }
+
+            commitCanvasChange();
+            showStatus(shouldShow ? `${getLayerName(object)} se mostró.` : `${getLayerName(object)} se ocultó.`, "success");
+        };
+
+        const toggleSelectedObjectLock = () => {
+            const selected = getSelectedObject();
+
+            if (!selected || isActiveSelection(selected) || selected.isBackground) {
+                return;
+            }
+
+            const shouldLock = !isObjectLocked(selected);
+            flushPendingHistory();
+            setObjectLocked(selected, shouldLock);
+            commitCanvasChange();
+            showStatus(shouldLock ? "Elemento bloqueado." : "Elemento desbloqueado.", "success");
+        };
+
+        const changeLayerOrder = (direction) => {
+            const selected = getSelectedObject();
+
+            if (!selected || isActiveSelection(selected) || selected.isBackground) {
+                return;
+            }
+
+            const objects = canvas.getObjects();
+            const currentIndex = objects.indexOf(selected);
+            const minimumIndex = state.backgroundObject && objects.includes(state.backgroundObject) ? 1 : 0;
+            let nextIndex = currentIndex;
+            let message = "";
+
+            if (direction === "front") {
+                nextIndex = objects.length - 1;
+                message = "Elemento traído al frente.";
+            }
+
+            if (direction === "forward") {
+                nextIndex = Math.min(objects.length - 1, currentIndex + 1);
+                message = "Elemento subió una capa.";
+            }
+
+            if (direction === "backward") {
+                nextIndex = Math.max(minimumIndex, currentIndex - 1);
+                message = "Elemento bajó una capa.";
+            }
+
+            if (direction === "back") {
+                nextIndex = minimumIndex;
+                message = "Elemento enviado al fondo.";
+            }
+
+            flushPendingHistory();
+
+            if (moveObjectTo(selected, nextIndex)) {
+                commitCanvasChange();
+                showStatus(message, "success");
+            }
+        };
+
         const addText = (content, kind = "text") => {
-            const position = getNextElementPosition();
             const text = assignObjectMetadata(new fabric.IText(content, {
-                left: position.left,
-                top: position.top,
+                left: state.pageWidth / 2,
+                top: state.pageHeight * 0.32,
                 originX: "center",
                 originY: "center",
                 fontFamily: "Arial",
@@ -367,11 +815,14 @@
                 cornerStrokeColor: "#1d4ed8",
                 transparentCorners: false
             }), kind);
+            fitObjectInsidePage(text);
+            const position = getNextElementPosition(text);
+            text.set(position);
 
+            flushPendingHistory();
             canvas.add(text);
             canvas.setActiveObject(text);
-            canvas.requestRenderAll();
-            updateProperties();
+            commitCanvasChange();
             showStatus(kind === "variable" ? "Variable agregada al lienzo." : "Texto agregado al lienzo.", "success");
         };
 
@@ -407,10 +858,9 @@
                 const scale = Math.min(1, (state.pageWidth * 0.62) / originalWidth, (state.pageHeight * 0.48) / originalHeight);
 
                 assignObjectMetadata(image, "image");
-                const position = getNextElementPosition(0.48);
                 image.set({
-                    left: position.left,
-                    top: position.top,
+                    left: state.pageWidth / 2,
+                    top: state.pageHeight * 0.48,
                     originX: "center",
                     originY: "center",
                     scaleX: scale,
@@ -419,11 +869,14 @@
                     cornerStrokeColor: "#1d4ed8",
                     transparentCorners: false
                 });
+                fitObjectInsidePage(image);
+                const position = getNextElementPosition(image, 0.48);
+                image.set(position);
 
+                flushPendingHistory();
                 canvas.add(image);
                 canvas.setActiveObject(image);
-                canvas.requestRenderAll();
-                updateProperties();
+                commitCanvasChange();
                 showStatus("Imagen agregada al lienzo.", "success");
             } catch (error) {
                 showStatus(error.message || "No fue posible agregar la imagen.", "error");
@@ -439,6 +892,8 @@
                 showStatus("Aplicando la imagen de fondo…");
                 const background = await imageFromUrl(await readFileAsDataUrl(file));
 
+                flushPendingHistory();
+
                 if (state.backgroundObject && canvas.getObjects().includes(state.backgroundObject)) {
                     canvas.remove(state.backgroundObject);
                 }
@@ -450,8 +905,7 @@
                 resizeBackground();
                 sendObjectToBack(background);
                 canvas.discardActiveObject();
-                canvas.requestRenderAll();
-                updateProperties();
+                commitCanvasChange();
                 showStatus("Fondo actualizado. Puedes seguir agregando elementos encima.", "success");
             } catch (error) {
                 showStatus(error.message || "No fue posible aplicar el fondo.", "error");
@@ -461,9 +915,11 @@
         const deleteSelection = () => {
             const selected = getSelectedObject();
 
-            if (!selected) {
+            if (!selected || selected.isBackground) {
                 return;
             }
+
+            flushPendingHistory();
 
             if (isActiveSelection(selected)) {
                 [...selected.getObjects()].forEach((object) => canvas.remove(object));
@@ -472,30 +928,33 @@
             }
 
             canvas.discardActiveObject();
-            canvas.requestRenderAll();
-            updateProperties();
+            commitCanvasChange();
             showStatus("Elemento eliminado del lienzo.", "success");
         };
 
         const duplicateSelection = async () => {
             const selected = getSelectedObject();
 
-            if (!selected) {
+            if (!selected || isActiveSelection(selected) || selected.isBackground) {
                 return;
             }
 
             try {
                 const duplicate = await selected.clone();
                 assignObjectMetadata(duplicate, selected.data?.kind || "element");
+                setObjectData(duplicate, { hidden: false });
+                setObjectLocked(duplicate, false);
+                fitObjectInsidePage(duplicate);
+                const position = getNextElementPosition(duplicate, 0.4);
                 duplicate.set({
-                    left: (selected.left || 0) + 22,
-                    top: (selected.top || 0) + 22
+                    ...position,
+                    visible: true
                 });
 
+                flushPendingHistory();
                 canvas.add(duplicate);
                 canvas.setActiveObject(duplicate);
-                canvas.requestRenderAll();
-                updateProperties();
+                commitCanvasChange();
                 showStatus("Elemento duplicado.", "success");
             } catch (error) {
                 showStatus("No fue posible duplicar el elemento seleccionado.", "error");
@@ -514,6 +973,32 @@
                 applyPageSize();
                 await canvas.loadFromJSON(snapshot.canvas || {});
 
+                const objectMetadata = Array.isArray(snapshot.objectMetadata) ? snapshot.objectMetadata : [];
+
+                canvas.getObjects().forEach((object, index) => {
+                    const metadata = objectMetadata[index];
+                    const kind = metadata?.kind || inferObjectKind(object);
+                    const locked = metadata ? Boolean(metadata.locked) : Boolean(object.data?.locked);
+                    const hidden = metadata ? Boolean(metadata.hidden) : Boolean(object.data?.hidden);
+
+                    if (metadata) {
+                        object.set({
+                            id: metadata.id || object.id,
+                            isBackground: Boolean(metadata.isBackground)
+                        });
+                    }
+
+                    setObjectData(object, { kind, locked, hidden });
+
+                    if (!object.id) {
+                        assignObjectMetadata(object, kind);
+                    }
+
+                    if (!object.isBackground) {
+                        setObjectLocked(object, isObjectLocked(object));
+                    }
+                });
+
                 state.backgroundObject = canvas.getObjects().find((object) => object.isBackground) || null;
 
                 if (state.backgroundObject) {
@@ -522,15 +1007,25 @@
                     sendObjectToBack(state.backgroundObject);
                 }
 
+                state.nextPlacementIndex = canvas.getObjects().filter((object) => !object.isBackground).length;
+                state.placementDirectionX = 1;
+                state.placementDirectionY = 1;
+                state.lastPlacement = null;
+                state.lastPlacement = getLastElementPosition();
+
                 canvas.discardActiveObject();
                 canvas.requestRenderAll();
             } finally {
                 state.isRestoring = false;
-                updateProperties();
+                refreshEditorUi();
             }
         };
 
         const moveHistory = async (direction) => {
+            if (state.isNavigatingHistory) {
+                return;
+            }
+
             flushPendingHistory();
             const nextIndex = state.historyIndex + direction;
 
@@ -538,17 +1033,28 @@
                 return;
             }
 
+            const previousIndex = state.historyIndex;
             window.clearTimeout(state.historyTimer);
+            state.isNavigatingHistory = true;
             state.historyIndex = nextIndex;
-            await restoreSnapshot(state.history[state.historyIndex]);
             updateHistoryControls();
-            showStatus(direction < 0 ? "Cambio deshecho." : "Cambio rehecho.", "success");
+
+            try {
+                await restoreSnapshot(state.history[state.historyIndex]);
+                showStatus(direction < 0 ? "Cambio deshecho." : "Cambio rehecho.", "success");
+            } catch (error) {
+                state.historyIndex = previousIndex;
+                showStatus("No fue posible restaurar ese cambio del historial.", "error");
+            } finally {
+                state.isNavigatingHistory = false;
+                updateHistoryControls();
+            }
         };
 
         const saveTemplate = () => {
             try {
                 const payload = {
-                    schemaVersion: 1,
+                    schemaVersion: 3,
                     savedAt: new Date().toISOString(),
                     snapshot: JSON.parse(createSnapshot())
                 };
@@ -586,7 +1092,7 @@
                 const selected = getSelectedObject();
                 const value = Number(field.value);
 
-                if (!selected || isActiveSelection(selected) || Number.isNaN(value)) {
+                if (!selected || selected.isBackground || isObjectLocked(selected) || isActiveSelection(selected) || Number.isNaN(value)) {
                     return;
                 }
 
@@ -617,7 +1123,7 @@
         propertyFields.text.addEventListener("input", () => {
             const selected = getSelectedObject();
 
-            if (!isTextObject(selected)) {
+            if (!isTextObject(selected) || isObjectLocked(selected)) {
                 return;
             }
 
@@ -628,7 +1134,7 @@
         propertyFields.color.addEventListener("input", () => {
             const selected = getSelectedObject();
 
-            if (!isTextObject(selected)) {
+            if (!isTextObject(selected) || isObjectLocked(selected)) {
                 return;
             }
 
@@ -637,17 +1143,23 @@
         });
 
         canvas.on({
-            "selection:created": updateProperties,
-            "selection:updated": updateProperties,
-            "selection:cleared": updateProperties,
-            "object:added": scheduleHistory,
-            "object:modified": () => {
-                updateProperties();
+            "selection:created": refreshEditorUi,
+            "selection:updated": refreshEditorUi,
+            "selection:cleared": refreshEditorUi,
+            "object:added": () => {
+                refreshEditorUi();
                 scheduleHistory();
             },
-            "object:removed": scheduleHistory,
+            "object:modified": () => {
+                refreshEditorUi();
+                scheduleHistory();
+            },
+            "object:removed": () => {
+                refreshEditorUi();
+                scheduleHistory();
+            },
             "text:changed": () => {
-                updateProperties();
+                refreshEditorUi();
                 scheduleHistory();
             }
         });
@@ -717,6 +1229,11 @@
         redoButton.addEventListener("click", () => moveHistory(1));
         duplicateButton.addEventListener("click", duplicateSelection);
         deleteButton.addEventListener("click", deleteSelection);
+        layerActionButtons.bringToFront.addEventListener("click", () => changeLayerOrder("front"));
+        layerActionButtons.bringForward.addEventListener("click", () => changeLayerOrder("forward"));
+        layerActionButtons.sendBackward.addEventListener("click", () => changeLayerOrder("backward"));
+        layerActionButtons.sendToBack.addEventListener("click", () => changeLayerOrder("back"));
+        layerActionButtons.toggleLock.addEventListener("click", toggleSelectedObjectLock);
 
         document.addEventListener("keydown", (event) => {
             if (isTypingTarget(event.target)) {
@@ -775,7 +1292,7 @@
         };
 
         applyPageSize();
-        updateProperties();
+        refreshEditorUi();
         window.requestAnimationFrame(fitCanvas);
         restoreSavedTemplate();
     };

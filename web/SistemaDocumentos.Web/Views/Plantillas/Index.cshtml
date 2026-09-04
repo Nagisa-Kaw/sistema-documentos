@@ -118,7 +118,7 @@
 
             <div class="template-future-note">
                 <i class="fa-solid fa-wand-magic-sparkles"></i>
-                <p>En próximas fases: capas, firmas, guías, agrupación e importación de PDF.</p>
+                <p>En próximas fases: firmas, guías, agrupación e importación de PDF.</p>
             </div>
 
             <input id="imageUpload" type="file" accept="image/png,image/jpeg,image/webp" hidden />
@@ -191,6 +191,37 @@
                 <i class="fa-solid fa-arrow-pointer"></i>
                 <p>Selecciona texto o una imagen para ajustar sus propiedades.</p>
             </div>
+
+            <section class="template-layers-section" aria-labelledby="layersPanelTitle">
+                <div class="template-layers-heading">
+                    <div>
+                        <h3 id="layersPanelTitle">Capas</h3>
+                        <p>Selecciona y organiza el contenido de la hoja.</p>
+                    </div>
+                    <span class="template-layers-count" id="layersCount">0</span>
+                </div>
+
+                <div class="template-layer-order-actions" aria-label="Acciones de la capa seleccionada">
+                    <button class="editor-icon-button" id="bringToFront" type="button" title="Traer al frente" aria-label="Traer al frente" disabled>
+                        <i class="fa-solid fa-angles-up"></i>
+                    </button>
+                    <button class="editor-icon-button" id="bringForward" type="button" title="Subir una capa" aria-label="Subir una capa" disabled>
+                        <i class="fa-solid fa-angle-up"></i>
+                    </button>
+                    <button class="editor-icon-button" id="sendBackward" type="button" title="Bajar una capa" aria-label="Bajar una capa" disabled>
+                        <i class="fa-solid fa-angle-down"></i>
+                    </button>
+                    <button class="editor-icon-button" id="sendToBack" type="button" title="Enviar al fondo" aria-label="Enviar al fondo" disabled>
+                        <i class="fa-solid fa-angles-down"></i>
+                    </button>
+                    <button class="editor-icon-button" id="toggleLock" type="button" title="Bloquear o desbloquear" aria-label="Bloquear o desbloquear" disabled>
+                        <i class="fa-solid fa-lock"></i>
+                    </button>
+                </div>
+
+                <div class="template-layers-list" id="layersList" role="list" aria-live="polite"></div>
+                <p class="template-layers-empty" id="layersEmpty">Aún no hay elementos en el lienzo.</p>
+            </section>
         </aside>
     </div>
 </div>
