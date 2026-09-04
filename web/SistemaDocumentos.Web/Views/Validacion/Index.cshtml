@@ -1,0 +1,115 @@
+@{
+    ViewData["Title"] = "Validación QR";
+}
+
+<div class="validation-grid">
+
+    <section class="content-card validation-panel">
+
+        <div class="validation-heading">
+            <div class="stat-card-icon">
+                <i class="fa-solid fa-qrcode"></i>
+            </div>
+
+            <div>
+                <h3>Validar documento</h3>
+                <p class="text-muted mb-0">Escanea el código QR o captura el folio manualmente.</p>
+            </div>
+        </div>
+
+        <div class="qr-reader" aria-label="Área para lector de código QR">
+            <div class="qr-reader-corners"></div>
+            <div class="qr-reader-content">
+                <i class="fa-solid fa-camera"></i>
+                <strong>Lector QR</strong>
+                <span>La cámara se habilitará al conectar el validador.</span>
+            </div>
+        </div>
+
+        <div class="validation-divider"><span>o captura el código</span></div>
+
+        <div class="validation-form">
+            <label class="form-label" for="codigoDocumento">Folio o código del documento</label>
+
+            <div class="validation-input-row">
+                <div class="search-box">
+                    <i class="fa-solid fa-keyboard"></i>
+                    <input id="codigoDocumento"
+                           type="text"
+                           class="form-control"
+                           placeholder="Ej. DOC-000128" />
+                </div>
+
+                <button type="button" class="btn btn-primary">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    Validar documento
+                </button>
+            </div>
+        </div>
+
+    </section>
+
+    <section class="content-card validation-results">
+
+        <div class="documents-header">
+            <div>
+                <h3>Resultado de validación</h3>
+                <p class="text-muted mb-0">Ejemplos de los estados que mostrará el sistema.</p>
+            </div>
+        </div>
+
+        <div class="validation-result-list">
+
+            <article class="validation-result-card validation-result-valid">
+                <div class="validation-result-status">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <div>
+                        <strong>Documento válido</strong>
+                        <span>El documento se encuentra vigente.</span>
+                    </div>
+                </div>
+
+                <dl class="validation-details">
+                    <div><dt>Folio</dt><dd>DOC-000128</dd></div>
+                    <div><dt>Tipo de documento</dt><dd>Constancia</dd></div>
+                    <div><dt>Propietario</dt><dd>Juan Pérez</dd></div>
+                    <div><dt>Fecha de emisión</dt><dd>03/09/2026</dd></div>
+                    <div><dt>Vigencia</dt><dd>03/09/2027</dd></div>
+                    <div><dt>Estado</dt><dd><span class="status-badge status-active">Vigente</span></dd></div>
+                </dl>
+            </article>
+
+            <article class="validation-result-card validation-result-expired">
+                <div class="validation-result-status">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <div>
+                        <strong>Documento vencido</strong>
+                        <span>El documento existe, pero su vigencia terminó.</span>
+                    </div>
+                </div>
+
+                <dl class="validation-details">
+                    <div><dt>Folio</dt><dd>DOC-000126</dd></div>
+                    <div><dt>Tipo de documento</dt><dd>Constancia</dd></div>
+                    <div><dt>Propietario</dt><dd>Carlos Ramírez</dd></div>
+                    <div><dt>Fecha de emisión</dt><dd>25/08/2025</dd></div>
+                    <div><dt>Vigencia</dt><dd>25/08/2026</dd></div>
+                    <div><dt>Estado</dt><dd><span class="status-badge status-expired">Vencido</span></dd></div>
+                </dl>
+            </article>
+
+            <article class="validation-result-card validation-result-missing">
+                <div class="validation-result-status">
+                    <i class="fa-solid fa-circle-xmark"></i>
+                    <div>
+                        <strong>Documento no encontrado</strong>
+                        <span>No existe un documento registrado con el código proporcionado.</span>
+                    </div>
+                </div>
+            </article>
+
+        </div>
+
+    </section>
+
+</div>
