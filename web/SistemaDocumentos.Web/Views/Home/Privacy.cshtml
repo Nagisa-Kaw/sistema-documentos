@@ -1,6 +1,13 @@
-﻿@{
-    ViewData["Title"] = "Privacy Policy";
+@{
+    ViewData["Title"] = "Aviso de privacidad";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<section class="content-card system-message-card">
+    <div class="stat-card-icon"><i class="fa-solid fa-shield-halved"></i></div>
+    <h2>Protección de datos</h2>
+    <p>La información del sistema se utilizará exclusivamente para la gestión y validación de documentos institucionales.</p>
+    <a class="btn btn-primary" asp-controller="Home" asp-action="Index">
+        <i class="fa-solid fa-house"></i>
+        Volver al dashboard
+    </a>
+</section>

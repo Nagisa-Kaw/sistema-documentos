@@ -138,12 +138,18 @@
             </div>
 
             <div class="dashboard-quick-actions">
-                <a class="dashboard-quick-action" asp-controller="Documentos" asp-action="Index">
+                <a class="dashboard-quick-action"
+                   asp-controller="Documentos"
+                   asp-action="Index"
+                   asp-route-openModal="nuevoDocumentoModal">
                     <span><i class="fa-solid fa-file-circle-plus"></i></span>
                     <div><strong>Nuevo documento</strong><small>Crear un registro</small></div>
                 </a>
 
-                <a class="dashboard-quick-action" asp-controller="Usuarios" asp-action="Index">
+                <a class="dashboard-quick-action"
+                   asp-controller="Usuarios"
+                   asp-action="Index"
+                   asp-route-openModal="nuevoUsuarioModal">
                     <span><i class="fa-solid fa-user-plus"></i></span>
                     <div><strong>Nuevo usuario</strong><small>Registrar acceso</small></div>
                 </a>
