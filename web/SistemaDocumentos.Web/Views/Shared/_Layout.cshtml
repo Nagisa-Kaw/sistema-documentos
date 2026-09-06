@@ -3,6 +3,7 @@
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
     var isDashboard = currentController == "Home" && currentAction == "Index";
     var isConfiguration = currentController == "Configuracion";
+    var isTemplates = currentController == "Plantillas";
 }
 
 <!DOCTYPE html>
@@ -59,6 +60,16 @@
 
                     <i class="fa-solid fa-file-lines"></i>
                     <span>Documentos</span>
+
+                </a>
+
+                <a class="sidebar-link @(isTemplates ? "active" : "")"
+                   asp-controller="Plantillas"
+                   asp-action="Index"
+                   aria-current="@(isTemplates ? "page" : null)">
+
+                    <i class="fa-solid fa-pen-ruler"></i>
+                    <span>Plantillas</span>
 
                 </a>
 
