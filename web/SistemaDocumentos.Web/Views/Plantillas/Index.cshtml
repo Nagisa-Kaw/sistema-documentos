@@ -172,13 +172,14 @@
                     <button class="template-variable-button" type="button" data-variable="{{CURSO}}">{{CURSO}}</button>
                     <button class="template-variable-button" type="button" data-variable="{{FECHA}}">{{FECHA}}</button>
                     <button class="template-variable-button" type="button" data-variable="{{FOLIO}}">{{FOLIO}}</button>
+                    <button class="template-variable-button" type="button" data-variable="{{NUMERO_DOCUMENTO}}">{{NUMERO_DOCUMENTO}}</button>
                     <button class="template-variable-button" type="button" data-variable="{{QR}}">{{QR}}</button>
                 </div>
             </div>
 
             <div class="template-future-note">
                 <i class="fa-solid fa-wand-magic-sparkles"></i>
-                <p>En próximas fases: firmas, capas avanzadas e importación de PDF.</p>
+                <p>Usa Shift para seleccionar varios elementos. Las variables se reemplazarán al generar documentos.</p>
             </div>
 
             <input id="imageUpload" type="file" accept="image/png,image/jpeg,image/webp" hidden />
@@ -306,5 +307,8 @@
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/fabric@7.4.0/dist/index.min.js"></script>
+    <script src="~/lib/qrcode/qrcode.js" asp-append-version="true"></script>
+    <script src="~/lib/jspdf/jspdf.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/plantillas-institucionales.js" asp-append-version="true"></script>
     <script src="~/js/plantillas-editor.js" asp-append-version="true"></script>
 }

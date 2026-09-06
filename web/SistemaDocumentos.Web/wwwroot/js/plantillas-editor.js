@@ -20,6 +20,9 @@
         }
 
         const { fabric } = window;
+        fabric.FabricObject.customProperties = [...new Set([
+            ...(fabric.FabricObject.customProperties || []), "id", "data", "isBackground"
+        ])];
         const canvasElement = document.getElementById("templateCanvas");
         const viewport = document.getElementById("templateCanvasViewport");
         const formatSelect = document.getElementById("paperFormat");
@@ -414,7 +417,7 @@
             orientation: state.orientation,
             showGrid: state.showGrid,
             snappingEnabled: state.snappingEnabled,
-            canvas: canvas.toJSON(["id", "data", "isBackground"]),
+            canvas: canvas.toObject(["id", "data", "isBackground"]),
             objectMetadata: canvas.getObjects().map((object) => ({
                 id: object.id,
                 kind: inferObjectKind(object),
@@ -507,6 +510,7 @@
         };
 
         const getLayerName = (object) => {
+            if (object?.data?.name) return object.data.name;
             if (object?.isBackground) {
                 return "Fondo";
             }
@@ -642,7 +646,7 @@
                 selectButton.className = "template-layer-select";
                 selectButton.setAttribute("aria-pressed", String(selected));
                 selectButton.setAttribute("aria-label", `Seleccionar ${getLayerName(object)}`);
-                selectButton.addEventListener("click", () => selectLayerObject(object));
+                selectButton.addEventListener("click", (event) => selectLayerObject(object, event.shiftKey));
 
                 const icon = document.createElement("span");
                 icon.className = "template-layer-icon";
@@ -743,6 +747,7 @@
         const refreshEditorUi = () => {
             updateProperties();
             renderLayers();
+            root.dispatchEvent(new CustomEvent("editor:selection"));
         };
 
         const normalizeColor = (value, fallback) => {
@@ -856,9 +861,12 @@
 
         const offsetObjects = (objects, offsetX = 0, offsetY = 0) => {
             objects.forEach((object) => {
+                const delta = object.group
+                    ? new fabric.Point(offsetX, offsetY).transform(fabric.util.invertTransform(object.group.calcTransformMatrix()), true)
+                    : { x: offsetX, y: offsetY };
                 object.set({
-                    left: (Number(object.left) || 0) + offsetX,
-                    top: (Number(object.top) || 0) + offsetY
+                    left: (Number(object.left) || 0) + delta.x,
+                    top: (Number(object.top) || 0) + delta.y
                 });
                 object.setCoords();
             });
@@ -1090,7 +1098,7 @@
             recordHistory();
         };
 
-        const selectLayerObject = (object) => {
+        const selectLayerObject = (object, extendSelection = false) => {
             if (!object || !canvas.getObjects().includes(object)) {
                 return;
             }
@@ -1102,7 +1110,17 @@
                 setObjectVisibility(object, true);
             }
 
-            canvas.setActiveObject(object);
+            if (extendSelection && !object.isBackground) {
+                const objects = getSelectionObjects(getSelectedObject()).filter((item) => !item.isBackground);
+                const next = objects.includes(object) ? objects.filter((item) => item !== object) : [...objects, object];
+                canvas.discardActiveObject();
+                if (next.length > 1) canvas.setActiveObject(new fabric.ActiveSelection(next, { canvas }));
+                else if (next.length === 1) canvas.setActiveObject(next[0]);
+                applyActiveSelectionLockState();
+            } else {
+                canvas.discardActiveObject();
+                canvas.setActiveObject(object);
+            }
             canvas.requestRenderAll();
 
             if (wasHidden) {
@@ -1355,10 +1373,11 @@
                 if (typeof group.toActiveSelection === "function") {
                     activeSelection = group.toActiveSelection();
                 } else {
-                    const objects = [...(group.getObjects?.() || [])];
-                    group._restoreObjectsState?.();
+                    canvas.discardActiveObject();
+                    const index = canvas.getObjects().indexOf(group);
+                    const objects = group.removeAll();
                     canvas.remove(group);
-                    objects.forEach((object) => canvas.add(object));
+                    canvas.insertAt(index, ...objects);
                     activeSelection = new fabric.ActiveSelection(objects, { canvas });
                 }
 
@@ -1516,6 +1535,7 @@
             }
 
             try {
+                if (isActiveSelection(selected)) canvas.discardActiveObject();
                 const duplicates = await Promise.all(objects.map((object) => object.clone()));
                 const prepareDuplicate = (duplicate, source) => {
                     assignObjectMetadata(duplicate, source.data?.kind || inferObjectKind(source));
@@ -1595,6 +1615,15 @@
                     if (!object.isBackground) {
                         setObjectLocked(object, isObjectLocked(object));
                     }
+                    const restoreChildren = (parent) => {
+                        (parent.getObjects?.() || []).forEach((child) => {
+                            if (!child.id) assignObjectMetadata(child, inferObjectKind(child));
+                            setObjectLocked(child, isObjectLocked(child));
+                            child.set("visible", !isObjectHidden(child));
+                            restoreChildren(child);
+                        });
+                    };
+                    restoreChildren(object);
                 });
 
                 state.backgroundObject = canvas.getObjects().find((object) => object.isBackground) || null;
@@ -1943,6 +1972,13 @@
             }
         };
 
+        window.initializeInstitutionalEditor?.({
+            root, canvas, fabric, state, showStatus, getSelectedObject,
+            assignObjectMetadata, setObjectData, setObjectLocked, isObjectLocked,
+            fitObjectInsidePage, keepObjectsInsidePage, getNextElementPosition,
+            flushPendingHistory, commitCanvasChange, createSnapshot, restoreSnapshot,
+            addText, imageFromUrl, readFileAsDataUrl
+        });
         applyPageSize();
         refreshEditorUi();
         window.requestAnimationFrame(fitCanvas);

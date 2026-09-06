@@ -1110,6 +1110,24 @@ body {
 
 /* EDITOR DE PLANTILLAS */
 
+.institutional-elements details {
+    margin-top: 12px;
+    padding: 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+.institutional-elements summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #334155; }
+.institutional-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.institutional-buttons button { border: 1px solid #cbd5e1; border-radius: 7px; padding: 7px 9px; background: white; color: #334155; font-size: 11px; }
+.institutional-buttons button:hover { color: #2563eb; border-color: #93c5fd; }
+.institutional-elements small, .institutional-properties small { display: block; font-size: 11px; color: #64748b; line-height: 1.5; margin: 6px 0; }
+.institutional-properties label { display: block; margin: 8px 0; color: #475569; font-size: 12px; }
+.institutional-properties[hidden] { display: none; }
+.institutional-elements .template-property-grid { margin: 8px 0; font-size: 12px; }
+.institutional-properties textarea { max-width: 100%; }
+.institution-busy { pointer-events: none; opacity: .85; }
+
 .template-editor {
     display: grid;
     gap: 20px;
