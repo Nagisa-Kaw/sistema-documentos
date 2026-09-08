@@ -415,6 +415,8 @@
             schemaVersion: 4,
             format: state.format,
             orientation: state.orientation,
+            pageWidth: state.pageWidth,
+            pageHeight: state.pageHeight,
             showGrid: state.showGrid,
             snappingEnabled: state.snappingEnabled,
             canvas: canvas.toObject(["id", "data", "isBackground"]),
@@ -1577,6 +1579,21 @@
             }
         };
 
+        const normalizeSerializedCanvas = (serializedCanvas) => {
+            const normalized = structuredClone(serializedCanvas || {});
+            const normalizeObject = (object) => {
+                if (!object || typeof object !== "object") return;
+
+                // Fabric 7 registra IText con este nombre. Algunos JSON importados
+                // usan FabricText aunque el objeto se creó como texto editable.
+                if (object.type === "FabricText") object.type = "IText";
+                (object.objects || []).forEach(normalizeObject);
+            };
+
+            (normalized.objects || []).forEach(normalizeObject);
+            return normalized;
+        };
+
         const restoreSnapshot = async (snapshotText) => {
             const snapshot = JSON.parse(snapshotText);
             state.isRestoring = true;
@@ -1589,7 +1606,7 @@
                 formatSelect.value = state.format;
                 orientationSelect.value = state.orientation;
                 applyPageSize();
-                await canvas.loadFromJSON(snapshot.canvas || {});
+                await canvas.loadFromJSON(normalizeSerializedCanvas(snapshot.canvas));
 
                 const objectMetadata = Array.isArray(snapshot.objectMetadata) ? snapshot.objectMetadata : [];
 
@@ -1692,6 +1709,26 @@
             } catch (error) {
                 showStatus("No fue posible guardar. Las imágenes muy pesadas pueden exceder el espacio local del navegador.", "error");
             }
+        };
+
+        const replaceDocument = async (snapshot) => {
+            await restoreSnapshot(JSON.stringify(snapshot));
+            state.history = [createSnapshot()];
+            state.historyIndex = 0;
+            updateHistoryControls();
+        };
+
+        const newDocument = async () => {
+            const blank = JSON.parse(createSnapshot());
+            blank.format = "letter";
+            blank.orientation = "portrait";
+            blank.pageWidth = paperFormats.letter.width;
+            blank.pageHeight = paperFormats.letter.height;
+            blank.showGrid = false;
+            blank.snappingEnabled = true;
+            blank.canvas.objects = [];
+            blank.objectMetadata = [];
+            await replaceDocument(blank);
         };
 
         const showPreview = () => {
@@ -1883,7 +1920,14 @@
         });
 
         document.getElementById("fitCanvas").addEventListener("click", fitCanvas);
-        document.getElementById("saveTemplate").addEventListener("click", saveTemplate);
+        document.getElementById("saveTemplate").addEventListener("click", () => {
+            if (window.SistemaDocumentosPlantillasApi?.isReady) {
+                window.SistemaDocumentosPlantillasApi.saveCurrent();
+                return;
+            }
+
+            saveTemplate();
+        });
         document.getElementById("previewTemplate").addEventListener("click", showPreview);
         undoButton.addEventListener("click", () => moveHistory(-1));
         redoButton.addEventListener("click", () => moveHistory(1));
@@ -1982,7 +2026,11 @@
         applyPageSize();
         refreshEditorUi();
         window.requestAnimationFrame(fitCanvas);
-        restoreSavedTemplate();
+        restoreSavedTemplate().then(() => {
+            window.SistemaDocumentosPlantillasApi?.initialize({
+                root, state, showStatus, createSnapshot, replaceDocument, newDocument
+            });
+        });
     };
 
     if (document.readyState === "loading") {

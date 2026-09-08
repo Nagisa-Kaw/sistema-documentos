@@ -2,7 +2,9 @@
     ViewData["Title"] = "Editor de plantillas";
 }
 
-<div class="template-editor" id="templateEditor" data-storage-key="sistema-documentos.editor-plantillas.v1">
+<div class="template-editor" id="templateEditor"
+     data-storage-key="sistema-documentos.editor-plantillas.v1"
+     data-api-base-url="@ViewData["ApiBaseUrl"]">
 
     <section class="content-card template-editor-heading">
         <div>
@@ -11,10 +13,15 @@
                 Editor visual
             </div>
             <h2>Diseña una plantilla institucional</h2>
-            <p>Crea el diseño visual del documento. Por ahora se guarda únicamente en este navegador.</p>
+            <p>Crea versiones reales y recupera el diseño completo desde la API.</p>
         </div>
 
         <div class="template-editor-heading-actions">
+            <button class="btn btn-outline-light" id="newTemplate" type="button">
+                <i class="fa-solid fa-plus"></i>
+                Nueva plantilla
+            </button>
+
             <button class="btn btn-light" id="previewTemplate" type="button">
                 <i class="fa-regular fa-eye"></i>
                 Vista previa
@@ -22,8 +29,41 @@
 
             <button class="btn btn-primary" id="saveTemplate" type="button">
                 <i class="fa-solid fa-floppy-disk"></i>
-                Guardar plantilla
+                Guardar
             </button>
+
+            <button class="btn btn-outline-light" id="saveNewVersion" type="button" disabled>
+                <i class="fa-solid fa-code-branch"></i>
+                Nueva versión
+            </button>
+
+            <button class="btn btn-success" id="publishTemplateVersion" type="button" disabled>
+                <i class="fa-solid fa-paper-plane"></i>
+                Publicar
+            </button>
+        </div>
+    </section>
+
+    <section class="content-card template-library-bar" aria-label="Plantillas guardadas">
+        <div class="template-library-field">
+            <label for="storedTemplateSelect">Plantilla</label>
+            <select class="form-select form-select-sm" id="storedTemplateSelect">
+                <option value="">Diseño local sin asociar</option>
+            </select>
+        </div>
+        <div class="template-library-field">
+            <label for="storedVersionSelect">Versión</label>
+            <select class="form-select form-select-sm" id="storedVersionSelect" disabled>
+                <option value="">Sin versiones</option>
+            </select>
+        </div>
+        <button class="btn btn-outline-primary btn-sm" id="openStoredTemplate" type="button" disabled>
+            <i class="fa-regular fa-folder-open"></i>
+            Abrir versión
+        </button>
+        <div class="template-api-state" id="templateApiState" role="status" aria-live="polite">
+            <span class="template-api-dot"></span>
+            Conectando con la API…
         </div>
     </section>
 
@@ -192,7 +232,7 @@
                     <strong>Área de diseño</strong>
                     <span id="canvasHint">Arrastra, redimensiona o rota los elementos.</span>
                 </div>
-                <span class="template-local-badge"><i class="fa-solid fa-laptop"></i> Guardado local</span>
+                <span class="template-local-badge" id="templatePersistenceBadge"><i class="fa-solid fa-cloud"></i> Sin guardar en API</span>
             </div>
 
             <div class="template-canvas-viewport" id="templateCanvasViewport">
@@ -288,6 +328,70 @@
     </div>
 </div>
 
+<div class="modal fade" id="newTemplateModal" tabindex="-1" aria-labelledby="newTemplateModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="newTemplateForm">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="newTemplateModalLabel">Nueva plantilla</h5>
+                    <small class="text-muted">Se creará la plantilla; el diseño se guarda al crear su primera versión.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="newTemplateName">Nombre</label>
+                <input class="form-control" id="newTemplateName" maxlength="150" required />
+                <label class="form-label mt-3" for="newTemplateDescription">Descripción</label>
+                <textarea class="form-control" id="newTemplateDescription" maxlength="500" rows="3"></textarea>
+                <div class="alert alert-danger mt-3 mb-0" id="newTemplateError" hidden></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="createTemplateSubmit">Crear plantilla</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="newVersionModal" tabindex="-1" aria-labelledby="newVersionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="newVersionForm">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="newVersionModalLabel">Guardar versión</h5>
+                    <small class="text-muted">El lienzo completo se almacenará como un recurso JSON.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-sm-4">
+                        <label class="form-label" for="newVersionNumber">Versión</label>
+                        <input class="form-control" id="newVersionNumber" type="number" readonly />
+                    </div>
+                    <div class="col-sm-8">
+                        <label class="form-label" for="newVersionDocumentType">Tipo de documento</label>
+                        <select class="form-select" id="newVersionDocumentType" required></select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="newVersionInstitution">Institución</label>
+                        <select class="form-select" id="newVersionInstitution" required></select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="newVersionNotes">Notas de cambio</label>
+                        <textarea class="form-control" id="newVersionNotes" maxlength="4000" rows="3" placeholder="Ej. Se agregó el logotipo y se ajustó el pie de página."></textarea>
+                    </div>
+                </div>
+                <div class="alert alert-danger mt-3 mb-0" id="newVersionError" hidden></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="createVersionSubmit">Guardar versión</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="modal fade" id="templatePreviewModal" tabindex="-1" aria-labelledby="templatePreviewModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
@@ -310,5 +414,6 @@
     <script src="~/lib/qrcode/qrcode.js" asp-append-version="true"></script>
     <script src="~/lib/jspdf/jspdf.umd.min.js" asp-append-version="true"></script>
     <script src="~/js/plantillas-institucionales.js" asp-append-version="true"></script>
+    <script src="~/js/plantillas-api.js" asp-append-version="true"></script>
     <script src="~/js/plantillas-editor.js" asp-append-version="true"></script>
 }

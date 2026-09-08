@@ -20,6 +20,7 @@ namespace SistemaDocumentos.Api.Data.Migrations
                 .HasAnnotation("ProductVersion", "9.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            MySqlModelBuilderExtensions.HasCharSet(modelBuilder, "utf8mb4");
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -216,6 +217,429 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("AspNetUsers", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = "plantillas-integration-system",
+                            AccessFailedCount = 0,
+                            ConcurrencyStamp = "plantillas-integration-concurrency-stamp",
+                            EmailConfirmed = false,
+                            LockoutEnabled = true,
+                            NormalizedUserName = "INTEGRACION.PLANTILLAS",
+                            PhoneNumberConfirmed = false,
+                            SecurityStamp = "plantillas-integration-security-stamp",
+                            TwoFactorEnabled = false,
+                            UserName = "integracion.plantillas"
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Institucion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Institucion", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            CreadoEn = new DateTime(2026, 9, 8, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.InstitucionVersion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Correo")
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Direccion")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<long>("InstitucionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("LogoRecursoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Siglas")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(25)
+                        .HasColumnType("varchar(25)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LogoRecursoId");
+
+                    b.HasIndex("InstitucionId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("InstitucionVersion", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InstitucionVersion_Numero", "`Numero` > 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            CreadoEn = new DateTime(2026, 9, 8, 0, 0, 0, 0, DateTimeKind.Utc),
+                            InstitucionId = 1L,
+                            Nombre = "Institución por configurar",
+                            Numero = 1,
+                            Siglas = "LOCAL"
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Plantilla", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreadoPorUsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreadoEn");
+
+                    b.HasIndex("CreadoPorUsuarioId");
+
+                    b.ToTable("Plantilla", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.PlantillaVariable", b =>
+                {
+                    b.Property<long>("PlantillaVersionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("VariableId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("Obligatoria")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("ValorPredeterminado")
+                        .HasColumnType("longtext");
+
+                    b.HasKey("PlantillaVersionId", "VariableId");
+
+                    b.HasIndex("VariableId");
+
+                    b.ToTable("PlantillaVariable", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.PlantillaVersion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("AltoPt")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("AnchoPt")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreadoPorUsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<long>("DisenoRecursoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("InstitucionVersionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("NotasCambio")
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<long>("PlantillaId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TipoDocumentoId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreadoPorUsuarioId");
+
+                    b.HasIndex("DisenoRecursoId")
+                        .IsUnique();
+
+                    b.HasIndex("InstitucionVersionId");
+
+                    b.HasIndex("TipoDocumentoId");
+
+                    b.HasIndex("PlantillaId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("PlantillaVersion", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlantillaVersion_Dimensiones", "`AnchoPt` > 0 AND `AltoPt` > 0");
+
+                            t.HasCheckConstraint("CK_PlantillaVersion_Numero", "`Numero` > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.PublicacionPlantilla", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<long>("PlantillaVersionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("PublicadaEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("PublicadoPorUsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlantillaVersionId")
+                        .IsUnique();
+
+                    b.HasIndex("PublicadoPorUsuarioId");
+
+                    b.ToTable("PublicacionPlantilla", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Recurso", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Mime")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("NombreOriginal")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("char(64)");
+
+                    b.Property<string>("Uri")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Uri")
+                        .IsUnique();
+
+                    b.ToTable("Recurso", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Recurso_Bytes", "`Bytes` >= 0");
+
+                            t.HasCheckConstraint("CK_Recurso_NombreOriginal", "CHAR_LENGTH(TRIM(`NombreOriginal`)) > 0");
+
+                            t.HasCheckConstraint("CK_Recurso_Uri", "CHAR_LENGTH(TRIM(`Uri`)) > 0 AND LOCATE('?', `Uri`) = 0 AND LOCATE('#', `Uri`) = 0");
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.TipoDocumento", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
+
+                    b.ToTable("TipoDocumento", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            Codigo = "CONSTANCIA",
+                            Descripcion = "Catálogo inicial para el editor de plantillas.",
+                            Nombre = "Constancia"
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Variable", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Clave")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<string>("ConfiguracionJson")
+                        .HasColumnType("json");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Clave")
+                        .IsUnique();
+
+                    b.ToTable("Variable", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Variable_ConfiguracionJson", "`ConfiguracionJson` IS NULL OR JSON_TYPE(`ConfiguracionJson`) = 'OBJECT'");
+
+                            t.HasCheckConstraint("CK_Variable_Tipo", "`Tipo` IN ('TEXTO','NUMERO','FECHA','BOOLEANO','IMAGEN','FIRMA','QR')");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            Clave = "NOMBRE",
+                            Descripcion = "Nombre de la persona.",
+                            Tipo = "TEXTO"
+                        },
+                        new
+                        {
+                            Id = 2L,
+                            Clave = "CURSO",
+                            Descripcion = "Nombre del curso.",
+                            Tipo = "TEXTO"
+                        },
+                        new
+                        {
+                            Id = 3L,
+                            Clave = "FECHA",
+                            Descripcion = "Fecha del documento.",
+                            Tipo = "FECHA"
+                        },
+                        new
+                        {
+                            Id = 4L,
+                            Clave = "FOLIO",
+                            Descripcion = "Folio del documento.",
+                            Tipo = "TEXTO"
+                        },
+                        new
+                        {
+                            Id = 5L,
+                            Clave = "NUMERO_DOCUMENTO",
+                            Descripcion = "Número institucional del documento.",
+                            Tipo = "TEXTO"
+                        },
+                        new
+                        {
+                            Id = 6L,
+                            Clave = "QR",
+                            Descripcion = "Contenido verificable del código QR.",
+                            Tipo = "QR"
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -267,6 +691,148 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.InstitucionVersion", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Institucion", "Institucion")
+                        .WithMany("Versiones")
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Recurso", "LogoRecurso")
+                        .WithMany()
+                        .HasForeignKey("LogoRecursoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Institucion");
+
+                    b.Navigation("LogoRecurso");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Plantilla", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "CreadoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("CreadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreadoPorUsuario");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.PlantillaVariable", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.PlantillaVersion", "PlantillaVersion")
+                        .WithMany("Variables")
+                        .HasForeignKey("PlantillaVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Variable", "Variable")
+                        .WithMany("Plantillas")
+                        .HasForeignKey("VariableId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PlantillaVersion");
+
+                    b.Navigation("Variable");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.PlantillaVersion", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "CreadoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("CreadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Recurso", "DisenoRecurso")
+                        .WithOne()
+                        .HasForeignKey("SistemaDocumentos.Api.Models.Plantillas.PlantillaVersion", "DisenoRecursoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.InstitucionVersion", "InstitucionVersion")
+                        .WithMany("Plantillas")
+                        .HasForeignKey("InstitucionVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Plantilla", "Plantilla")
+                        .WithMany("Versiones")
+                        .HasForeignKey("PlantillaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.TipoDocumento", "TipoDocumento")
+                        .WithMany("Versiones")
+                        .HasForeignKey("TipoDocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreadoPorUsuario");
+
+                    b.Navigation("DisenoRecurso");
+
+                    b.Navigation("InstitucionVersion");
+
+                    b.Navigation("Plantilla");
+
+                    b.Navigation("TipoDocumento");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.PublicacionPlantilla", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.PlantillaVersion", "PlantillaVersion")
+                        .WithOne("Publicacion")
+                        .HasForeignKey("SistemaDocumentos.Api.Models.Plantillas.PublicacionPlantilla", "PlantillaVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "PublicadoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("PublicadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PlantillaVersion");
+
+                    b.Navigation("PublicadoPorUsuario");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Institucion", b =>
+                {
+                    b.Navigation("Versiones");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.InstitucionVersion", b =>
+                {
+                    b.Navigation("Plantillas");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Plantilla", b =>
+                {
+                    b.Navigation("Versiones");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.PlantillaVersion", b =>
+                {
+                    b.Navigation("Publicacion");
+
+                    b.Navigation("Variables");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.TipoDocumento", b =>
+                {
+                    b.Navigation("Versiones");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Variable", b =>
+                {
+                    b.Navigation("Plantillas");
                 });
 #pragma warning restore 612, 618
         }

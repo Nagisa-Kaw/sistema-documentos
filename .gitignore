@@ -39,5 +39,8 @@ Thumbs.db
 **/.vs/
 *.user
 
+# Runtime resources persisted outside MySQL
+backend/SistemaDocumentos.Api/App_Data/
+
 # Local configuration and credentials
 **/secrets.json
