@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/SistemaDocumentos.Api/SistemaDocumentos.Api.csproj" />
+  </Folder>
+  <Folder Name="/web/">
+    <Project Path="web/SistemaDocumentos.Web/SistemaDocumentos.Web.csproj" />
+  </Folder>
+</Solution>

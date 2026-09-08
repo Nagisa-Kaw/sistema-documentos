@@ -1,0 +1,414 @@
+(() => {
+    const integration = {
+        isReady: false,
+        initialize
+    };
+    window.SistemaDocumentosPlantillasApi = integration;
+
+    function initialize(editor) {
+        const apiBaseUrl = String(editor.root.dataset.apiBaseUrl || "").replace(/\/$/, "");
+        const elements = {
+            newButton: document.getElementById("newTemplate"),
+            newVersionButton: document.getElementById("saveNewVersion"),
+            publishButton: document.getElementById("publishTemplateVersion"),
+            templateSelect: document.getElementById("storedTemplateSelect"),
+            versionSelect: document.getElementById("storedVersionSelect"),
+            openButton: document.getElementById("openStoredTemplate"),
+            apiState: document.getElementById("templateApiState"),
+            persistenceBadge: document.getElementById("templatePersistenceBadge"),
+            templateForm: document.getElementById("newTemplateForm"),
+            templateName: document.getElementById("newTemplateName"),
+            templateDescription: document.getElementById("newTemplateDescription"),
+            templateError: document.getElementById("newTemplateError"),
+            templateSubmit: document.getElementById("createTemplateSubmit"),
+            versionForm: document.getElementById("newVersionForm"),
+            versionNumber: document.getElementById("newVersionNumber"),
+            documentType: document.getElementById("newVersionDocumentType"),
+            institution: document.getElementById("newVersionInstitution"),
+            versionNotes: document.getElementById("newVersionNotes"),
+            versionError: document.getElementById("newVersionError"),
+            versionSubmit: document.getElementById("createVersionSubmit")
+        };
+        const state = {
+            templates: [],
+            versions: [],
+            variables: [],
+            currentTemplateId: null,
+            currentVersion: null,
+            pendingVersionNumber: null,
+            busy: false
+        };
+
+        integration.saveCurrent = saveCurrent;
+        bindEvents();
+        updateActions();
+        loadInitialData();
+
+        async function request(path, options = {}) {
+            const response = await fetch(`${apiBaseUrl}${path}`, {
+                credentials: "include",
+                headers: options.body ? { "Content-Type": "application/json", ...(options.headers || {}) } : options.headers,
+                ...options
+            });
+            const contentType = response.headers.get("content-type") || "";
+            const body = contentType.includes("json") ? await response.json() : await response.text();
+            if (!response.ok) {
+                const message = body?.detail || body?.title || `La API respondió ${response.status}.`;
+                const error = new Error(message);
+                error.status = response.status;
+                throw error;
+            }
+            return body;
+        }
+
+        async function loadInitialData() {
+            setApiState("Conectando con la API…", "loading");
+            try {
+                const [variables, documentTypes, institutions, templates] = await Promise.all([
+                    request("/api/catalogos/variables"),
+                    request("/api/catalogos/tipos-documento"),
+                    request("/api/catalogos/instituciones-versiones"),
+                    request("/api/plantillas")
+                ]);
+                state.variables = variables;
+                fillCatalog(elements.documentType, documentTypes, "No hay tipos disponibles");
+                fillCatalog(elements.institution, institutions, "No hay instituciones disponibles");
+                state.templates = templates;
+                renderTemplates();
+                integration.isReady = true;
+                setApiState("API y MySQL disponibles", "success");
+                updateActions();
+            } catch (error) {
+                integration.isReady = false;
+                setApiState("API no disponible; continúa el guardado local", "error");
+                editor.showStatus(`No se pudo conectar con la API: ${error.message}`, "error");
+                updateActions();
+            }
+        }
+
+        function bindEvents() {
+            elements.newButton.addEventListener("click", () => {
+                hideError(elements.templateError);
+                elements.templateForm.reset();
+                showModal("newTemplateModal");
+                window.setTimeout(() => elements.templateName.focus(), 200);
+            });
+            elements.templateForm.addEventListener("submit", createTemplate);
+            elements.versionForm.addEventListener("submit", createVersion);
+            elements.templateSelect.addEventListener("change", async () => {
+                const id = Number(elements.templateSelect.value) || null;
+                await loadVersions(id);
+            });
+            elements.versionSelect.addEventListener("change", updateActions);
+            elements.openButton.addEventListener("click", openSelectedVersion);
+            elements.newVersionButton.addEventListener("click", () => openVersionModal(getNextVersionNumber()));
+            elements.publishButton.addEventListener("click", publishCurrentVersion);
+        }
+
+        async function createTemplate(event) {
+            event.preventDefault();
+            hideError(elements.templateError);
+            const name = elements.templateName.value.trim();
+            if (!name) return showError(elements.templateError, "Escribe un nombre para la plantilla.");
+            setBusy(true, elements.templateSubmit);
+            try {
+                const created = await request("/api/plantillas", {
+                    method: "POST",
+                    body: JSON.stringify({ nombre: name, descripcion: elements.templateDescription.value.trim() || null })
+                });
+                await editor.newDocument();
+                await refreshTemplates(created.id);
+                state.currentTemplateId = created.id;
+                state.currentVersion = null;
+                hideModal("newTemplateModal");
+                updatePersistenceBadge();
+                editor.showStatus(`Plantilla “${created.nombre}” creada. Diseña el lienzo y guarda la versión 1.`, "success");
+            } catch (error) {
+                showError(elements.templateError, error.message);
+            } finally {
+                setBusy(false, elements.templateSubmit);
+                updateActions();
+            }
+        }
+
+        function openVersionModal(number) {
+            if (!state.currentTemplateId) {
+                editor.showStatus("Crea o selecciona una plantilla antes de guardar una versión.", "error");
+                return;
+            }
+            hideError(elements.versionError);
+            elements.versionNumber.value = number;
+            elements.versionNotes.value = "";
+            state.pendingVersionNumber = number;
+            showModal("newVersionModal");
+        }
+
+        async function createVersion(event) {
+            event.preventDefault();
+            hideError(elements.versionError);
+            if (!elements.documentType.value || !elements.institution.value) {
+                return showError(elements.versionError, "Selecciona un tipo de documento y una institución.");
+            }
+            setBusy(true, elements.versionSubmit);
+            try {
+                const snapshot = currentSnapshot();
+                const created = await request(`/api/plantillas/${state.currentTemplateId}/versiones`, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        numero: state.pendingVersionNumber,
+                        tipoDocumentoId: Number(elements.documentType.value),
+                        institucionVersionId: Number(elements.institution.value),
+                        anchoPt: snapshot.pageWidth,
+                        altoPt: snapshot.pageHeight,
+                        notasCambio: elements.versionNotes.value.trim() || null,
+                        diseno: snapshot,
+                        variables: associatedVariables(snapshot)
+                    })
+                });
+                state.currentVersion = created;
+                await loadVersions(state.currentTemplateId, created.numero);
+                hideModal("newVersionModal");
+                updatePersistenceBadge();
+                editor.showStatus(`Versión ${created.numero} guardada en MySQL y almacenamiento JSON.`, "success");
+            } catch (error) {
+                showError(elements.versionError, error.message);
+            } finally {
+                setBusy(false, elements.versionSubmit);
+                updateActions();
+            }
+        }
+
+        async function saveCurrent() {
+            if (!integration.isReady) {
+                editor.showStatus("La API no está disponible. El botón conserva el guardado local mientras vuelve la conexión.", "error");
+                return;
+            }
+            if (!state.currentTemplateId) {
+                showModal("newTemplateModal");
+                editor.showStatus("Primero asigna un nombre a la plantilla.", "info");
+                return;
+            }
+            if (!state.currentVersion) {
+                if (state.versions.length) {
+                    editor.showStatus("Abre la versión que deseas editar o usa “Nueva versión” para conservar la existente.", "info");
+                    return;
+                }
+                openVersionModal(1);
+                return;
+            }
+            if (state.currentVersion.publicada) {
+                editor.showStatus("La versión publicada es inmutable. Usa “Nueva versión” para guardar cambios.", "error");
+                return;
+            }
+
+            setBusy(true);
+            try {
+                const snapshot = currentSnapshot();
+                const updated = await request(`/api/plantillas/${state.currentTemplateId}/versiones/${state.currentVersion.numero}/diseno`, {
+                    method: "PUT",
+                    body: JSON.stringify({ diseno: snapshot })
+                });
+                await request(`/api/plantillas/${state.currentTemplateId}/versiones/${state.currentVersion.numero}/variables`, {
+                    method: "PUT",
+                    body: JSON.stringify({ variables: associatedVariables(snapshot) })
+                });
+                state.currentVersion = updated;
+                await loadVersions(state.currentTemplateId, updated.numero);
+                updatePersistenceBadge();
+                editor.showStatus(`Versión ${updated.numero} actualizada correctamente.`, "success");
+                return true;
+            } catch (error) {
+                editor.showStatus(`No se pudo guardar: ${error.message}`, "error");
+                return false;
+            } finally {
+                setBusy(false);
+            }
+        }
+
+        async function openSelectedVersion() {
+            const templateId = Number(elements.templateSelect.value);
+            const number = Number(elements.versionSelect.value);
+            if (!templateId || !number) return;
+            setBusy(true, elements.openButton);
+            try {
+                const [version, design] = await Promise.all([
+                    request(`/api/plantillas/${templateId}/versiones/${number}`),
+                    request(`/api/plantillas/${templateId}/versiones/${number}/diseno`)
+                ]);
+                await editor.replaceDocument(design);
+                state.currentTemplateId = templateId;
+                state.currentVersion = version;
+                updatePersistenceBadge();
+                updateActions();
+                editor.showStatus(`Plantilla cargada desde la API · versión ${number}.`, "success");
+            } catch (error) {
+                editor.showStatus(`No se pudo abrir la versión: ${error.message}`, "error");
+            } finally {
+                setBusy(false, elements.openButton);
+            }
+        }
+
+        async function publishCurrentVersion() {
+            if (!state.currentTemplateId || !state.currentVersion || state.currentVersion.publicada) return;
+            setBusy(true, elements.publishButton);
+            try {
+                const saved = await saveCurrent();
+                if (!saved) return;
+                const publication = await request(`/api/plantillas/${state.currentTemplateId}/versiones/${state.currentVersion.numero}/publicar`, { method: "POST" });
+                state.currentVersion = { ...state.currentVersion, publicada: true, activa: publication.activa };
+                await loadVersions(state.currentTemplateId, state.currentVersion.numero);
+                updatePersistenceBadge();
+                editor.showStatus(`Versión ${state.currentVersion.numero} publicada. Ya quedó disponible para documentos futuros.`, "success");
+            } catch (error) {
+                editor.showStatus(`No se pudo publicar: ${error.message}`, "error");
+            } finally {
+                setBusy(false, elements.publishButton);
+            }
+        }
+
+        async function refreshTemplates(selectedId) {
+            state.templates = await request("/api/plantillas");
+            renderTemplates(selectedId);
+            await loadVersions(selectedId);
+        }
+
+        function renderTemplates(selectedId = null) {
+            elements.templateSelect.innerHTML = '<option value="">Diseño local sin asociar</option>';
+            state.templates.forEach(template => {
+                const option = document.createElement("option");
+                option.value = template.id;
+                option.textContent = template.nombre;
+                elements.templateSelect.append(option);
+            });
+            if (selectedId) elements.templateSelect.value = String(selectedId);
+        }
+
+        async function loadVersions(templateId, selectedNumber = null) {
+            state.versions = [];
+            elements.versionSelect.innerHTML = '<option value="">Sin versiones</option>';
+            elements.versionSelect.disabled = true;
+            state.currentTemplateId = templateId;
+            state.currentVersion = null;
+            if (!templateId) return updateActions();
+            try {
+                state.versions = await request(`/api/plantillas/${templateId}/versiones`);
+                if (state.versions.length) {
+                    elements.versionSelect.innerHTML = "";
+                    state.versions.forEach(version => {
+                        const option = document.createElement("option");
+                        option.value = version.numero;
+                        option.textContent = `Versión ${version.numero}${version.publicada ? " · Publicada" : " · Borrador"}`;
+                        elements.versionSelect.append(option);
+                    });
+                    elements.versionSelect.disabled = false;
+                    elements.versionSelect.value = String(selectedNumber || state.versions[0].numero);
+                    if (selectedNumber) {
+                        state.currentVersion = await request(`/api/plantillas/${templateId}/versiones/${selectedNumber}`);
+                    }
+                }
+            } catch (error) {
+                editor.showStatus(`No se pudieron listar las versiones: ${error.message}`, "error");
+            }
+            updateActions();
+        }
+
+        function associatedVariables(snapshot) {
+            const keys = new Set();
+            const inspect = value => {
+                if (!value || typeof value !== "object") return;
+                if (typeof value.text === "string") {
+                    for (const match of value.text.matchAll(/\{\{([A-Z0-9_]+)\}\}/gi)) keys.add(match[1].toUpperCase());
+                }
+                const configured = String(value.data?.variable || "").match(/\{\{([A-Z0-9_]+)\}\}/i);
+                if (configured) keys.add(configured[1].toUpperCase());
+                (value.objects || []).forEach(inspect);
+            };
+            (snapshot.canvas?.objects || []).forEach(inspect);
+            return state.variables
+                .filter(variable => keys.has(variable.clave.toUpperCase()))
+                .map(variable => ({ variableId: variable.id, obligatoria: true, valorPredeterminado: null }));
+        }
+
+        function currentSnapshot() {
+            return JSON.parse(editor.createSnapshot());
+        }
+
+        function getNextVersionNumber() {
+            return Math.max(0, ...state.versions.map(version => version.numero)) + 1;
+        }
+
+        function updateActions() {
+            const online = integration.isReady && !state.busy;
+            const selectedNumber = Number(elements.versionSelect.value);
+            elements.newButton.disabled = !online;
+            elements.openButton.disabled = !online || !state.currentTemplateId || !selectedNumber;
+            elements.newVersionButton.disabled = !online || !state.currentTemplateId;
+            elements.publishButton.disabled = !online || !state.currentVersion || state.currentVersion.publicada;
+        }
+
+        function updatePersistenceBadge() {
+            const template = state.templates.find(value => value.id === state.currentTemplateId);
+            if (!template) {
+                elements.persistenceBadge.innerHTML = '<i class="fa-solid fa-cloud"></i> Sin guardar en API';
+                elements.persistenceBadge.classList.remove("is-saved", "is-published");
+                return;
+            }
+            const suffix = state.currentVersion ? ` · v${state.currentVersion.numero}${state.currentVersion.publicada ? " publicada" : ""}` : " · sin versión";
+            elements.persistenceBadge.innerHTML = `<i class="fa-solid fa-cloud-check"></i> ${escapeHtml(template.nombre)}${suffix}`;
+            elements.persistenceBadge.classList.toggle("is-published", Boolean(state.currentVersion?.publicada));
+            elements.persistenceBadge.classList.toggle("is-saved", !state.currentVersion?.publicada);
+        }
+
+        function setBusy(busy, sourceButton = null) {
+            state.busy = busy;
+            if (sourceButton) sourceButton.disabled = busy;
+            updateActions();
+        }
+
+        function setApiState(message, type) {
+            elements.apiState.className = `template-api-state is-${type}`;
+            elements.apiState.innerHTML = '<span class="template-api-dot"></span>' + escapeHtml(message);
+        }
+
+        function fillCatalog(select, values, emptyText) {
+            select.innerHTML = "";
+            if (!values.length) {
+                const option = document.createElement("option");
+                option.textContent = emptyText;
+                option.value = "";
+                select.append(option);
+                return;
+            }
+            values.forEach(value => {
+                const option = document.createElement("option");
+                option.value = value.id;
+                option.textContent = value.detalle ? `${value.nombre} (${value.detalle})` : value.nombre;
+                select.append(option);
+            });
+        }
+
+        function showModal(id) {
+            window.bootstrap?.Modal.getOrCreateInstance(document.getElementById(id)).show();
+        }
+
+        function hideModal(id) {
+            window.bootstrap?.Modal.getOrCreateInstance(document.getElementById(id)).hide();
+        }
+
+        function showError(element, message) {
+            element.textContent = message;
+            element.hidden = false;
+        }
+
+        function hideError(element) {
+            element.textContent = "";
+            element.hidden = true;
+        }
+
+        function escapeHtml(value) {
+            const container = document.createElement("div");
+            container.textContent = value;
+            return container.innerHTML;
+        }
+    }
+})();

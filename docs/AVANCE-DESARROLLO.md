@@ -205,6 +205,14 @@ Antes de conectar la interfaz, se necesitan contratos y endpoints para:
 
 La integración deberá incluir autenticación, autorización por roles, validación de datos, manejo de errores y paginación/filtros en las listas.
 
+## 11. Unificación del editor y recuperación de la plantilla avanzada
+
+El 8 de septiembre de 2026 se comparó el repositorio oficial con las copias sueltas que se utilizaban desde Visual Studio. Se confirmó que el repositorio contiene el editor y la API más recientes, mientras que el único avance exclusivo de la copia suelta era un diseño guardado en `localStorage`.
+
+El diseño se respaldó fuera de Git, se adaptó únicamente para añadir las dimensiones físicas requeridas por la API y se importó a MySQL como `Plantilla avanzada`. Se crearon y probaron dos versiones independientes sin modificar la plantilla de integración que ya existía.
+
+También se agregó `SistemaDocumentos.slnx` en la raíz del repositorio para abrir la API y la Web oficiales en una sola solución. El procedimiento, las rutas de respaldo, las diferencias encontradas y las pruebas se documentan en `docs/unificacion-editor-2026-09-08.md`.
+
 ---
 
 Este archivo debe actualizarse conforme avance la configuración técnica para que `develop` mantenga un registro comprensible del estado del proyecto.
