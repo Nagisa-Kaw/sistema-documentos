@@ -1,12 +1,12 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 
-namespace SistemaDocumentos.Web.Controllers
+namespace SistemaDocumentos.Web.Controllers;
+
+public class DocumentosController(IConfiguration configuration) : Controller
 {
-    public class DocumentosController : Controller
+    public IActionResult Index()
     {
-        public IActionResult Index()
-        {
-            return View();
-        }
+        ViewData["ApiBaseUrl"] = configuration["Api:BaseUrl"]?.TrimEnd('/') ?? "http://localhost:5139";
+        return View();
     }
 }

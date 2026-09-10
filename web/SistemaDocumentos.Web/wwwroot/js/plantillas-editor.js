@@ -1586,7 +1586,11 @@
 
                 // Fabric 7 registra IText con este nombre. Algunos JSON importados
                 // usan FabricText aunque el objeto se creó como texto editable.
-                if (object.type === "FabricText") object.type = "IText";
+                if (object.type === "FabricText") {
+                    object.type = "IText";
+                    object.originX ??= "left";
+                    object.originY ??= "top";
+                }
                 (object.objects || []).forEach(normalizeObject);
             };
 

@@ -234,6 +234,127 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Documento", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreadoPorUsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<long>("PublicacionPlantillaId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreadoEn");
+
+                    b.HasIndex("CreadoPorUsuarioId");
+
+                    b.HasIndex("PublicacionPlantillaId");
+
+                    b.ToTable("Documento", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Documento_Estado", "`Estado` IN ('VIGENTE','VENCIDO','CANCELADO')");
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.DocumentoDato", b =>
+                {
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("VariableId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Valor")
+                        .HasColumnType("longtext");
+
+                    b.HasKey("DocumentoId", "VariableId");
+
+                    b.HasIndex("VariableId");
+
+                    b.ToTable("DocumentoDato", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.EmisionDocumento", b =>
+                {
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CodigoValidacion")
+                        .IsRequired()
+                        .HasColumnType("char(48)");
+
+                    b.Property<DateTime>("EmitidoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Folio")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<long>("PdfRecursoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TokenQr")
+                        .IsRequired()
+                        .HasColumnType("char(64)");
+
+                    b.Property<DateTime?>("VenceEl")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("DocumentoId");
+
+                    b.HasIndex("CodigoValidacion")
+                        .IsUnique();
+
+                    b.HasIndex("Folio")
+                        .IsUnique();
+
+                    b.HasIndex("PdfRecursoId")
+                        .IsUnique();
+
+                    b.HasIndex("TokenQr")
+                        .IsUnique();
+
+                    b.ToTable("EmisionDocumento", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.FolioSecuencia", b =>
+                {
+                    b.Property<long>("TipoDocumentoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Anio")
+                        .HasColumnType("int");
+
+                    b.Property<long>("UltimoNumero")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TipoDocumentoId", "Anio");
+
+                    b.ToTable("FolioSecuencia", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FolioSecuencia_Anio", "`Anio` >= 2000");
+
+                            t.HasCheckConstraint("CK_FolioSecuencia_Numero", "`UltimoNumero` > 0");
+                        });
+                });
+
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Institucion", b =>
                 {
                     b.Property<long>("Id")
@@ -693,6 +814,74 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Documento", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "CreadoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("CreadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.PublicacionPlantilla", "PublicacionPlantilla")
+                        .WithMany()
+                        .HasForeignKey("PublicacionPlantillaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreadoPorUsuario");
+
+                    b.Navigation("PublicacionPlantilla");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.DocumentoDato", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Documento")
+                        .WithMany("Datos")
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Variable", "Variable")
+                        .WithMany()
+                        .HasForeignKey("VariableId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Documento");
+
+                    b.Navigation("Variable");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.EmisionDocumento", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Documento")
+                        .WithOne("Emision")
+                        .HasForeignKey("SistemaDocumentos.Api.Models.Documentos.EmisionDocumento", "DocumentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Recurso", "PdfRecurso")
+                        .WithOne()
+                        .HasForeignKey("SistemaDocumentos.Api.Models.Documentos.EmisionDocumento", "PdfRecursoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Documento");
+
+                    b.Navigation("PdfRecurso");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.FolioSecuencia", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.TipoDocumento", "TipoDocumento")
+                        .WithMany()
+                        .HasForeignKey("TipoDocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TipoDocumento");
+                });
+
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.InstitucionVersion", b =>
                 {
                     b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Institucion", "Institucion")
@@ -801,6 +990,14 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.Navigation("PlantillaVersion");
 
                     b.Navigation("PublicadoPorUsuario");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Documento", b =>
+                {
+                    b.Navigation("Datos");
+
+                    b.Navigation("Emision")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Institucion", b =>

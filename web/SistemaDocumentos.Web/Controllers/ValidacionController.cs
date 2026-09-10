@@ -8,5 +8,13 @@ namespace SistemaDocumentos.Web.Controllers
         {
             return View();
         }
+
+        [HttpGet("/Validacion/Documento/{token}")]
+        public IActionResult Documento(string token)
+        {
+            ViewData["CodigoInicial"] = token;
+            ViewData["ValidacionPendiente"] = "La consulta pública se conectará a la API en la siguiente fase.";
+            return View("Index");
+        }
     }
 }

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SistemaDocumentos.Api.Data;
 using SistemaDocumentos.Api.Models;
+using SistemaDocumentos.Api.Services.Documentos;
 using SistemaDocumentos.Api.Services.Plantillas;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,10 +29,16 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
 builder.Services.AddAuthorization();
 builder.Services.Configure<PlantillasOptions>(builder.Configuration.GetSection(PlantillasOptions.SectionName));
+builder.Services.Configure<DocumentosOptions>(builder.Configuration.GetSection(DocumentosOptions.SectionName));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CurrentUserAccessor>();
 builder.Services.AddScoped<PlantillasService>();
+builder.Services.AddScoped<DocumentosService>();
+builder.Services.AddScoped<FolioGenerator>();
 builder.Services.AddSingleton<DisenoStorage>();
+builder.Services.AddSingleton<DocumentoStorage>();
+builder.Services.AddSingleton<DocumentoPreparationStore>();
+builder.Services.AddSingleton<DocumentoDesignResolver>();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("SistemaDocumentosWeb", policy =>
