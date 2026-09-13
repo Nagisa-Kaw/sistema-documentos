@@ -107,7 +107,7 @@ Aunque la aplicación utiliza .NET 10, los paquetes relacionados con Entity Fram
 
 No se deben actualizar individualmente estos paquetes a EF Core 10 sin verificar primero la compatibilidad del proveedor de MySQL.
 
-## 6. Estado actual
+## 6. Estado de la configuración inicial
 
 Hasta este punto está completado:
 
@@ -142,7 +142,7 @@ backend/SistemaDocumentos.Api/
 
 Las contraseñas de MySQL siguen siendo locales: se cargan desde User Secrets y nunca se incluyen en el repositorio.
 
-## 8. Próximo paso
+## 8. Paso previsto en la configuración inicial
 
 El siguiente paso del equipo es implementar el acceso autenticado a la API.
 
@@ -177,7 +177,7 @@ feature/web-ui-review
 La interfaz conserva un estilo institucional uniforme e incluye las siguientes pantallas:
 
 - **Dashboard:** tarjetas de resumen, actividad reciente, últimos documentos, accesos rápidos y distribución de documentos por estado.
-- **Documentos:** tabla de documentos simulados, filtros visuales y modal para registrar un nuevo documento.
+- **Documentos:** el prototipo inicial usaba datos simulados; desde septiembre de 2026 lista y genera documentos reales mediante la API y MySQL.
 - **Usuarios:** tabla de usuarios simulados, estados, acciones visuales y modal de registro.
 - **Validación QR:** área visual de lector QR, captura manual de código y ejemplos de documento válido, vencido y no encontrado.
 - **Configuración:** pantalla inicial de preferencias institucionales, notificaciones y seguridad.
@@ -191,7 +191,7 @@ También se mejoraron elementos compartidos:
 
 ### Alcance actual de la web
 
-Los datos que se muestran actualmente son simulados. Todavía no se consulta ni se guarda información en la API o en MySQL. Las acciones de crear, editar, descargar, restablecer contraseña y validar QR son visuales mientras se definen los endpoints reales.
+Este apartado describe el alcance inicial de la Web. El editor de plantillas y la generación de documentos ya consultan y guardan datos reales mediante la API y MySQL. Dashboard, Usuarios, Configuración y la validación QR original todavía conservan datos o acciones simuladas donde no existe integración real.
 
 ### Preparación para la integración real
 
@@ -212,6 +212,22 @@ El 8 de septiembre de 2026 se comparó el repositorio oficial con las copias sue
 El diseño se respaldó fuera de Git, se adaptó únicamente para añadir las dimensiones físicas requeridas por la API y se importó a MySQL como `Plantilla avanzada`. Se crearon y probaron dos versiones independientes sin modificar la plantilla de integración que ya existía.
 
 También se agregó `SistemaDocumentos.slnx` en la raíz del repositorio para abrir la API y la Web oficiales en una sola solución. El procedimiento, las rutas de respaldo, las diferencias encontradas y las pruebas se documentan en `docs/unificacion-editor-2026-09-08.md`.
+
+## 12. Editor de plantillas y generación documental (etapa funcional actual)
+
+**Editor de plantillas: funcional para la etapa actual.** Permite diseñar visualmente una hoja Carta o A4, orientar el papel, insertar texto y variables dinámicas, imágenes, firmas, sellos, códigos QR, figuras y tablas. Incluye capas, orden, bloqueo y visibilidad, selección múltiple, agrupación, alineación, snapping, zoom, deshacer/rehacer, vista previa y exportación PDF. Los diseños se guardan por la API en MySQL y archivos JSON de `App_Data`, con versiones independientes y publicación de versiones.
+
+El módulo Documentos ya genera documentos reales desde versiones publicadas y activas. Captura variables, asigna folio y código de validación únicos, sustituye datos en el diseño y almacena el PDF y los datos de emisión en MySQL y `App_Data`. Véase `docs/generacion-documentos.md` para el flujo, la migración y las pruebas.
+
+Quedan como módulos posteriores:
+
+- Validación pública definitiva mediante QR o código.
+- Cancelación y revocación documental.
+- Firmas documentales avanzadas.
+- Generación masiva desde lotes Excel.
+- Despliegue y almacenamiento compartido.
+
+La UI y la API actuales son una etapa funcional local, no un despliegue público. No se deben subir `App_Data`, respaldos SQL/ZIP ni User Secrets.
 
 ---
 
