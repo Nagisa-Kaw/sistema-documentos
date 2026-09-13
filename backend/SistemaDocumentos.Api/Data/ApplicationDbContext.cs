@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SistemaDocumentos.Api.Models;
+using SistemaDocumentos.Api.Models.Documentos;
 using SistemaDocumentos.Api.Models.Plantillas;
 
 namespace SistemaDocumentos.Api.Data;
@@ -17,6 +18,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TipoDocumento> TiposDocumento => Set<TipoDocumento>();
     public DbSet<Institucion> Instituciones => Set<Institucion>();
     public DbSet<InstitucionVersion> InstitucionVersiones => Set<InstitucionVersion>();
+    public DbSet<Documento> Documentos => Set<Documento>();
+    public DbSet<DocumentoDato> DocumentoDatos => Set<DocumentoDato>();
+    public DbSet<EmisionDocumento> EmisionesDocumento => Set<EmisionDocumento>();
+    public DbSet<FolioSecuencia> FolioSecuencias => Set<FolioSecuencia>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

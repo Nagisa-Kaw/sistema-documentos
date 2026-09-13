@@ -7,6 +7,105 @@ body {
     color: #1f2937;
 }
 
+/* Generación real de documentos */
+.document-notice,
+.document-generation-status {
+    margin-top: 1rem;
+    padding: .8rem 1rem;
+    border: 1px solid #bfdbfe;
+    border-radius: .75rem;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: .9rem;
+}
+
+.document-notice-error,
+.document-generation-error {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.document-generation-success {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+    color: #166534;
+}
+
+.document-empty-state {
+    padding: 2.5rem 1rem !important;
+    color: #64748b !important;
+    text-align: center;
+}
+
+.document-template-version {
+    display: block;
+    margin-top: .2rem;
+    color: #94a3b8;
+    font-size: .72rem;
+    font-weight: 500;
+}
+
+.document-variable-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: .25rem 0 1rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.document-variable-heading h6 {
+    margin: 0 0 .2rem;
+    color: #1e293b;
+}
+
+.document-variable-heading span,
+.document-variable-placeholder {
+    color: #64748b;
+    font-size: .84rem;
+}
+
+.document-auto-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .4rem .65rem;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #075985 !important;
+    white-space: nowrap;
+}
+
+.document-boolean-field {
+    min-height: 3.5rem;
+    padding: .8rem .8rem .8rem 2.25rem;
+    border: 1px solid #e2e8f0;
+    border-radius: .65rem;
+    background: #f8fafc;
+}
+
+.document-generation-status {
+    margin-top: 1.25rem;
+}
+
+#generateDocumentButton:disabled {
+    cursor: wait;
+    opacity: .7;
+}
+
+@media (max-width: 575.98px) {
+    .document-variable-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .document-auto-chip {
+        white-space: normal;
+    }
+}
+
 body {
     overflow-x: hidden;
 }

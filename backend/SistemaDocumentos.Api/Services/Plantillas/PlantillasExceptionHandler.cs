@@ -18,7 +18,7 @@ public sealed class PlantillasExceptionHandler(ILogger<PlantillasExceptionHandle
 
         if (status >= 500)
         {
-            logger.LogError(exception, "Error no controlado en la API de plantillas.");
+            logger.LogError(exception, "Error no controlado en la API de SistemaDocumentos.");
         }
 
         context.Response.StatusCode = status;
