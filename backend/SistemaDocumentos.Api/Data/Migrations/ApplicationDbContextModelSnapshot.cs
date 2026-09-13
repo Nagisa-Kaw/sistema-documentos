@@ -268,7 +268,7 @@ namespace SistemaDocumentos.Api.Data.Migrations
 
                     b.ToTable("Documento", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Documento_Estado", "`Estado` IN ('VIGENTE','VENCIDO','CANCELADO')");
+                            t.HasCheckConstraint("CK_Documento_Estado", "`Estado` IN ('VIGENTE','VENCIDO','CANCELADO','REVOCADO')");
                         });
                 });
 
@@ -352,6 +352,56 @@ namespace SistemaDocumentos.Api.Data.Migrations
                             t.HasCheckConstraint("CK_FolioSecuencia_Anio", "`Anio` >= 2000");
 
                             t.HasCheckConstraint("CK_FolioSecuencia_Numero", "`UltimoNumero` > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Validacion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ConsultadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long?>("DocumentoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("IdentificadorHash")
+                        .IsRequired()
+                        .HasColumnType("char(64)");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(45)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<string>("Metodo")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("varchar(12)");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsultadoEn");
+
+                    b.HasIndex("DocumentoId");
+
+                    b.HasIndex("IdentificadorHash");
+
+                    b.ToTable("Validacion", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Validacion_Resultado", "`Resultado` IN ('VALIDO','VENCIDO','CANCELADO','REVOCADO','NOENCONTRADO')");
                         });
                 });
 
@@ -880,6 +930,16 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("TipoDocumento");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Validacion", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Documento")
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Documento");
                 });
 
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.InstitucionVersion", b =>

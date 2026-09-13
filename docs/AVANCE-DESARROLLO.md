@@ -229,6 +229,10 @@ Quedan como módulos posteriores:
 
 La UI y la API actuales son una etapa funcional local, no un despliegue público. No se deben subir `App_Data`, respaldos SQL/ZIP ni User Secrets.
 
+## 13. Validación pública (rama local en revisión)
+
+`feature/validacion-documentos` añade consulta anónima por token QR o código, resultado institucional de solo lectura y auditoría de intentos en MySQL. Esta fase todavía no se ha enviado a GitHub ni integrado en `develop`. Véase `docs/validacion-publica.md` para endpoints, migración, pruebas y límites de despliegue.
+
 ---
 
 Este archivo debe actualizarse conforme avance la configuración técnica para que `develop` mantenga un registro comprensible del estado del proyecto.
