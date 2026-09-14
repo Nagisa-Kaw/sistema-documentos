@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace SistemaDocumentos.Web.Controllers
 {
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = SistemaDocumentos.Web.Security.WebAuthorization.AdminOnly)]
     public class UsuariosController : Controller
     {
         public IActionResult Index()

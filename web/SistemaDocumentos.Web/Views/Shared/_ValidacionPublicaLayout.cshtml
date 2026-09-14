@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Sistema de Documentos</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+</head>
+<body class="public-validation-page">
+    <div class="public-validation-shell">
+        <header class="public-validation-header">
+            <div class="public-validation-brand">
+                <span class="sidebar-logo"><i class="fa-solid fa-file-shield"></i></span>
+                <div>
+                    <strong>SistemaDocs</strong>
+                    <span>Consulta pública de documentos</span>
+                </div>
+            </div>
+            <a asp-controller="Validacion" asp-action="Index">Validar otro documento</a>
+        </header>
+        <main class="public-validation-main">
+            <div class="public-validation-intro">
+                <span>Verificación institucional</span>
+                <h1>Consulta de autenticidad</h1>
+                <p>Comprueba el estado de una emisión registrada mediante su enlace QR o código de validación.</p>
+            </div>
+            @RenderBody()
+        </main>
+        <footer class="public-validation-footer">Esta consulta es informativa y no modifica el documento.</footer>
+    </div>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

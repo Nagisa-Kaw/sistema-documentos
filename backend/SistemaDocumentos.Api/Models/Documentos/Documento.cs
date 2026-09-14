@@ -6,7 +6,8 @@ public enum EstadoDocumento
 {
     Vigente,
     Vencido,
-    Cancelado
+    Cancelado,
+    Revocado
 }
 
 public sealed class Documento

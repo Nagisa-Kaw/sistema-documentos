@@ -1,12 +1,15 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using SistemaDocumentos.Api.Contracts;
 using SistemaDocumentos.Api.Services.Plantillas;
+using SistemaDocumentos.Api.Security;
 
 namespace SistemaDocumentos.Api.Controllers;
 
 [ApiController]
 [Route("api/plantillas")]
+[Authorize(Policy = DocumentAuthorization.CanViewTemplates)]
 public sealed class PlantillasController(PlantillasService service) : ControllerBase
 {
     [HttpGet]
@@ -15,6 +18,7 @@ public sealed class PlantillasController(PlantillasService service) : Controller
         Ok(await service.ListAsync(cancellationToken));
 
     [HttpPost]
+    [Authorize(Policy = DocumentAuthorization.CanManageTemplates)]
     [ProducesResponseType<PlantillaDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PlantillaDto>> Create(CrearPlantillaRequest request, CancellationToken cancellationToken)
@@ -34,6 +38,7 @@ public sealed class PlantillasController(PlantillasService service) : Controller
         Ok(await service.ListVersionsAsync(id, cancellationToken));
 
     [HttpPost("{id:long}/versiones")]
+    [Authorize(Policy = DocumentAuthorization.CanManageTemplates)]
     [ProducesResponseType<PlantillaVersionDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -57,6 +62,7 @@ public sealed class PlantillasController(PlantillasService service) : Controller
     }
 
     [HttpPut("{id:long}/versiones/{numero:int}/diseno")]
+    [Authorize(Policy = DocumentAuthorization.CanManageTemplates)]
     [ProducesResponseType<PlantillaVersionDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<PlantillaVersionDto>> SaveDesign(long id, int numero, GuardarDisenoRequest request, CancellationToken cancellationToken) =>
@@ -67,6 +73,7 @@ public sealed class PlantillasController(PlantillasService service) : Controller
         Ok(await service.ListVariablesAsync(id, numero, cancellationToken));
 
     [HttpPut("{id:long}/versiones/{numero:int}/variables")]
+    [Authorize(Policy = DocumentAuthorization.CanManageTemplates)]
     [ProducesResponseType<IReadOnlyCollection<VariablePlantillaDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -74,6 +81,7 @@ public sealed class PlantillasController(PlantillasService service) : Controller
         Ok(await service.AssociateVariablesAsync(id, numero, request, cancellationToken));
 
     [HttpPost("{id:long}/versiones/{numero:int}/publicar")]
+    [Authorize(Policy = DocumentAuthorization.CanManageTemplates)]
     [ProducesResponseType<PublicacionPlantillaDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]

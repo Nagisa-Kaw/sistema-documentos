@@ -42,7 +42,7 @@ La separación evita duplicar metadatos de plantillas, variables o recursos y co
 - `GET /api/documentos/{id}/datos`
 - `GET /api/documentos/{id}/pdf`
 
-La ruta Web `/Validacion/Documento/{token}` ya acepta y precarga el token generado. La consulta pública contra la API se mantiene pendiente para la siguiente fase.
+En la rama local `feature/validacion-documentos`, la ruta Web `/Validacion/Documento/{token}` consulta la API pública y muestra el estado real. El flujo y los límites están descritos en `docs/validacion-publica.md`.
 
 ## Configuración local
 
@@ -92,4 +92,4 @@ Antes de aplicarla se crearon, fuera del repositorio:
 - Una preparación vive en memoria durante pocos minutos. Si la API se reinicia entre preparar y generar, debe prepararse de nuevo; el contador puede dejar un hueco, pero nunca reutiliza ni duplica folios.
 - El texto dinámico conserva el comportamiento del objeto Fabric original. Para valores potencialmente largos, la plantilla debe usar `Textbox` con ancho apropiado.
 - Variables dinámicas de archivo (`Imagen` y `Firma`) se reservan para una fase posterior. Las imágenes, firmas y sellos ya embebidos en el JSON sí se renderizan como parte del lienzo.
-- La validación pública completa, la revocación/cancelación y la generación masiva siguen pendientes.
+- El flujo administrativo de revocación/cancelación y la generación masiva siguen pendientes. La consulta pública básica se implementa en `feature/validacion-documentos`; todavía no se ha desplegado.

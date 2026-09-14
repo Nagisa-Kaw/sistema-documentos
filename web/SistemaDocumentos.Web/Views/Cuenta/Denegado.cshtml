@@ -1,0 +1,10 @@
+@{
+    ViewData["Title"] = "Acceso denegado";
+    Layout = "_AuthLayout";
+}
+<section class="auth-card text-center">
+    <div class="auth-denied-icon"><i class="fa-solid fa-lock"></i></div>
+    <h1>Acceso denegado</h1>
+    <p>Tu cuenta no tiene permiso para abrir esta sección.</p>
+    <a class="btn btn-primary" asp-controller="Home" asp-action="Index">Volver al inicio</a>
+</section>

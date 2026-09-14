@@ -1,11 +1,14 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using SistemaDocumentos.Api.Contracts;
 using SistemaDocumentos.Api.Services.Documentos;
+using SistemaDocumentos.Api.Security;
 
 namespace SistemaDocumentos.Api.Controllers;
 
 [ApiController]
 [Route("api/documentos")]
+[Authorize(Policy = DocumentAuthorization.CanViewDocuments)]
 public sealed class DocumentosController(DocumentosService service) : ControllerBase
 {
     [HttpGet("publicaciones")]
@@ -13,10 +16,12 @@ public sealed class DocumentosController(DocumentosService service) : Controller
         Ok(await service.GetPublicationsAsync(cancellationToken));
 
     [HttpPost("preparar")]
+    [Authorize(Policy = DocumentAuthorization.CanIssueDocuments)]
     public async Task<ActionResult<DocumentoPreparadoDto>> Prepare(PrepararDocumentoRequest request, CancellationToken cancellationToken) =>
         Ok(await service.PrepareAsync(request, cancellationToken));
 
     [HttpPost("generar")]
+    [Authorize(Policy = DocumentAuthorization.CanIssueDocuments)]
     public async Task<ActionResult<DocumentoDto>> Generate(GenerarDocumentoRequest request, CancellationToken cancellationToken)
     {
         var document = await service.GenerateAsync(request, cancellationToken);

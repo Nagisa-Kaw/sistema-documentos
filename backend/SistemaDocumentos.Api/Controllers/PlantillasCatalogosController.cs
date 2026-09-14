@@ -1,11 +1,14 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using SistemaDocumentos.Api.Contracts;
 using SistemaDocumentos.Api.Services.Plantillas;
+using SistemaDocumentos.Api.Security;
 
 namespace SistemaDocumentos.Api.Controllers;
 
 [ApiController]
 [Route("api/catalogos")]
+[Authorize(Policy = DocumentAuthorization.CanViewTemplates)]
 public sealed class PlantillasCatalogosController(PlantillasService service) : ControllerBase
 {
     [HttpGet("variables")]

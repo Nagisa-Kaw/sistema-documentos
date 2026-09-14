@@ -14,7 +14,7 @@ public sealed class DocumentoConfiguration : IEntityTypeConfiguration<Documento>
             value => Enum.Parse<EstadoDocumento>(value, true));
 
         builder.ToTable("Documento", table =>
-            table.HasCheckConstraint("CK_Documento_Estado", "`Estado` IN ('VIGENTE','VENCIDO','CANCELADO')"));
+            table.HasCheckConstraint("CK_Documento_Estado", "`Estado` IN ('VIGENTE','VENCIDO','CANCELADO','REVOCADO')"));
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.CreadoPorUsuarioId).HasMaxLength(255).IsRequired();
