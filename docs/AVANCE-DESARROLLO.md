@@ -231,6 +231,8 @@ En `feature/validacion-qr-seguridad` se creó y publicó localmente una plantill
 
 La API exige Identity para plantillas, documentos, catálogos, PDFs administrativos por ID y OpenAPI; las únicas rutas anónimas funcionales son inicio de sesión y validación por token/código. La Web tiene acceso/cierre de sesión y muestra navegación según rol. Se verificaron los permisos de los cuatro roles y la auditoría de consultas. No se creó migración nueva para roles, pues las tablas de Identity ya existían. La documentación técnica, matriz de permisos, pruebas y riesgos están en `docs/validacion-qr-seguridad.md`.
 
+La prueba final se hizo en la Web con una sesión real `Emisor`: produjo una sola emisión adicional desde la plantilla QR publicada (`CONSTANCIA-2026-000006`), con `Documento`, datos, emisión y PDF persistidos. El QR del PDF fue leído por dos decodificadores y validó sin sesión antes y después de reiniciar API/Web; el código manual y la auditoría también persistieron. `localhost` solo sirve desde la misma computadora, no desde un teléfono; `Documentos:PublicBaseUrl` queda configurable para una IP LAN o dominio HTTPS posterior. El nombre «Institución por configurar» pertenece a una versión institucional compartida, no a un seed exclusivo de Development, y no se modificó retroactivamente.
+
 Esta rama y las cuentas, plantillas, emisión y respaldos de prueba permanecen solo en la laptop. **No se hizo push ni se mezcló con `develop` o `main`.**
 
 ---

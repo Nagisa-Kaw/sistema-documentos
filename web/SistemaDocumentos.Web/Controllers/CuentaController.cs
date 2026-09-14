@@ -8,9 +8,9 @@ using SistemaDocumentos.Web.Models;
 
 namespace SistemaDocumentos.Web.Controllers;
 
-[AllowAnonymous]
 public sealed class CuentaController(IHttpClientFactory clientFactory, ILogger<CuentaController> logger) : Controller
 {
+    [AllowAnonymous]
     [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Login(string? returnUrl = null)
@@ -19,6 +19,7 @@ public sealed class CuentaController(IHttpClientFactory clientFactory, ILogger<C
         return View(new LoginViewModel { ReturnUrl = returnUrl });
     }
 
+    [AllowAnonymous]
     [HttpPost]
     [ValidateAntiForgeryToken]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -60,6 +61,7 @@ public sealed class CuentaController(IHttpClientFactory clientFactory, ILogger<C
         return RedirectToAction(nameof(Login));
     }
 
+    [AllowAnonymous]
     [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Denegado()
