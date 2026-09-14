@@ -1,0 +1,15 @@
+namespace SistemaDocumentos.Api.Security;
+
+public static class DocumentAuthorization
+{
+    public const string Administrador = "Administrador";
+    public const string Disenador = "Diseñador";
+    public const string Emisor = "Emisor";
+    public const string Consulta = "Consulta";
+
+    public const string AdminOnly = "AdminOnly";
+    public const string CanManageTemplates = "CanManageTemplates";
+    public const string CanViewTemplates = "CanViewTemplates";
+    public const string CanIssueDocuments = "CanIssueDocuments";
+    public const string CanViewDocuments = "CanViewDocuments";
+}

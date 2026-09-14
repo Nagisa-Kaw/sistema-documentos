@@ -128,7 +128,7 @@ Hasta este punto está completado:
 - [x] Crear la primera migración de Entity Framework (`InitialIdentity`).
 - [x] Aplicar la migración a MySQL.
 - [x] Comprobar comunicación API -> MySQL.
-- [ ] Implementar autenticación y roles.
+- [x] Implementar autenticación y roles locales mediante ASP.NET Core Identity (fase QR/seguridad, rama local).
 
 ## 7. Esquema inicial de identidad
 
@@ -142,17 +142,9 @@ backend/SistemaDocumentos.Api/
 
 Las contraseñas de MySQL siguen siendo locales: se cargan desde User Secrets y nunca se incluyen en el repositorio.
 
-## 8. Paso previsto en la configuración inicial
+## 8. Autenticación aplicada en la fase local de QR/seguridad
 
-El siguiente paso del equipo es implementar el acceso autenticado a la API.
-
-La secuencia prevista es:
-
-1. Configurar JWT mediante valores locales seguros.
-2. Crear endpoints de registro e inicio de sesión.
-3. Crear y asignar los roles iniciales.
-4. Proteger los endpoints que requieran autenticación.
-5. Probar el flujo desde OpenAPI o Postman.
+Se reutilizó ASP.NET Core Identity y sus tablas existentes. La API y la Web comparten una cookie de aplicación protegida; se implementó acceso y cierre de sesión, y políticas para `Administrador`, `Diseñador`, `Emisor` y `Consulta`. No se añadió JWT ni un segundo sistema de usuarios. Las cuentas de prueba se crean únicamente en `Development` desde User Secrets locales. El aprovisionamiento y la configuración de cookies entre hosts para un despliegue real siguen pendientes.
 
 ## 9. Importante para el equipo
 
@@ -179,7 +171,7 @@ La interfaz conserva un estilo institucional uniforme e incluye las siguientes p
 - **Dashboard:** tarjetas de resumen, actividad reciente, últimos documentos, accesos rápidos y distribución de documentos por estado.
 - **Documentos:** el prototipo inicial usaba datos simulados; desde septiembre de 2026 lista y genera documentos reales mediante la API y MySQL.
 - **Usuarios:** tabla de usuarios simulados, estados, acciones visuales y modal de registro.
-- **Validación QR:** área visual de lector QR, captura manual de código y ejemplos de documento válido, vencido y no encontrado.
+- **Validación QR:** la interfaz inicial simulada evolucionó a consulta pública real por token QR o código manual, con auditoría en MySQL.
 - **Configuración:** pantalla inicial de preferencias institucionales, notificaciones y seguridad.
 
 También se mejoraron elementos compartidos:
@@ -191,7 +183,7 @@ También se mejoraron elementos compartidos:
 
 ### Alcance actual de la web
 
-Este apartado describe el alcance inicial de la Web. El editor de plantillas y la generación de documentos ya consultan y guardan datos reales mediante la API y MySQL. Dashboard, Usuarios, Configuración y la validación QR original todavía conservan datos o acciones simuladas donde no existe integración real.
+Este apartado describe el alcance inicial de la Web. El editor, la generación de documentos y la validación pública ya consultan datos reales mediante la API y MySQL. Dashboard, Usuarios y Configuración todavía conservan datos o acciones simuladas donde no existe integración real.
 
 ### Preparación para la integración real
 
@@ -221,7 +213,7 @@ El módulo Documentos ya genera documentos reales desde versiones publicadas y a
 
 Quedan como módulos posteriores:
 
-- Validación pública definitiva mediante QR o código.
+- Endurecimiento y despliegue público definitivo de la validación QR.
 - Cancelación y revocación documental.
 - Firmas documentales avanzadas.
 - Generación masiva desde lotes Excel.
@@ -232,6 +224,14 @@ La UI y la API actuales son una etapa funcional local, no un despliegue público
 ## 13. Validación pública (rama local en revisión)
 
 `feature/validacion-documentos` añade consulta anónima por token QR o código, resultado institucional de solo lectura y auditoría de intentos en MySQL. Esta fase todavía no se ha enviado a GitHub ni integrado en `develop`. Véase `docs/validacion-publica.md` para endpoints, migración, pruebas y límites de despliegue.
+
+## 14. Cierre local del ciclo QR y autorización administrativa
+
+En `feature/validacion-qr-seguridad` se creó y publicó localmente una plantilla de prueba con texto, `{{NOMBRE}}`, `{{FOLIO}}` y QR dinámico. El documento de Carlos Hernández se generó desde esa versión; su PDF Carta vertical contiene un QR que se decodificó a la URL pública exacta y devuelve «Documento válido» sin iniciar sesión. Los PDF históricos de Elena García y Miguel Santos no se modificaron.
+
+La API exige Identity para plantillas, documentos, catálogos, PDFs administrativos por ID y OpenAPI; las únicas rutas anónimas funcionales son inicio de sesión y validación por token/código. La Web tiene acceso/cierre de sesión y muestra navegación según rol. Se verificaron los permisos de los cuatro roles y la auditoría de consultas. No se creó migración nueva para roles, pues las tablas de Identity ya existían. La documentación técnica, matriz de permisos, pruebas y riesgos están en `docs/validacion-qr-seguridad.md`.
+
+Esta rama y las cuentas, plantillas, emisión y respaldos de prueba permanecen solo en la laptop. **No se hizo push ni se mezcló con `develop` o `main`.**
 
 ---
 

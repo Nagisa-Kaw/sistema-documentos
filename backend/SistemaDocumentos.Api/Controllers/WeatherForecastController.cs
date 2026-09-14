@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using SistemaDocumentos.Api.Security;
 
 namespace SistemaDocumentos.Api.Controllers
 {
     [ApiController]
     [Route("[controller]")]
+    [Authorize(Policy = DocumentAuthorization.AdminOnly)]
     public class WeatherForecastController : ControllerBase
     {
         private static readonly string[] Summaries =

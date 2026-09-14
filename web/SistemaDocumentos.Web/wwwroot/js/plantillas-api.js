@@ -45,10 +45,16 @@
         loadInitialData();
 
         async function request(path, options = {}) {
+            const { headers: extraHeaders, ...requestOptions } = options;
+            const method = (options.method || "GET").toUpperCase();
             const response = await fetch(`${apiBaseUrl}${path}`, {
                 credentials: "include",
-                headers: options.body ? { "Content-Type": "application/json", ...(options.headers || {}) } : options.headers,
-                ...options
+                headers: {
+                    ...(options.body ? { "Content-Type": "application/json" } : {}),
+                    ...(method !== "GET" ? { "X-SistemaDocs-Request": "1" } : {}),
+                    ...(extraHeaders || {})
+                },
+                ...requestOptions
             });
             const contentType = response.headers.get("content-type") || "";
             const body = contentType.includes("json") ? await response.json() : await response.text();

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace SistemaDocumentos.Web.Controllers;
 
+[Microsoft.AspNetCore.Authorization.Authorize(Policy = SistemaDocumentos.Web.Security.WebAuthorization.CanViewTemplates)]
 public class PlantillasController(IConfiguration configuration) : Controller
 {
     public IActionResult Index()

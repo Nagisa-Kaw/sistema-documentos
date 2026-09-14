@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using SistemaDocumentos.Api.Contracts;
 using SistemaDocumentos.Api.Services.Documentos;
@@ -7,6 +8,7 @@ namespace SistemaDocumentos.Api.Controllers;
 
 [ApiController]
 [Route("api/validacion")]
+[AllowAnonymous]
 [EnableRateLimiting("validacion-publica")]
 public sealed class ValidacionDocumentosController(ValidacionDocumentosService service) : ControllerBase
 {
