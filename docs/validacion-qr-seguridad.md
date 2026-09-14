@@ -1,6 +1,6 @@
-# Validación QR y seguridad administrativa (fase local)
+# Validación QR y seguridad administrativa
 
-Estado: implementación y datos de prueba **solo locales** en `feature/validacion-qr-seguridad`. No publicar esta rama ni datos de `App_Data` hasta la revisión del equipo.
+Estado: implementación integrada en `develop` mediante merge normal. La rama `feature/validacion-qr-seguridad` no se publica por separado; las cuentas, plantillas, emisiones y respaldos de prueba permanecen **solo locales**. No publicar `App_Data` ni User Secrets.
 
 ## Flujo de emisión y validación
 

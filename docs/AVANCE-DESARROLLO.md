@@ -41,7 +41,7 @@ Configuración seleccionada al crear el proyecto:
 - Controladores: habilitados.
 - Aspire: deshabilitado.
 
-La autenticación definitiva se implementará posteriormente con ASP.NET Core Identity y JWT.
+En esta fase inicial no se configuró autenticación. Posteriormente se integró ASP.NET Core Identity con cookies y autorización por roles; no se añadió JWT.
 
 ## 3. Primera ejecución de la API
 
@@ -128,7 +128,7 @@ Hasta este punto está completado:
 - [x] Crear la primera migración de Entity Framework (`InitialIdentity`).
 - [x] Aplicar la migración a MySQL.
 - [x] Comprobar comunicación API -> MySQL.
-- [x] Implementar autenticación y roles locales mediante ASP.NET Core Identity (fase QR/seguridad, rama local).
+- [x] Implementar autenticación y roles mediante ASP.NET Core Identity (fase QR/seguridad integrada en `develop`).
 
 ## 7. Esquema inicial de identidad
 
@@ -142,7 +142,7 @@ backend/SistemaDocumentos.Api/
 
 Las contraseñas de MySQL siguen siendo locales: se cargan desde User Secrets y nunca se incluyen en el repositorio.
 
-## 8. Autenticación aplicada en la fase local de QR/seguridad
+## 8. Autenticación aplicada en la fase QR/seguridad
 
 Se reutilizó ASP.NET Core Identity y sus tablas existentes. La API y la Web comparten una cookie de aplicación protegida; se implementó acceso y cierre de sesión, y políticas para `Administrador`, `Diseñador`, `Emisor` y `Consulta`. No se añadió JWT ni un segundo sistema de usuarios. Las cuentas de prueba se crean únicamente en `Development` desde User Secrets locales. El aprovisionamiento y la configuración de cookies entre hosts para un despliegue real siguen pendientes.
 
@@ -221,11 +221,11 @@ Quedan como módulos posteriores:
 
 La UI y la API actuales son una etapa funcional local, no un despliegue público. No se deben subir `App_Data`, respaldos SQL/ZIP ni User Secrets.
 
-## 13. Validación pública (rama local en revisión)
+## 13. Validación pública
 
-`feature/validacion-documentos` añade consulta anónima por token QR o código, resultado institucional de solo lectura y auditoría de intentos en MySQL. Esta fase todavía no se ha enviado a GitHub ni integrado en `develop`. Véase `docs/validacion-publica.md` para endpoints, migración, pruebas y límites de despliegue.
+La fase iniciada en `feature/validacion-documentos`, ahora integrada en `develop`, añade consulta anónima por token QR o código, resultado institucional de solo lectura, auditoría de intentos en MySQL y límites de solicitudes. Véase `docs/validacion-publica.md` para endpoints, migración, pruebas y límites de despliegue.
 
-## 14. Cierre local del ciclo QR y autorización administrativa
+## 14. Ciclo QR y autorización administrativa
 
 En `feature/validacion-qr-seguridad` se creó y publicó localmente una plantilla de prueba con texto, `{{NOMBRE}}`, `{{FOLIO}}` y QR dinámico. El documento de Carlos Hernández se generó desde esa versión; su PDF Carta vertical contiene un QR que se decodificó a la URL pública exacta y devuelve «Documento válido» sin iniciar sesión. Los PDF históricos de Elena García y Miguel Santos no se modificaron.
 
@@ -233,7 +233,7 @@ La API exige Identity para plantillas, documentos, catálogos, PDFs administrati
 
 La prueba final se hizo en la Web con una sesión real `Emisor`: produjo una sola emisión adicional desde la plantilla QR publicada (`CONSTANCIA-2026-000006`), con `Documento`, datos, emisión y PDF persistidos. El QR del PDF fue leído por dos decodificadores y validó sin sesión antes y después de reiniciar API/Web; el código manual y la auditoría también persistieron. `localhost` solo sirve desde la misma computadora, no desde un teléfono; `Documentos:PublicBaseUrl` queda configurable para una IP LAN o dominio HTTPS posterior. El nombre «Institución por configurar» pertenece a una versión institucional compartida, no a un seed exclusivo de Development, y no se modificó retroactivamente.
 
-Esta rama y las cuentas, plantillas, emisión y respaldos de prueba permanecen solo en la laptop. **No se hizo push ni se mezcló con `develop` o `main`.**
+El código de `feature/validacion-qr-seguridad` se integró en `develop` mediante merge; no se mezcló con `main`. Las cuentas, plantillas, emisiones y respaldos de prueba permanecen solo en la laptop: `App_Data`, User Secrets y respaldos no forman parte del repositorio.
 
 ---
 
