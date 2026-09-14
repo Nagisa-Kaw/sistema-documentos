@@ -1,7 +1,7 @@
 @model SistemaDocumentos.Web.Models.ValidacionPublicaViewModel
 @{
     ViewData["Title"] = "Validación QR";
-    if (Model.DesdeQr) Layout = "_ValidacionPublicaLayout";
+    Layout = "_ValidacionPublicaLayout";
     var resultado = Model.Resultado;
     var estado = resultado?.Resultado ?? "";
     var estilo = estado switch

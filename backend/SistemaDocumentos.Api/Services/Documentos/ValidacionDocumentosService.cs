@@ -37,16 +37,7 @@ public sealed class ValidacionDocumentosService(ApplicationDbContext dbContext)
                 .SingleOrDefaultAsync(cancellationToken)
             : null;
 
-        var resultado = emision is null
-            ? ResultadoValidacion.NoEncontrado
-            : emision.Estado switch
-            {
-                EstadoDocumento.Cancelado => ResultadoValidacion.Cancelado,
-                EstadoDocumento.Revocado => ResultadoValidacion.Revocado,
-                EstadoDocumento.Vencido => ResultadoValidacion.Vencido,
-                _ when emision.VenceEl.HasValue && emision.VenceEl.Value <= ahora => ResultadoValidacion.Vencido,
-                _ => ResultadoValidacion.Valido
-            };
+        var resultado = ResolverResultado(emision?.Estado, emision?.VenceEl, ahora);
 
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{(porToken ? "qr" : "codigo")}:{valor}"));
         dbContext.Validaciones.Add(new Validacion
@@ -79,4 +70,16 @@ public sealed class ValidacionDocumentosService(ApplicationDbContext dbContext)
 
     private static string? Limitar(string? value, int length) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Length <= length ? value : value[..length];
+
+    // Función pura para comprobar estados sin alterar emisiones reales de MySQL.
+    public static ResultadoValidacion ResolverResultado(EstadoDocumento? estado, DateTime? venceEl, DateTime ahoraUtc) =>
+        estado switch
+        {
+            null => ResultadoValidacion.NoEncontrado,
+            EstadoDocumento.Cancelado => ResultadoValidacion.Cancelado,
+            EstadoDocumento.Revocado => ResultadoValidacion.Revocado,
+            EstadoDocumento.Vencido => ResultadoValidacion.Vencido,
+            _ when venceEl.HasValue && venceEl.Value <= ahoraUtc => ResultadoValidacion.Vencido,
+            _ => ResultadoValidacion.Valido
+        };
 }

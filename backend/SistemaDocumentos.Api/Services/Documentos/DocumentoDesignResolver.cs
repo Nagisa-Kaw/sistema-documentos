@@ -34,7 +34,8 @@ public sealed partial class DocumentoDesignResolver
                 string.Equals(data["kind"]?.GetValue<string>(), "qr", StringComparison.OrdinalIgnoreCase))
             {
                 data["qrContent"] = validationUrl;
-                data["variable"] = "{{QR}}";
+                // El diseño publicado conserva {{QR}}; el JSON resuelto ya no debe tener marcadores pendientes.
+                data["variable"] = "QR";
             }
             return;
         }

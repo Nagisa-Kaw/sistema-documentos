@@ -7,6 +7,7 @@ using SistemaDocumentos.Web.Models;
 namespace SistemaDocumentos.Web.Controllers;
 
 [EnableRateLimiting("validacion-web")]
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
 public sealed class ValidacionController(IHttpClientFactory clientFactory, ILogger<ValidacionController> logger) : Controller
 {
     [HttpGet]
@@ -65,8 +66,12 @@ public sealed class ValidacionController(IHttpClientFactory clientFactory, ILogg
         {
             var client = clientFactory.CreateClient("ValidacionPublica");
             var route = porToken ? "documentos" : "codigos";
-            using var response = await client.GetAsync(
-                $"api/validacion/{route}/{Uri.EscapeDataString(input)}", cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                $"api/validacion/{route}/{Uri.EscapeDataString(input)}");
+            // La API recibe la petición desde la Web; conservar el User-Agent para la auditoría.
+            if (!string.IsNullOrWhiteSpace(Request.Headers.UserAgent))
+                request.Headers.TryAddWithoutValidation("User-Agent", Request.Headers.UserAgent.ToString());
+            using var response = await client.SendAsync(request, cancellationToken);
             if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
             {
                 model.ErrorServicio = true;

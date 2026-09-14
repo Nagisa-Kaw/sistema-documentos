@@ -5,4 +5,7 @@
   <Folder Name="/web/">
     <Project Path="web/SistemaDocumentos.Web/SistemaDocumentos.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ValidacionEstados/ValidacionEstados.csproj" />
+  </Folder>
 </Solution>

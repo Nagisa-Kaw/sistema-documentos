@@ -25,10 +25,16 @@
         : "No aplica";
 
     const request = async (path, options = {}) => {
+        const { headers: extraHeaders, ...requestOptions } = options;
+        const method = (options.method || "GET").toUpperCase();
         const response = await fetch(`${apiBase}${path}`, {
             credentials: "include",
-            headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-            ...options
+            headers: {
+                ...(options.body ? { "Content-Type": "application/json" } : {}),
+                ...(method !== "GET" ? { "X-SistemaDocs-Request": "1" } : {}),
+                ...(extraHeaders || {})
+            },
+            ...requestOptions
         });
         if (!response.ok) {
             let message = `La API respondió con estado ${response.status}.`;
@@ -147,7 +153,12 @@
         const qr = window.qrcode(0, "M");
         qr.addData(unescape(encodeURIComponent(content)), "Byte");
         qr.make();
-        return qr.createDataURL(8, 32);
+        const cellSize = 8;
+        const margin = 32;
+        return {
+            src: qr.createDataURL(cellSize, margin),
+            size: qr.getModuleCount() * cellSize + margin * 2
+        };
     };
 
     const updateQrSources = (objects, validationUrl) => {
@@ -157,7 +168,19 @@
                 object.originX ??= "left";
                 object.originY ??= "top";
             }
-            if (object?.data?.kind === "qr") object.src = makeQrDataUrl(object.data.qrContent || validationUrl);
+            if (object?.data?.kind === "qr") {
+                const generated = makeQrDataUrl(object.data.qrContent || validationUrl);
+                const currentWidth = Number(object.width || generated.size) * Number(object.scaleX ?? 1);
+                const currentHeight = Number(object.height || generated.size) * Number(object.scaleY ?? 1);
+                const displaySize = Math.min(currentWidth, currentHeight);
+                object.src = generated.src;
+                object.width = generated.size;
+                object.height = generated.size;
+                object.cropX = 0;
+                object.cropY = 0;
+                object.scaleX = displaySize / generated.size;
+                object.scaleY = displaySize / generated.size;
+            }
             if (Array.isArray(object?.objects)) updateQrSources(object.objects, validationUrl);
         }
     };
