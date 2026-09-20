@@ -2499,3 +2499,19 @@ body {
         justify-content: center;
     }
 }
+
+/* Generación masiva: conserva tarjetas, tablas y colores institucionales. */
+.batch-page fieldset { min-width: 0; }
+.batch-step { margin-top: 1.5rem; }
+.batch-sheet { max-width: 32rem; }
+.batch-table { max-height: 30rem; overflow: auto; }
+.batch-table table { min-width: 700px; }
+.batch-table th { position: sticky; top: 0; background: var(--bs-body-bg, #fff); z-index: 1; }
+.batch-table td { max-width: 24rem; overflow-wrap: anywhere; font-size: .9rem; }
+.batch-summary { font-weight: 600; }
+.batch-progress { width: 100%; height: 1rem; accent-color: #2563eb; }
+.batch-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+@media (max-width: 575.98px) {
+    .batch-actions > * { width: 100%; }
+    .batch-page .documents-header { align-items: stretch; }
+}

@@ -216,7 +216,7 @@ Quedan como módulos posteriores:
 - Endurecimiento y despliegue público definitivo de la validación QR.
 - Cancelación y revocación documental.
 - Firmas documentales avanzadas.
-- Generación masiva desde lotes Excel.
+- Ampliación de lotes Excel más allá de la etapa local de 100 filas y renderizado sin depender de una pestaña abierta (véase sección 15).
 - Despliegue y almacenamiento compartido.
 
 La UI y la API actuales son una etapa funcional local, no un despliegue público. No se deben subir `App_Data`, respaldos SQL/ZIP ni User Secrets.
@@ -234,6 +234,16 @@ La API exige Identity para plantillas, documentos, catálogos, PDFs administrati
 La prueba final se hizo en la Web con una sesión real `Emisor`: produjo una sola emisión adicional desde la plantilla QR publicada (`CONSTANCIA-2026-000006`), con `Documento`, datos, emisión y PDF persistidos. El QR del PDF fue leído por dos decodificadores y validó sin sesión antes y después de reiniciar API/Web; el código manual y la auditoría también persistieron. `localhost` solo sirve desde la misma computadora, no desde un teléfono; `Documentos:PublicBaseUrl` queda configurable para una IP LAN o dominio HTTPS posterior. El nombre «Institución por configurar» pertenece a una versión institucional compartida, no a un seed exclusivo de Development, y no se modificó retroactivamente.
 
 El código de `feature/validacion-qr-seguridad` se integró en `develop` mediante merge; no se mezcló con `main`. Las cuentas, plantillas, emisiones y respaldos de prueba permanecen solo en la laptop: `App_Data`, User Secrets y respaldos no forman parte del repositorio.
+
+## 15. Generación masiva desde Excel — rama local
+
+En `feature/generacion-masiva-excel` se implementó `/Documentos/Masiva`: carga `.xlsx`, selección de hoja/publicación, mapeo sugerido y manual, preview, validación por tipo y confirmación explícita de filas válidas. Admite hasta 100 filas por hoja y 5 MB. Usa ClosedXML 0.105.1 (MIT).
+
+La API conserva `Lote`/`LoteDetalle` mediante la migración local `20260918133021_AddLotesExcel`. Un procesamiento híbrido reutiliza el renderizador PDF individual en el navegador y el núcleo transaccional de emisión en servidor. Incluye folio/QR por documento, idempotencia, progreso, pausa/reanudación, errores por fila, recuperación después de reiniciar y ZIP autorizado. Requiere Administrador o Emisor; no abre accesos administrativos anónimos.
+
+Se probaron lotes de 5, 25 y 100 documentos, un archivo con tres filas inválidas y una válida, solicitudes concurrentes, reinicio, generación individual, QR, PDF, móvil y permisos. El lote de 100 terminó con 100 éxitos, sin fallos, en aproximadamente 74 segundos. Los datos QA de volumen se respaldaron y retiraron; permanecen seis muestras y los documentos anteriores intactos.
+
+La fase sigue **solo local, sin push ni merge a develop**. No es un servicio de generación desatendido: hay que mantener abierta la pestaña o reanudar después. Arquitectura, límites, pruebas, seguridad, respaldos y pendientes: `docs/generacion-masiva-excel.md`.
 
 ---
 

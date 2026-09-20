@@ -89,6 +89,9 @@
     const loadDocuments = async () => {
         try {
             documents = await request("/api/documentos");
+            const selectedId = new URLSearchParams(location.search).get("documento");
+            const selected = selectedId && documents.find(item => String(item.id) === selectedId);
+            if (selected) byId("documentSearch").value = selected.folio;
             renderDocuments();
             showNotice("");
         } catch (error) {
@@ -148,66 +151,7 @@
         renderVariableFields();
     };
 
-    const makeQrDataUrl = (content) => {
-        if (!window.qrcode) throw new Error("No se cargó el generador de códigos QR.");
-        const qr = window.qrcode(0, "M");
-        qr.addData(unescape(encodeURIComponent(content)), "Byte");
-        qr.make();
-        const cellSize = 8;
-        const margin = 32;
-        return {
-            src: qr.createDataURL(cellSize, margin),
-            size: qr.getModuleCount() * cellSize + margin * 2
-        };
-    };
-
-    const updateQrSources = (objects, validationUrl) => {
-        for (const object of objects || []) {
-            if (object?.type === "FabricText") {
-                object.type = "IText";
-                object.originX ??= "left";
-                object.originY ??= "top";
-            }
-            if (object?.data?.kind === "qr") {
-                const generated = makeQrDataUrl(object.data.qrContent || validationUrl);
-                const currentWidth = Number(object.width || generated.size) * Number(object.scaleX ?? 1);
-                const currentHeight = Number(object.height || generated.size) * Number(object.scaleY ?? 1);
-                const displaySize = Math.min(currentWidth, currentHeight);
-                object.src = generated.src;
-                object.width = generated.size;
-                object.height = generated.size;
-                object.cropX = 0;
-                object.cropY = 0;
-                object.scaleX = displaySize / generated.size;
-                object.scaleY = displaySize / generated.size;
-            }
-            if (Array.isArray(object?.objects)) updateQrSources(object.objects, validationUrl);
-        }
-    };
-
-    const renderPdf = async (prepared) => {
-        if (!window.fabric?.StaticCanvas || !window.jspdf?.jsPDF) {
-            throw new Error("No se pudieron cargar las librerías de renderizado PDF.");
-        }
-
-        const snapshot = structuredClone(prepared.disenoResuelto);
-        updateQrSources(snapshot.canvas?.objects, prepared.urlValidacion);
-        const width = Number(snapshot.pageWidth || prepared.anchoPt);
-        const height = Number(snapshot.pageHeight || prepared.altoPt);
-        const output = new window.fabric.StaticCanvas(document.createElement("canvas"), { width, height });
-        try {
-            await output.loadFromJSON(snapshot.canvas);
-            output.setDimensions({ width, height });
-            output.renderAll();
-            const orientation = width > height ? "landscape" : "portrait";
-            const pdf = new window.jspdf.jsPDF({ unit: "pt", format: [width, height], orientation, compress: true });
-            const image = output.toDataURL({ format: "png", multiplier: 3 });
-            pdf.addImage(image, "PNG", 0, 0, width, height, undefined, "FAST");
-            return pdf.output("datauristring").split(",")[1];
-        } finally {
-            await output.dispose();
-        }
-    };
+    const renderPdf = (prepared) => window.DocumentoRenderer.renderPdf(prepared);
 
     const collectValues = () => {
         const values = {};
