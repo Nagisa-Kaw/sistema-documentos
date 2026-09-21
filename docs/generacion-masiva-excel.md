@@ -1,8 +1,9 @@
-# Generación masiva desde Excel — etapa local
+# Generación masiva desde Excel — etapa funcional
 
 Estado: funcional y probado localmente el 18–19 de septiembre de 2026 en
-`feature/generacion-masiva-excel`. Esta fase no se ha publicado, desplegado ni
-integrado en `develop`. API .NET 10, Web .NET 8 y MySQL local.
+`feature/generacion-masiva-excel`, integrada mediante merge normal en `develop`
+el 21 de septiembre de 2026 para su publicación autorizada en GitHub. Esto no
+constituye un despliegue: API .NET 10, Web .NET 8 y MySQL siguen ejecutándose localmente.
 
 ## Decisión de arquitectura
 
@@ -241,10 +242,29 @@ deben usarse para reanudar lotes ya limpiados.
 
 ## Pendientes y alcance excluido
 
+### Comprobación previa a publicar develop (21 de septiembre de 2026)
+
+El remoto coincidía con `6c4385487b575cffd29717f2b351b32c0d3acf18` antes del
+merge; se conservó el historial y no hubo conflictos. Compilación de la solución:
+0 errores y 0 advertencias. MySQL activo, tablas Lote/LoteDetalle presentes,
+migración aplicada y sin cambios pendientes en EF Core.
+
+Se repitieron los 13 controles Excel, 8 de estados y 56 de seguridad/regresión HTTP.
+En navegador se verificaron login, modal individual, publicación/variables,
+carga de un Excel de cinco filas, encabezados, mapeo automático/manual, preview y
+cancelación. Se comprobaron PDF autorizado, validación pública, logout, permisos
+Administrador/Emisor y rechazo de lotes ajenos. Reenvíos concurrentes, confirmación
+de fila existente y reintento no emitieron documentos adicionales: permanecieron
+10 documentos y dos lotes. La generación individual completa y los lotes de volumen
+conservan las pruebas anteriores; en esta revisión no se repitió la emisión.
+
+### Trabajo posterior
+
 Renderizado en servidor/cola durable sin pestaña abierta; volúmenes superiores a
 100; Excel `.xls`; vigencia por fila; reglas de duplicación de negocio; retención
 y gestión transversal de lotes; conciliación de archivos tras caída abrupta;
 endurecimiento del contenido PDF recibido y despliegue HTTPS/almacenamiento común.
 
 No se implementaron correo masivo, firma electrónica avanzada, cancelación
-masiva, nube, despliegue ni app móvil. Nada de esta fase se subió a GitHub.
+masiva, nube, despliegue ni app móvil. La publicación autorizada se limita al código
+de `develop`; datos, secretos y artefactos locales no forman parte del repositorio.

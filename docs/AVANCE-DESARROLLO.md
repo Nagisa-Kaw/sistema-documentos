@@ -235,7 +235,7 @@ La prueba final se hizo en la Web con una sesión real `Emisor`: produjo una sol
 
 El código de `feature/validacion-qr-seguridad` se integró en `develop` mediante merge; no se mezcló con `main`. Las cuentas, plantillas, emisiones y respaldos de prueba permanecen solo en la laptop: `App_Data`, User Secrets y respaldos no forman parte del repositorio.
 
-## 15. Generación masiva desde Excel — rama local
+## 15. Generación masiva desde Excel — integrada en develop
 
 En `feature/generacion-masiva-excel` se implementó `/Documentos/Masiva`: carga `.xlsx`, selección de hoja/publicación, mapeo sugerido y manual, preview, validación por tipo y confirmación explícita de filas válidas. Admite hasta 100 filas por hoja y 5 MB. Usa ClosedXML 0.105.1 (MIT).
 
@@ -243,7 +243,7 @@ La API conserva `Lote`/`LoteDetalle` mediante la migración local `2026091813302
 
 Se probaron lotes de 5, 25 y 100 documentos, un archivo con tres filas inválidas y una válida, solicitudes concurrentes, reinicio, generación individual, QR, PDF, móvil y permisos. El lote de 100 terminó con 100 éxitos, sin fallos, en aproximadamente 74 segundos. Los datos QA de volumen se respaldaron y retiraron; permanecen seis muestras y los documentos anteriores intactos.
 
-La fase sigue **solo local, sin push ni merge a develop**. No es un servicio de generación desatendido: hay que mantener abierta la pestaña o reanudar después. Arquitectura, límites, pruebas, seguridad, respaldos y pendientes: `docs/generacion-masiva-excel.md`.
+El 21 de septiembre de 2026 se integró la fase en `develop` mediante merge normal, sin conflictos, para su publicación expresamente autorizada. La solución compiló con 0 errores y 0 advertencias; migraciones al día. Se repitieron pruebas de acceso, mapeo/preview, idempotencia y autorización sin emitir documentos adicionales. El código queda integrado, pero la ejecución y los datos siguen locales: no es un despliegue ni un servicio de generación desatendido; hay que mantener abierta la pestaña o reanudar después. Arquitectura, límites, pruebas, seguridad, respaldos y pendientes: `docs/generacion-masiva-excel.md`.
 
 ---
 
