@@ -1,8 +1,8 @@
-# Firmantes institucionales: etapa funcional local
+# Firmantes institucionales: etapa funcional integrada en develop
 
 Fecha de verificación: 21 de septiembre de 2026.
-Rama: `feature/firmantes-documentos`, basada en `develop` estable `3d28f75930c53407f0356f3d32ca70342b438d1a`.
-Esta fase no se ha subido a GitHub ni integrado en develop/main.
+Rama de origen: `feature/firmantes-documentos`, basada en `develop` estable `3d28f75930c53407f0356f3d32ca70342b438d1a`.
+Integrada en `develop` el 21 de septiembre de 2026 mediante merge normal, sin conflictos y con autorización expresa para publicar develop. No se integró en main. La ejecución, MySQL, App_Data y las evidencias continúan locales; publicar el código no despliega el sistema ni sube los datos.
 
 ## Alcance y distinciones
 

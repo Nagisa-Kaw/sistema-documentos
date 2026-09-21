@@ -247,7 +247,7 @@ El 21 de septiembre de 2026 se integró la fase en `develop` mediante merge norm
 
 ---
 
-## 16. Firmantes institucionales — fase local, pendiente de integración
+## 16. Firmantes institucionales — integrada en develop
 
 El 21 de septiembre de 2026 se implementó en `feature/firmantes-documentos` el catálogo administrativo `/Firmantes`, identidad personal histórica, nombramientos con cargo/institución/vigencia, versiones de firma/sello, activación y reemplazo hacia futuro. Reutiliza los conceptos Persona, PersonaVersion, Firmante, Firma, DocumentoFirma y Bitacora del modelo 3FN, además de InstitucionVersion y Recurso existentes. La migración local `20260921143850_AddFirmantesInstitucionales` crea siete tablas sin modificar destructivamente Identity ni datos anteriores.
 
@@ -257,7 +257,9 @@ Se probaron dos documentos individuales con firma antigua/nueva y un lote de cin
 
 La administración/originales se restringen a Administrador; Diseñador y Emisor consultan opciones mínimas. Las firmas no son públicas ni se incluyen en el DTO de validación anónima. Firmas y evidencias permanecen en App_Data y carpetas locales fuera de Git. La institución definitiva y la selección dinámica por cargo siguen pendientes; la vista previa del editor muestra el marcador, mientras la firma real se resuelve al emitir. Véase `docs/firmantes-documentos.md` para modelo, endpoints, seguridad, pruebas y límites del renderizado cliente.
 
-Esta fase **no se ha subido a GitHub ni mezclado hacia develop/main**. Requiere autorización explícita para publicarse.
+El 21 de septiembre de 2026 se integró la fase mediante merge normal en `develop`, sin conflictos, con autorización expresa para publicar develop y retirar las ramas de trabajo ya integradas. Se comprobó individualmente que las puntas de las 15 ramas feature locales y las 4 remotas eran alcanzables desde develop; no fue necesario integrar código antiguo adicional. El punto `backup/develop-pre-unificar-20260908` se conserva mediante el tag local `backup-develop-pre-unificar-20260908`. No se modifica main ni se publican tags o datos locales.
+
+Antes de publicar se repitieron compilación (0 errores/advertencias), estado de migraciones, login/logout, navegación, editor/JSON, lectura individual/PDF, historial de firmantes, códigos públicos, lotes/ZIP y reintentos idempotentes usando los documentos existentes, sin nuevas emisiones. Se corrigió únicamente una espera del smoke automatizado para abrir el historial después de que termine la carga de miniaturas. Los diez PDF anteriores siguen coincidiendo con el respaldo y App_Data, secretos y evidencias permanecen fuera de Git.
 
 ---
 

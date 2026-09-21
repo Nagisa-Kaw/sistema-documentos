@@ -80,7 +80,11 @@ async function call(client,route,method='GET',data,expected=200){const r=await c
  const anon=await browser.newContext();
  for(const doc of [m.documentA,m.documentB,...m.batch]){const record=await call(emisor.request,'/api/documentos/'+doc.id);const validation=await call(anon.request,'/api/validacion/codigos/'+record.codigoValidacion);assert(validation.esValido);assert.equal(validation.folio,doc.folio);assert(!('firmas' in validation));}
  await anon.close();
- await page.goto(web+'/Firmantes');await page.locator(`[data-view="${m.signerB}"]`).click();await page.locator('#signerHistory table').waitFor();await page.screenshot({path:path.join(out,'firmantes-historial.png'),fullPage:true});
+ await page.goto(web+'/Firmantes');
+ // El listado aparece antes de terminar de descargar las miniaturas protegidas.
+ // Esperar el fin de la carga evita que run() ignore un clic mientras está ocupado.
+ await page.locator('#firmantesApp:not([aria-busy="true"])').waitFor();
+ await page.locator(`[data-view="${m.signerB}"]`).click();await page.locator('#signerHistory table').waitFor();await page.screenshot({path:path.join(out,'firmantes-historial.png'),fullPage:true});
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(350);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:path.join(out,'firmantes-mobile.png'),fullPage:true});
  assert.deepEqual(errors,[]);await emisor.close();
  console.log(JSON.stringify({documentA:m.documentA,documentB:m.documentB,hashA:m.hashA,hashAAfter:m.hashAAfter,batch:lot.exitosas,history:'OK',publicValidation:'OK'}));
