@@ -542,6 +542,8 @@
 
             const kind = inferObjectKind(object);
 
+            if (kind === "firmante") return "fa-file-signature";
+
             if (kind === "image") {
                 return "fa-image";
             }
@@ -619,7 +621,7 @@
             selectionActionButtons.distributeHorizontal.disabled = !canTransform || selectionObjects.length < 3;
             selectionActionButtons.distributeVertical.disabled = !canTransform || selectionObjects.length < 3;
             selectionActionButtons.groupSelection.disabled = !canTransform;
-            selectionActionButtons.ungroupSelection.disabled = !isSingleGroup || isObjectLocked(selected);
+            selectionActionButtons.ungroupSelection.disabled = !isSingleGroup || isObjectLocked(selected) || selected?.data?.kind === "firmante";
         };
 
         const renderLayers = () => {
@@ -1363,7 +1365,7 @@
         const ungroupSelection = () => {
             const group = getSelectedObject();
 
-            if (!isGroupObject(group) || isObjectLocked(group)) {
+            if (!isGroupObject(group) || isObjectLocked(group) || group?.data?.kind === "firmante") {
                 return;
             }
 
@@ -1540,6 +1542,21 @@
                 if (isActiveSelection(selected)) canvas.discardActiveObject();
                 const duplicates = await Promise.all(objects.map((object) => object.clone()));
                 const prepareDuplicate = (duplicate, source) => {
+                    const renewSignerKeys = object => {
+                        if (object.data?.kind === "firmante") {
+                            const previousKey = object.data.marcador;
+                            const marker = "FIRMA_" + crypto.randomUUID().slice(0, 8).toUpperCase();
+                            setObjectData(object, { marcador: marker, name: "Firmante · " + marker });
+                            object.getObjects?.().forEach(child => {
+                                if (previousKey && typeof child.text === "string" && child.text.startsWith(previousKey + "\n")) {
+                                    child.set("text", marker + child.text.slice(previousKey.length));
+                                }
+                            });
+                            object.set("dirty", true);
+                        }
+                        object.getObjects?.().forEach(renewSignerKeys);
+                    };
+                    renewSignerKeys(duplicate);
                     assignObjectMetadata(duplicate, source.data?.kind || inferObjectKind(source));
                     setObjectData(duplicate, { hidden: false });
                     setObjectLocked(duplicate, false);
@@ -1775,11 +1792,13 @@
         bindNumericProperty(propertyFields.width, (object, value) => {
             if (object.width) {
                 object.set("scaleX", Math.max(1, value) / object.width);
+                if (object.data?.kind === "firmante") object.set("scaleY", object.scaleX);
             }
         });
         bindNumericProperty(propertyFields.height, (object, value) => {
             if (object.height) {
                 object.set("scaleY", Math.max(1, value) / object.height);
+                if (object.data?.kind === "firmante") object.set("scaleX", object.scaleY);
             }
         });
         bindNumericProperty(propertyFields.rotation, (object, value) => object.set("angle", value));
@@ -1833,6 +1852,10 @@
                 }
             },
             "object:scaling": ({ target }) => {
+                if (target?.data?.kind === "firmante") {
+                    const scale = Math.min(Math.abs(target.scaleX), Math.abs(target.scaleY));
+                    target.set({ scaleX: scale, scaleY: scale });
+                }
                 constrainTransformedSelection(target);
                 clearTemporaryGuides();
             },
@@ -2026,6 +2049,11 @@
             fitObjectInsidePage, keepObjectsInsidePage, getNextElementPosition,
             flushPendingHistory, commitCanvasChange, createSnapshot, restoreSnapshot,
             addText, imageFromUrl, readFileAsDataUrl
+        });
+        window.initializeSignerEditor?.({
+            root, canvas, fabric, state, showStatus, getSelectedObject, assignObjectMetadata,
+            setObjectData, isObjectLocked, fitObjectInsidePage, keepObjectsInsidePage,
+            getNextElementPosition, flushPendingHistory, commitCanvasChange
         });
         applyPageSize();
         refreshEditorUi();

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SistemaDocumentos.Api.Models;
 using SistemaDocumentos.Api.Models.Documentos;
 using SistemaDocumentos.Api.Models.Plantillas;
+using SistemaDocumentos.Api.Models.Firmantes;
 
 namespace SistemaDocumentos.Api.Data;
 
@@ -25,6 +26,13 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Validacion> Validaciones => Set<Validacion>();
     public DbSet<Lote> Lotes => Set<Lote>();
     public DbSet<LoteDetalle> LoteDetalles => Set<LoteDetalle>();
+    public DbSet<Persona> Personas => Set<Persona>();
+    public DbSet<PersonaVersion> PersonaVersiones => Set<PersonaVersion>();
+    public DbSet<Firmante> Firmantes => Set<Firmante>();
+    public DbSet<Firma> Firmas => Set<Firma>();
+    public DbSet<PlantillaFirmante> PlantillaFirmantes => Set<PlantillaFirmante>();
+    public DbSet<DocumentoFirma> DocumentoFirmas => Set<DocumentoFirma>();
+    public DbSet<Bitacora> Bitacoras => Set<Bitacora>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -16,7 +16,8 @@ public sealed record DocumentoPreparation(
     DateTime CreadoEn,
     DateTime? VenceEl,
     IReadOnlyList<ValorDocumentoPreparado> Valores,
-    DateTime ExpiraEn);
+    DateTime ExpiraEn,
+    IReadOnlyList<SistemaDocumentos.Api.Services.Firmantes.FirmaPreparada>? Firmas = null);
 
 public sealed class DocumentoPreparationStore
 {
