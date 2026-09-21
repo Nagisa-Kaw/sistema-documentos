@@ -247,4 +247,18 @@ El 21 de septiembre de 2026 se integró la fase en `develop` mediante merge norm
 
 ---
 
-Este archivo debe actualizarse conforme avance la configuración técnica para que `develop` mantenga un registro comprensible del estado del proyecto.
+## 16. Firmantes institucionales — fase local, pendiente de integración
+
+El 21 de septiembre de 2026 se implementó en `feature/firmantes-documentos` el catálogo administrativo `/Firmantes`, identidad personal histórica, nombramientos con cargo/institución/vigencia, versiones de firma/sello, activación y reemplazo hacia futuro. Reutiliza los conceptos Persona, PersonaVersion, Firmante, Firma, DocumentoFirma y Bitacora del modelo 3FN, además de InstitucionVersion y Recurso existentes. La migración local `20260921143850_AddFirmantesInstitucionales` crea siete tablas sin modificar destructivamente Identity ni datos anteriores.
+
+El editor distingue imágenes decorativas de espacios institucionales `data.kind = "firmante"`. Cada publicación fija una versión exacta de firma; para cambiarla se publica otra versión de plantilla. La generación individual y Excel comparten la resolución y el registro transaccional de DocumentoFirma. Cambiar persona/imagen no modifica documentos históricos. Es firma visual controlada, **no firma electrónica avanzada ni criptográfica**.
+
+Se probaron dos documentos individuales con firma antigua/nueva y un lote de cinco; sus PDF y QR se revisaron visualmente y se decodificaron. El PDF anterior conservó el mismo SHA-256 y los diez PDF preexistentes coincidieron con el respaldo. Pasaron las pruebas de permisos 401/403, errores sin documentos parciales, persistencia tras reinicio, editor/JSON, generación individual sin firma, Excel, ZIP e idempotencia. Solución compilada con 0 errores y 0 advertencias; migraciones aplicadas y modelo sin cambios pendientes.
+
+La administración/originales se restringen a Administrador; Diseñador y Emisor consultan opciones mínimas. Las firmas no son públicas ni se incluyen en el DTO de validación anónima. Firmas y evidencias permanecen en App_Data y carpetas locales fuera de Git. La institución definitiva y la selección dinámica por cargo siguen pendientes; la vista previa del editor muestra el marcador, mientras la firma real se resuelve al emitir. Véase `docs/firmantes-documentos.md` para modelo, endpoints, seguridad, pruebas y límites del renderizado cliente.
+
+Esta fase **no se ha subido a GitHub ni mezclado hacia develop/main**. Requiere autorización explícita para publicarse.
+
+---
+
+Este archivo debe actualizarse conforme avance la configuración técnica para mantener un registro comprensible del estado del proyecto y distinguir fases locales de integradas.
