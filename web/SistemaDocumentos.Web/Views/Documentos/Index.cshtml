@@ -9,6 +9,10 @@
                 <h3>Gestión de documentos</h3>
                 <p class="text-muted mb-0">Genera documentos desde plantillas publicadas y consulta sus PDF almacenados.</p>
             </div>
+            @if (User.IsInRole("Administrador") || User.IsInRole("Emisor"))
+            {
+                <a class="btn btn-outline-primary" asp-controller="Documentos" asp-action="Masiva"><i class="fa-solid fa-file-excel"></i> Generación masiva</a>
+            }
             <button class="btn btn-primary" id="openDocumentModal" type="button" data-bs-toggle="modal" data-bs-target="#nuevoDocumentoModal" hidden="@(!(User.IsInRole("Administrador") || User.IsInRole("Emisor")))">
                 <i class="fa-solid fa-plus"></i>
                 Nuevo documento
@@ -105,5 +109,6 @@
     <script src="https://cdn.jsdelivr.net/npm/fabric@7.4.0/dist/index.min.js"></script>
     <script src="~/lib/qrcode/qrcode.js" asp-append-version="true"></script>
     <script src="~/lib/jspdf/jspdf.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/documento-renderer.js" asp-append-version="true"></script>
     <script src="~/js/documentos-api.js" asp-append-version="true"></script>
 }

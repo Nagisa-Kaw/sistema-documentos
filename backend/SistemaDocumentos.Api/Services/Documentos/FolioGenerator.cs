@@ -1,6 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using SistemaDocumentos.Api.Data;
 
 namespace SistemaDocumentos.Api.Services.Documentos;
@@ -16,6 +17,7 @@ public sealed class FolioGenerator(ApplicationDbContext dbContext)
         try
         {
             await using var command = connection.CreateCommand();
+            command.Transaction = dbContext.Database.CurrentTransaction?.GetDbTransaction();
             command.CommandText = """
                 INSERT INTO `FolioSecuencia` (`TipoDocumentoId`, `Anio`, `UltimoNumero`)
                 VALUES (@tipoDocumentoId, @anio, LAST_INSERT_ID(1))

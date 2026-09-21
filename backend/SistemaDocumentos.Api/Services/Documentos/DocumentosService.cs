@@ -41,6 +41,14 @@ public sealed class DocumentosService(
 
     public async Task<DocumentoPreparadoDto> PrepareAsync(PrepararDocumentoRequest request, CancellationToken cancellationToken)
     {
+        var (dto, preparation) = await PrepareCoreAsync(request, cancellationToken);
+        preparationStore.Save(preparation);
+        return dto;
+    }
+
+    internal async Task<(DocumentoPreparadoDto Dto, DocumentoPreparation Preparation)> PrepareCoreAsync(
+        PrepararDocumentoRequest request, CancellationToken cancellationToken)
+    {
         var publication = await PublicationQuery()
             .SingleOrDefaultAsync(x => x.Id == request.PublicacionPlantillaId, cancellationToken)
             ?? throw PlantillasApiException.NotFound("La publicación seleccionada no existe.");
@@ -95,7 +103,7 @@ public sealed class DocumentosService(
         var resolvedDesign = designResolver.Resolve(designDocument.RootElement, values, validationUrl);
         var preparationId = Guid.NewGuid();
         var expiresAt = now.AddMinutes(Math.Clamp(options.PreparacionMinutos, 2, 60));
-        preparationStore.Save(new DocumentoPreparation(
+        var preparation = new DocumentoPreparation(
             preparationId,
             publication.Id,
             publication.PlantillaVersionId,
@@ -107,9 +115,9 @@ public sealed class DocumentosService(
             now,
             request.VenceEl?.ToUniversalTime(),
             storedValues,
-            expiresAt));
+            expiresAt);
 
-        return new DocumentoPreparadoDto(
+        return (new DocumentoPreparadoDto(
             preparationId,
             folio,
             validationCode,
@@ -117,23 +125,39 @@ public sealed class DocumentosService(
             publication.PlantillaVersion.AnchoPt,
             publication.PlantillaVersion.AltoPt,
             resolvedDesign,
-            expiresAt);
+            expiresAt), preparation);
     }
 
     public async Task<DocumentoDto> GenerateAsync(GenerarDocumentoRequest request, CancellationToken cancellationToken)
     {
         var preparation = preparationStore.Take(request.PreparacionId);
+        return await GeneratePreparedAsync(preparation, request.PdfBase64, cancellationToken);
+    }
+
+    // Mismo núcleo transaccional para emisión individual y lotes. Los callbacks del lote
+    // bloquean la fila antes de guardar y enlazan el resultado en la misma transacción.
+    internal async Task<DocumentoDto> GeneratePreparedAsync(DocumentoPreparation preparation, string pdfBase64,
+        CancellationToken cancellationToken, Func<CancellationToken, Task<long?>>? findExisting = null,
+        Action<Documento>? attachDocument = null)
+    {
         var currentUserId = await currentUser.GetRequiredUserIdAsync(cancellationToken);
         if (!string.Equals(currentUserId, preparation.CreadoPorUsuarioId, StringComparison.Ordinal))
         {
             throw PlantillasApiException.Unauthorized("La preparación pertenece a otro usuario.");
         }
 
-        var pending = await documentoStorage.SavePendingAsync(preparation.Folio, request.PdfBase64, cancellationToken);
+        PdfPendiente? pending = null;
         long documentId;
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            var existingId = findExisting is null ? null : await findExisting(cancellationToken);
+            if (existingId.HasValue)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return await GetAsync(existingId.Value, true, cancellationToken);
+            }
+            pending = await documentoStorage.SavePendingAsync(preparation.Folio, pdfBase64, cancellationToken);
             var publication = await PublicationQuery()
                 .SingleOrDefaultAsync(x => x.Id == preparation.PublicacionPlantillaId, cancellationToken)
                 ?? throw PlantillasApiException.NotFound("La publicación usada para preparar el documento ya no existe.");
@@ -178,6 +202,8 @@ public sealed class DocumentosService(
             dbContext.Documentos.Add(document);
             await dbContext.SaveChangesAsync(cancellationToken);
             documentId = document.Id;
+            attachDocument?.Invoke(document);
+            await dbContext.SaveChangesAsync(cancellationToken);
 
             documentoStorage.Promote(pending);
             await transaction.CommitAsync(cancellationToken);
@@ -193,7 +219,7 @@ public sealed class DocumentosService(
                 // MySQL puede marcar la transacción como revertida automáticamente
                 // tras un error. Se conserva la excepción original de la operación.
             }
-            documentoStorage.Cleanup(pending);
+            if (pending is not null) documentoStorage.Cleanup(pending);
             throw;
         }
 
@@ -316,7 +342,7 @@ public sealed class DocumentosService(
         throw new InvalidOperationException("No fue posible crear un código de validación único.");
     }
 
-    private static string? NormalizeValue(Variable variable, JsonElement supplied, string? defaultValue, bool required)
+    public static string? NormalizeValue(Variable variable, JsonElement supplied, string? defaultValue, bool required)
     {
         string? raw = supplied.ValueKind switch
         {

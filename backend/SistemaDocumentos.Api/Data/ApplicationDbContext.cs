@@ -23,6 +23,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<EmisionDocumento> EmisionesDocumento => Set<EmisionDocumento>();
     public DbSet<FolioSecuencia> FolioSecuencias => Set<FolioSecuencia>();
     public DbSet<Validacion> Validaciones => Set<Validacion>();
+    public DbSet<Lote> Lotes => Set<Lote>();
+    public DbSet<LoteDetalle> LoteDetalles => Set<LoteDetalle>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

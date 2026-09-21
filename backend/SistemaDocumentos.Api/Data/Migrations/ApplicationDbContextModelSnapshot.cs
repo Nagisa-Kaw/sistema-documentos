@@ -355,6 +355,96 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Lote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreadoPorUsuarioId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("varchar(24)");
+
+                    b.Property<DateTime?>("FinalizadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("IniciadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long>("PublicacionPlantillaId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasColumnType("char(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PublicacionPlantillaId");
+
+                    b.HasIndex("CreadoPorUsuarioId", "CreadoEn");
+
+                    b.ToTable("Lote", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Lote_Estado", "`Estado` IN ('Preparado','Procesando','Completado','CompletadoConErrores','Fallido')");
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.LoteDetalle", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("DocumentoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("Fila")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("LoteId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("PreparacionJson")
+                        .HasColumnType("json");
+
+                    b.Property<string>("ValoresJson")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentoId")
+                        .IsUnique();
+
+                    b.HasIndex("LoteId", "Fila")
+                        .IsUnique();
+
+                    b.ToTable("LoteDetalle", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoteDetalle_Estado", "`Estado` IN ('Pendiente','Procesando','Exitoso','Invalido','Fallido')");
+                        });
+                });
+
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Validacion", b =>
                 {
                     b.Property<long>("Id")
@@ -932,6 +1022,43 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.Navigation("TipoDocumento");
                 });
 
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Lote", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "CreadoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("CreadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.PublicacionPlantilla", "PublicacionPlantilla")
+                        .WithMany()
+                        .HasForeignKey("PublicacionPlantillaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreadoPorUsuario");
+
+                    b.Navigation("PublicacionPlantilla");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.LoteDetalle", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Documento")
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Lote", "Lote")
+                        .WithMany("Detalles")
+                        .HasForeignKey("LoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Documento");
+
+                    b.Navigation("Lote");
+                });
+
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Validacion", b =>
                 {
                     b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Documento")
@@ -1058,6 +1185,11 @@ namespace SistemaDocumentos.Api.Data.Migrations
 
                     b.Navigation("Emision")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Lote", b =>
+                {
+                    b.Navigation("Detalles");
                 });
 
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Institucion", b =>
