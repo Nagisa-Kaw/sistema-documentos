@@ -8,6 +8,8 @@ using SistemaDocumentos.Api.Data;
 using SistemaDocumentos.Api.Models.Documentos;
 using SistemaDocumentos.Api.Models.Plantillas;
 using SistemaDocumentos.Api.Services.Plantillas;
+using SistemaDocumentos.Api.Services.Firmantes;
+using SistemaDocumentos.Api.Models.Firmantes;
 
 namespace SistemaDocumentos.Api.Services.Documentos;
 
@@ -19,7 +21,7 @@ public sealed class DocumentosService(
     DocumentoPreparationStore preparationStore,
     DocumentoDesignResolver designResolver,
     FolioGenerator folioGenerator,
-    IOptions<DocumentosOptions> optionsAccessor)
+    IOptions<DocumentosOptions> optionsAccessor, FirmanteDesignResolver signers)
 {
     private static readonly HashSet<string> AutomaticKeys = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -61,6 +63,8 @@ public sealed class DocumentosService(
         var userId = await currentUser.GetRequiredUserIdAsync(cancellationToken);
         using var designDocument = await disenoStorage.ReadAsync(publication.PlantillaVersion.DisenoRecurso.Uri, cancellationToken);
         DisenoStorage.Validate(designDocument.RootElement);
+        var signedDesign = await signers.ResolveAsync(designDocument.RootElement, publication.PlantillaVersionId,
+            publication.PlantillaVersion.InstitucionVersionId, cancellationToken);
 
         var normalizedInput = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in request.Valores ?? []) normalizedInput[item.Key.Trim()] = item.Value;
@@ -100,7 +104,7 @@ public sealed class DocumentosService(
                 values[association.Variable.Clave]));
         }
 
-        var resolvedDesign = designResolver.Resolve(designDocument.RootElement, values, validationUrl);
+        var resolvedDesign = designResolver.Resolve(signedDesign.Diseno, values, validationUrl);
         var preparationId = Guid.NewGuid();
         var expiresAt = now.AddMinutes(Math.Clamp(options.PreparacionMinutos, 2, 60));
         var preparation = new DocumentoPreparation(
@@ -115,7 +119,7 @@ public sealed class DocumentosService(
             now,
             request.VenceEl?.ToUniversalTime(),
             storedValues,
-            expiresAt);
+            expiresAt, signedDesign.Firmas);
 
         return (new DocumentoPreparadoDto(
             preparationId,
@@ -165,6 +169,8 @@ public sealed class DocumentosService(
             {
                 throw PlantillasApiException.Conflict("La publicación cambió o fue desactivada antes de completar la generación.");
             }
+            await signers.RecheckAsync(publication.PlantillaVersionId, publication.PlantillaVersion.InstitucionVersionId,
+                preparation.Firmas ?? [], cancellationToken);
 
             var resource = new Recurso
             {
@@ -202,6 +208,8 @@ public sealed class DocumentosService(
             dbContext.Documentos.Add(document);
             await dbContext.SaveChangesAsync(cancellationToken);
             documentId = document.Id;
+            dbContext.DocumentoFirmas.AddRange((preparation.Firmas ?? []).Select(x => new DocumentoFirma {
+                DocumentoId = documentId, Marcador = x.Marcador, FirmaId = x.FirmaId, Orden = x.Orden, AplicadoEn = preparation.CreadoEn }));
             attachDocument?.Invoke(document);
             await dbContext.SaveChangesAsync(cancellationToken);
 

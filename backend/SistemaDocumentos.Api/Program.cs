@@ -8,6 +8,7 @@ using SistemaDocumentos.Api.Models;
 using SistemaDocumentos.Api.Services.Documentos;
 using SistemaDocumentos.Api.Services.Plantillas;
 using SistemaDocumentos.Api.Security;
+using SistemaDocumentos.Api.Services.Firmantes;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
@@ -61,6 +62,8 @@ builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.Applic
 });
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy(DocumentAuthorization.CanManageSigners, policy => policy.RequireRole(DocumentAuthorization.Administrador));
+    options.AddPolicy(DocumentAuthorization.CanSelectSigners, policy => policy.RequireRole(DocumentAuthorization.Administrador, DocumentAuthorization.Disenador, DocumentAuthorization.Emisor));
     options.AddPolicy(DocumentAuthorization.AdminOnly,
         policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanManageTemplates,
@@ -81,6 +84,9 @@ builder.Services.AddScoped<CurrentUserAccessor>();
 builder.Services.AddScoped<PlantillasService>();
 builder.Services.AddScoped<DocumentosService>();
 builder.Services.AddScoped<LotesService>();
+builder.Services.AddScoped<FirmantesService>();
+builder.Services.AddScoped<FirmanteDesignResolver>();
+builder.Services.AddSingleton<FirmaStorage>();
 builder.Services.AddSingleton<ExcelImportStore>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<ExcelImportStore>());
 builder.Services.AddScoped<ValidacionDocumentosService>();
@@ -151,7 +157,7 @@ app.Use(async (context, next) =>
     var isAdministrativeWrite = !HttpMethods.IsGet(context.Request.Method) &&
         !HttpMethods.IsHead(context.Request.Method) &&
         !HttpMethods.IsOptions(context.Request.Method) &&
-        (path.StartsWithSegments("/api/plantillas") || path.StartsWithSegments("/api/documentos") ||
+        (path.StartsWithSegments("/api/firmantes") || path.StartsWithSegments("/api/plantillas") || path.StartsWithSegments("/api/documentos") ||
          path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase));
     if (isAdministrativeWrite && context.Request.Headers["X-SistemaDocs-Request"] != "1")
     {

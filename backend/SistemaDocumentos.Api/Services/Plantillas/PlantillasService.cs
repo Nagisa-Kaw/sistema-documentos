@@ -3,13 +3,15 @@ using Microsoft.EntityFrameworkCore;
 using SistemaDocumentos.Api.Contracts;
 using SistemaDocumentos.Api.Data;
 using SistemaDocumentos.Api.Models.Plantillas;
+using SistemaDocumentos.Api.Models.Firmantes;
+using SistemaDocumentos.Api.Services.Firmantes;
 
 namespace SistemaDocumentos.Api.Services.Plantillas;
 
 public sealed class PlantillasService(
     ApplicationDbContext dbContext,
     CurrentUserAccessor currentUser,
-    DisenoStorage storage)
+    DisenoStorage storage, FirmanteDesignResolver signers)
 {
     public async Task<IReadOnlyCollection<PlantillaResumenDto>> ListAsync(CancellationToken cancellationToken)
     {
@@ -221,6 +223,7 @@ public sealed class PlantillasService(
             throw PlantillasApiException.BadRequest("La versión no tiene los datos mínimos para publicarse.");
         }
 
+        var bindings = await signers.ValidateAsync(document.RootElement, version.InstitucionVersionId, cancellationToken);
         var userId = await currentUser.GetRequiredUserIdAsync(cancellationToken);
         var publication = new PublicacionPlantilla
         {
@@ -230,6 +233,8 @@ public sealed class PlantillasService(
             Activa = true
         };
         dbContext.PublicacionesPlantilla.Add(publication);
+        dbContext.PlantillaFirmantes.AddRange(bindings.Select(x => new PlantillaFirmante {
+            PlantillaVersionId = version.Id, Marcador = x.Marcador, FirmaId = x.FirmaId, Orden = x.Orden }));
         await dbContext.SaveChangesAsync(cancellationToken);
         return new PublicacionPlantillaDto(publication.Id, version.Id, version.Numero, userId, publication.PublicadaEn, publication.Activa);
     }

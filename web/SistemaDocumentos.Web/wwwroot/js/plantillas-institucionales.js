@@ -14,8 +14,8 @@ window.initializeInstitutionalEditor = (editor) => {
     panel.className = "institutional-elements";
     panel.innerHTML = `
         <details open><summary>Institucional</summary><div class="institutional-buttons">
-            <button type="button" data-institution="signature">✍ Firma</button>
-            <button type="button" data-institution="stamp">◉ Sello</button>
+            <button type="button" data-institution="signature">✍ Imagen de firma</button>
+            <button type="button" data-institution="stamp">◉ Imagen de sello</button>
             <button type="button" data-institution="qr">▦ QR real</button>
             <button type="button" data-institution="header">Encabezado</button>
             <button type="button" data-institution="footer">Pie de página</button>

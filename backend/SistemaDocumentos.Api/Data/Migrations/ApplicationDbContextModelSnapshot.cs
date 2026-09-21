@@ -495,6 +495,255 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.Bitacora", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("DatosAnteriores")
+                        .HasColumnType("json");
+
+                    b.Property<string>("DatosNuevos")
+                        .HasColumnType("json");
+
+                    b.Property<string>("Detalle")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("Entidad")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<string>("EntidadId")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("IP")
+                        .HasMaxLength(45)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<string>("UsuarioId")
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("Entidad", "EntidadId", "CreadoEn");
+
+                    b.ToTable("Bitacora", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.DocumentoFirma", b =>
+                {
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Marcador")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<DateTime>("AplicadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long>("FirmaId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.HasKey("DocumentoId", "Marcador");
+
+                    b.HasIndex("FirmaId");
+
+                    b.HasIndex("DocumentoId", "Orden")
+                        .IsUnique();
+
+                    b.ToTable("DocumentoFirma", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentoFirma_Orden", "`Orden` > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.Firma", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long>("FirmanteId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<long>("RecursoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("SelloRecursoId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecursoId");
+
+                    b.HasIndex("SelloRecursoId");
+
+                    b.HasIndex("FirmanteId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("Firma", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Firma_Numero", "`Numero` > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.Firmante", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Cargo")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateOnly?>("Fin")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("Inicio")
+                        .HasColumnType("date");
+
+                    b.Property<long>("InstitucionVersionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PersonaVersionId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitucionVersionId");
+
+                    b.HasIndex("PersonaVersionId");
+
+                    b.ToTable("Firmante", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Firmante_Vigencia", "`Fin` IS NULL OR `Fin` >= `Inicio`");
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.Persona", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Persona", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.PersonaVersion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ApellidoMaterno")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("ApellidoPaterno")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<long>("PersonaId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Tratamiento")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonaId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("PersonaVersion", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PersonaVersion_Numero", "`Numero` > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.PlantillaFirmante", b =>
+                {
+                    b.Property<long>("PlantillaVersionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Marcador")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<long>("FirmaId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.HasKey("PlantillaVersionId", "Marcador");
+
+                    b.HasIndex("FirmaId");
+
+                    b.HasIndex("PlantillaVersionId", "Orden")
+                        .IsUnique();
+
+                    b.ToTable("PlantillaFirmante", (string)null);
+                });
+
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Institucion", b =>
                 {
                     b.Property<long>("Id")
@@ -1069,6 +1318,110 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.Navigation("Documento");
                 });
 
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.Bitacora", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.DocumentoFirma", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Documento")
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Firmantes.Firma", "Firma")
+                        .WithMany()
+                        .HasForeignKey("FirmaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Documento");
+
+                    b.Navigation("Firma");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.Firma", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Firmantes.Firmante", "Firmante")
+                        .WithMany("Firmas")
+                        .HasForeignKey("FirmanteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Recurso", "Recurso")
+                        .WithMany()
+                        .HasForeignKey("RecursoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Recurso", "SelloRecurso")
+                        .WithMany()
+                        .HasForeignKey("SelloRecursoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Firmante");
+
+                    b.Navigation("Recurso");
+
+                    b.Navigation("SelloRecurso");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.Firmante", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.InstitucionVersion", "InstitucionVersion")
+                        .WithMany()
+                        .HasForeignKey("InstitucionVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Firmantes.PersonaVersion", "PersonaVersion")
+                        .WithMany()
+                        .HasForeignKey("PersonaVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("InstitucionVersion");
+
+                    b.Navigation("PersonaVersion");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.PersonaVersion", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Firmantes.Persona", "Persona")
+                        .WithMany()
+                        .HasForeignKey("PersonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Persona");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.PlantillaFirmante", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Firmantes.Firma", "Firma")
+                        .WithMany()
+                        .HasForeignKey("FirmaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.PlantillaVersion", "PlantillaVersion")
+                        .WithMany()
+                        .HasForeignKey("PlantillaVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Firma");
+
+                    b.Navigation("PlantillaVersion");
+                });
+
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.InstitucionVersion", b =>
                 {
                     b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Institucion", "Institucion")
@@ -1190,6 +1543,11 @@ namespace SistemaDocumentos.Api.Data.Migrations
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Lote", b =>
                 {
                     b.Navigation("Detalles");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Firmantes.Firmante", b =>
+                {
+                    b.Navigation("Firmas");
                 });
 
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.Institucion", b =>

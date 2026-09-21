@@ -82,6 +82,10 @@
 
                 @if (isAdmin)
                 {
+                <a class="sidebar-link @(currentController == "Firmantes" ? "active" : "")"
+                   asp-controller="Firmantes" asp-action="Index" aria-current="@(currentController == "Firmantes" ? "page" : null)">
+                    <i class="fa-solid fa-file-signature"></i><span>Firmantes</span>
+                </a>
                 <a class="sidebar-link @(currentController == "Usuarios" ? "active" : "")"
                    asp-controller="Usuarios"
                    asp-action="Index"
