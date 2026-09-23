@@ -9,6 +9,7 @@ namespace SistemaDocumentos.Api.Controllers;
 [ApiController]
 [Route("api/validacion")]
 [AllowAnonymous]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [EnableRateLimiting("validacion-publica")]
 public sealed class ValidacionDocumentosController(ValidacionDocumentosService service) : ControllerBase
 {

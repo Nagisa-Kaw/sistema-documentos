@@ -13,8 +13,16 @@
     const notice = byId("documentsNotice");
     const tableBody = byId("documentsTableBody");
     const generateButton = byId("generateDocumentButton");
+    // No permitir cambiar de operación mientras su PDF/confirmación sigue en curso.
+    byId('nuevoDocumentoModal').addEventListener('hide.bs.modal', event => {
+        if (generateButton.disabled) event.preventDefault();
+    });
     let publications = [];
     let documents = [];
+    let reissue = null;
+    let reasons = [];
+    let stateAction = null;
+    const canManageStatus = root.dataset.manageStatus === "true";
 
     const escapeHtml = (value) => String(value ?? "")
         .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -73,7 +81,9 @@
         }
 
         tableBody.innerHTML = filtered.map((document) => {
-            const statusClass = document.estado === "Vencido" ? "status-expired" : document.estado === "Cancelado" ? "status-cancelled" : "status-active";
+            const statusClass = document.estado === "Vencido" ? "status-expired" : ["Cancelado", "Revocado"].includes(document.estado) ? "status-cancelled" : "status-active";
+            const actions = `<button class="btn btn-light btn-sm" type="button" data-history="${document.id}">Ver / Historial</button>` +
+                (canManageStatus ? `${document.estado === "Vigente" ? `<button class="btn btn-outline-danger btn-sm" type="button" data-state="cancelar" data-document="${document.id}">Cancelar</button><button class="btn btn-outline-danger btn-sm" type="button" data-state="revocar" data-document="${document.id}">Revocar</button>` : ""}<button class="btn btn-outline-primary btn-sm" type="button" data-reissue="${document.id}">Reemitir</button>` : "");
             return `<tr>
                 <td><strong>${escapeHtml(document.folio)}</strong><small class="document-template-version">${escapeHtml(document.plantilla)} · v${escapeHtml(document.versionPlantilla)}</small></td>
                 <td>${escapeHtml(document.tipoDocumento)}</td>
@@ -81,7 +91,7 @@
                 <td>${escapeHtml(formatDate(document.emitidoEn))}</td>
                 <td>${escapeHtml(formatDate(document.venceEl))}</td>
                 <td><span class="status-badge ${statusClass}">${escapeHtml(document.estado)}</span></td>
-                <td class="text-end"><button class="action-button" type="button" data-open-pdf="${document.id}" title="Abrir PDF" aria-label="Abrir PDF ${escapeHtml(document.folio)}"><i class="fa-regular fa-file-pdf"></i></button></td>
+                <td class="text-end"><div class="d-flex flex-wrap gap-1 justify-content-end"><button class="action-button" type="button" data-open-pdf="${document.id}" title="Abrir PDF" aria-label="Abrir PDF ${escapeHtml(document.folio)}"><i class="fa-regular fa-file-pdf"></i></button>${actions}</div></td>
             </tr>`;
         }).join("");
     };
@@ -136,6 +146,12 @@
                 ${variable.descripcion ? `<div class="form-text">${escapeHtml(variable.descripcion)}</div>` : ""}
             </div>`;
         }).join("");
+        if (reissue) {
+            for (const input of fields.querySelectorAll('[data-variable-key]')) {
+                const previous = reissue.source.documento.datos.find(x => x.clave === input.dataset.variableKey);
+                if (previous) { if (input.type === 'checkbox') input.checked = previous.valor === 'true'; else input.value = previous.valor ?? ''; }
+            }
+        }
     };
 
     const loadPublications = async () => {
@@ -163,6 +179,8 @@
 
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (generateButton.disabled) return;
+        if (reissue?.pending) { await resumeReissue(); return; }
         if (!form.reportValidity()) return;
         if (!publicationSelect.value) {
             showStatus("Selecciona una plantilla publicada.", "error");
@@ -172,6 +190,20 @@
         generateButton.disabled = true;
         status.hidden = true;
         try {
+            if (reissue) {
+                if (!byId('reissueConfirmed').checked) throw new Error('Confirma explícitamente la nueva emisión.');
+                if (!byId('reissueReason').value || (byId('reissueReason').value === 'Otro' && !byId('reissueObservation').value.trim()))
+                    throw new Error('Selecciona motivo. Otro requiere una descripción.');
+                const expires = byId('documentExpiresAt').value;
+                reissue.pending = crypto.randomUUID();
+                sessionStorage.setItem(reissue.storageKey, reissue.pending);
+                const prepared = await request(`/api/documentos/${reissue.id}/reemision/preparar`, { method: 'POST', body: JSON.stringify({
+                    idempotencia: reissue.pending, publicacionPlantillaId: Number(publicationSelect.value), valores: collectValues(),
+                    venceEl: expires ? `${expires}T23:59:59Z` : null, cancelarOriginal: byId('reissueCancelOriginal').checked,
+                    motivo: byId('reissueReason').value, observacion: byId('reissueObservation').value, confirmado: true
+                }) });
+                await finishReissue(prepared); return;
+            }
             showStatus("Validando datos y preparando folio...", "info");
             const expires = byId("documentExpiresAt").value;
             const prepared = await request("/api/documentos/preparar", {
@@ -199,7 +231,118 @@
             showStatus(error.message || "No fue posible generar el documento.", "error");
         } finally {
             generateButton.disabled = false;
+            setReissuePending();
         }
+    });
+
+    const reasonOptions = () => '<option value="">Selecciona motivo</option>' + reasons.map(x => `<option value="${escapeHtml(x.codigo)}">${escapeHtml(x.nombre)}</option>`).join('');
+    const ensureReasons = async () => { if (!reasons.length) reasons = await request('/api/documentos/motivos'); };
+    const setReissuePending = () => {
+        const pending = Boolean(reissue?.pending);
+        byId('resumeReissue').hidden = !pending;
+        byId('restartReissue').hidden = !pending;
+        generateButton.hidden = pending;
+        form.querySelectorAll('input,select,textarea').forEach(x => x.disabled = pending);
+        if (reissue && !pending) byId('reissueCancelOriginal').disabled = reissue.source.documento.estado !== 'Vigente';
+    };
+    const resetReissue = () => {
+        reissue = null; byId('reissueOptions').hidden = true;
+        byId('nuevoDocumentoModalLabel').textContent = 'Generar documento';
+        setReissuePending();
+    };
+    const finishReissue = async result => {
+        let document;
+        if (result.documentoId) document = await request(`/api/documentos/${result.documentoId}`);
+        else {
+            showStatus(`Renderizando nueva emisión ${result.preparado.folio}...`);
+            const pdfBase64 = await renderPdf(result.preparado);
+            document = await request(`/api/documentos/${reissue.id}/reemision/confirmar`, { method: 'POST', body: JSON.stringify({
+                idempotencia: result.idempotencia, preparacionId: result.preparado.preparacionId, pdfBase64
+            }) });
+        }
+        sessionStorage.removeItem(reissue.storageKey);
+        await loadDocuments();
+        generateButton.disabled = false;
+        bootstrap.Modal.getInstance(byId('nuevoDocumentoModal'))?.hide();
+        resetReissue();
+        showNotice(`Reemisión confirmada: ${document.folio}. El PDF anterior permanece intacto.`, 'success');
+    };
+    const resumeReissue = async () => {
+        if (!reissue?.pending || generateButton.disabled) return;
+        generateButton.disabled = true; byId('resumeReissue').disabled = true; byId('restartReissue').disabled = true;
+        try {
+            const prepared = await request(`/api/documentos/${reissue.id}/reemision/${reissue.pending}`);
+            await finishReissue(prepared);
+        } catch (error) { showStatus(error.message + ' Si la preparación expiró o no llegó a registrarse, descártala para corregir los datos.', 'error'); }
+        finally { generateButton.disabled = false; byId('resumeReissue').disabled = false; byId('restartReissue').disabled = false; setReissuePending(); }
+    };
+    byId('resumeReissue').addEventListener('click', resumeReissue);
+    byId('restartReissue').addEventListener('click', () => {
+        if (!reissue || !confirm('La preparación no modifica el original. ¿Descartarla de esta pestaña? Si ya fue confirmada, el servidor impedirá crear un segundo sucesor.')) return;
+        sessionStorage.removeItem(reissue.storageKey); reissue.pending = null; setReissuePending();
+    });
+    byId('openDocumentModal').addEventListener('click', () => { resetReissue(); form.reset(); renderVariableFields(); status.hidden = true; });
+
+    const startReissue = async id => {
+        await ensureReasons();
+        const source = await request(`/api/documentos/${id}/reemision/datos`);
+        if (source.documentoSucesorId && !sessionStorage.getItem(`sistemadocs.reemision.${id}`)) {
+            showNotice('Este documento ya tiene un sucesor. Consulta el Historial y continúa desde el folio más reciente.', 'info');
+            return;
+        }
+        reissue = { id, source, storageKey: `sistemadocs.reemision.${id}`, pending: sessionStorage.getItem(`sistemadocs.reemision.${id}`) };
+        form.reset(); status.hidden = true;
+        byId('reissueOptions').hidden = false;
+        byId('nuevoDocumentoModalLabel').textContent = 'Reemitir documento';
+        byId('reissueSource').textContent = `${source.documento.folio} · ${source.documento.propietario} · ${source.documento.estado}`;
+        byId('reissueReason').innerHTML = reasonOptions();
+        publicationSelect.value = publications.some(x => x.id === source.publicacionPlantillaId) ? String(source.publicacionPlantillaId) : '';
+        byId('documentExpiresAt').value = source.documento.venceEl?.slice(0,10) || '';
+        renderVariableFields(); setReissuePending();
+        bootstrap.Modal.getOrCreateInstance(byId('nuevoDocumentoModal')).show();
+    };
+    const showHistory = async id => {
+        const h = await request(`/api/documentos/${id}/historial`), d = h.documento;
+        byId('documentHistoryTitle').textContent = `${d.folio} · ${d.estado}`;
+        byId('documentHistoryContent').innerHTML = `<p>${escapeHtml(d.propietario)} · ${escapeHtml(d.tipoDocumento)} · ${escapeHtml(d.plantilla)} v${d.versionPlantilla}</p>
+            <p>Validaciones registradas: ${h.totalValidaciones}. Última: ${escapeHtml(formatDate(h.ultimaValidacion))}.</p>
+            <ol class="document-history-list">${h.eventos.map(e => `<li class="mb-3"><strong>${escapeHtml(e.tipo)}</strong> · ${escapeHtml(new Date(e.fecha.endsWith('Z') ? e.fecha : e.fecha + 'Z').toLocaleString('es-MX'))}<br>
+                ${escapeHtml([e.estadoAnterior && `${e.estadoAnterior} → ${e.estadoNuevo}`, e.motivo, e.detalle, e.usuario].filter(Boolean).join(' · '))}
+                ${e.observacion ? `<p class="mb-0 text-muted">${escapeHtml(e.observacion)}</p>` : ''}</li>`).join('')}</ol>
+            ${h.relaciones.map(r => `<p><a href="/Documentos?documento=${r.documentoOrigenId}">${escapeHtml(r.folioOrigen)}</a> → <a href="/Documentos?documento=${r.documentoDestinoId}">${escapeHtml(r.folioDestino)}</a> (${escapeHtml(r.tipo)})</p>`).join('')}`;
+        bootstrap.Modal.getOrCreateInstance(byId('documentHistoryModal')).show();
+    };
+    const showState = async (id, action) => {
+        await ensureReasons();
+        const d = await request(`/api/documentos/${id}`);
+        stateAction = { id, action }; byId('documentStateForm').reset(); byId('documentStateError').textContent = '';
+        byId('documentStateTitle').textContent = action === 'cancelar' ? 'Cancelar documento' : 'Revocar documento';
+        byId('documentStateSummary').textContent = `${d.folio} · ${d.propietario} · ${d.tipoDocumento} · ${d.estado}`;
+        byId('documentStateWarning').textContent = `El documento dejará de ser válido y el QR mostrará ${action === 'cancelar' ? 'Cancelado' : 'Revocado'}. Su PDF e historial permanecerán intactos. Esta acción no se puede revertir.`;
+        byId('documentStateReason').innerHTML = reasonOptions();
+        bootstrap.Modal.getOrCreateInstance(byId('documentStateModal')).show();
+    };
+    byId('documentStateForm').addEventListener('submit', async event => {
+        event.preventDefault(); const button = byId('confirmDocumentState');
+        if (button.disabled || !stateAction) return; button.disabled = true;
+        try {
+            const result = await request(`/api/documentos/${stateAction.id}/${stateAction.action}`, { method: 'POST', body: JSON.stringify({
+                motivo: byId('documentStateReason').value, observacion: byId('documentStateObservation').value, confirmado: byId('documentStateConfirmed').checked
+            }) });
+            bootstrap.Modal.getInstance(byId('documentStateModal')).hide();
+            await loadDocuments(); showNotice(`${result.folio}: ${result.estado}. PDF histórico conservado.`, 'success');
+        } catch (error) { byId('documentStateError').textContent = error.message; }
+        finally { button.disabled = false; }
+    });
+    tableBody.addEventListener('click', async event => {
+        const button = event.target.closest('[data-history],[data-state],[data-reissue]');
+        if (!button || button.disabled) return; button.disabled = true;
+        try {
+            if (button.dataset.history) await showHistory(Number(button.dataset.history));
+            if (canManageStatus && button.dataset.state) await showState(Number(button.dataset.document), button.dataset.state);
+            if (canManageStatus && button.dataset.reissue) await startReissue(Number(button.dataset.reissue));
+        } catch (error) { showNotice(error.message, 'error'); }
+        finally { button.disabled = false; }
     });
 
     publicationSelect.addEventListener("change", renderVariableFields);

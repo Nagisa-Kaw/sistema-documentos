@@ -188,7 +188,7 @@ public sealed class DocumentosService(
             {
                 PublicacionPlantillaId = publication.Id,
                 CreadoPorUsuarioId = currentUserId,
-                Estado = DetermineState(preparation.VenceEl, preparation.CreadoEn),
+                Estado = DocumentoEstados.Actual(EstadoDocumento.Vigente, preparation.VenceEl, preparation.CreadoEn),
                 CreadoEn = preparation.CreadoEn,
                 Datos = preparation.Valores.Select(value => new DocumentoDato
                 {
@@ -317,8 +317,7 @@ public sealed class DocumentosService(
         var data = document.Datos.OrderBy(x => x.Variable.Clave)
             .Select(x => new DocumentoDatoDto(x.VariableId, x.Variable.Clave, x.Variable.Tipo.ToString(), x.Valor)).ToList();
         var owner = data.FirstOrDefault(x => x.Clave.Equals("NOMBRE", StringComparison.OrdinalIgnoreCase))?.Valor;
-        var state = DetermineState(document.Emision.VenceEl, DateTime.UtcNow).ToString();
-        if (document.Estado == EstadoDocumento.Cancelado) state = EstadoDocumento.Cancelado.ToString();
+        var state = DocumentoEstados.Actual(document.Estado, document.Emision.VenceEl, DateTime.UtcNow).ToString();
         return new DocumentoDto(
             document.Id,
             document.Emision.Folio,
@@ -333,9 +332,6 @@ public sealed class DocumentosService(
             $"/api/documentos/{document.Id}/pdf",
             includeData ? data : null);
     }
-
-    private static EstadoDocumento DetermineState(DateTime? expiresAt, DateTime reference) =>
-        expiresAt.HasValue && expiresAt.Value <= reference ? EstadoDocumento.Vencido : EstadoDocumento.Vigente;
 
     private async Task<string> GenerateUniqueValueAsync(int byteCount, bool token, CancellationToken cancellationToken)
     {

@@ -62,6 +62,7 @@ builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.Applic
 });
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy(DocumentAuthorization.CanManageDocumentStatus, policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanManageSigners, policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanSelectSigners, policy => policy.RequireRole(DocumentAuthorization.Administrador, DocumentAuthorization.Disenador, DocumentAuthorization.Emisor));
     options.AddPolicy(DocumentAuthorization.AdminOnly,
@@ -83,6 +84,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CurrentUserAccessor>();
 builder.Services.AddScoped<PlantillasService>();
 builder.Services.AddScoped<DocumentosService>();
+builder.Services.AddScoped<DocumentoCicloVidaService>();
 builder.Services.AddScoped<LotesService>();
 builder.Services.AddScoped<FirmantesService>();
 builder.Services.AddScoped<FirmanteDesignResolver>();
@@ -149,6 +151,7 @@ app.UseRouting();
 app.UseCors("SistemaDocumentosWeb");
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<CicloVidaAuditMiddleware>();
 app.UseAuthorization();
 // El encabezado personalizado + CORS impide POST de formularios externos con la cookie de Identity.
 app.Use(async (context, next) =>

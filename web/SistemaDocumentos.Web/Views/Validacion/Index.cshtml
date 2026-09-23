@@ -129,6 +129,10 @@
                         <div><dt>Fecha de emisión</dt><dd>@(resultado.EmitidoEn?.ToString("dd/MM/yyyy 'UTC'"))</dd></div>
                         <div><dt>Vigencia</dt><dd>@(resultado.VenceEl?.ToString("dd/MM/yyyy 'UTC'") ?? "Sin fecha de vencimiento")</dd></div>
                         <div><dt>Estado</dt><dd>@resultado.Estado</dd></div>
+                        @if (resultado.EstadoCambiadoEn.HasValue)
+                        {
+                            <div><dt>Fecha de invalidación</dt><dd>@resultado.EstadoCambiadoEn.Value.ToString("dd/MM/yyyy HH:mm 'UTC'")</dd></div>
+                        }
                     </dl>
                 }
             </article>

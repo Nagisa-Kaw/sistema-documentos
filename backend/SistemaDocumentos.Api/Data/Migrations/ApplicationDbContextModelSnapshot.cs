@@ -290,6 +290,91 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.ToTable("DocumentoDato", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.DocumentoEstadoHistorial", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CambiadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CambiadoPorUsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("EstadoAnterior")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("EstadoNuevo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CambiadoPorUsuarioId");
+
+                    b.HasIndex("DocumentoId")
+                        .IsUnique();
+
+                    b.ToTable("DocumentoEstadoHistorial", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Historial_Transicion", "`EstadoAnterior` = 'Vigente' AND `EstadoNuevo` IN ('Cancelado','Revocado')");
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.DocumentoRelacion", b =>
+                {
+                    b.Property<long>("DocumentoOrigenId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreadoPorUsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<long>("DocumentoDestinoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TipoRelacion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("DocumentoOrigenId");
+
+                    b.HasIndex("CreadoPorUsuarioId");
+
+                    b.HasIndex("DocumentoDestinoId")
+                        .IsUnique();
+
+                    b.ToTable("DocumentoRelacion", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Relacion_Distintos", "`DocumentoOrigenId` <> `DocumentoDestinoId`");
+                        });
+                });
+
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.EmisionDocumento", b =>
                 {
                     b.Property<long>("DocumentoId")
@@ -443,6 +528,60 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_LoteDetalle_Estado", "`Estado` IN ('Pendiente','Procesando','Exitoso','Invalido','Fallido')");
                         });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.ReemisionSolicitud", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("CancelarOriginal")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreadoPorUsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<long?>("DocumentoDestinoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("DocumentoOrigenId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ExpiraEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("PreparacionJson")
+                        .HasColumnType("json");
+
+                    b.Property<string>("SolicitudHash")
+                        .IsRequired()
+                        .HasColumnType("char(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreadoPorUsuarioId");
+
+                    b.HasIndex("DocumentoDestinoId")
+                        .IsUnique();
+
+                    b.HasIndex("DocumentoOrigenId");
+
+                    b.ToTable("ReemisionSolicitud", (string)null);
                 });
 
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Validacion", b =>
@@ -1241,6 +1380,52 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.Navigation("Variable");
                 });
 
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.DocumentoEstadoHistorial", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("CambiadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Documento")
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Documento");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.DocumentoRelacion", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("CreadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Destino")
+                        .WithMany()
+                        .HasForeignKey("DocumentoDestinoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Origen")
+                        .WithMany()
+                        .HasForeignKey("DocumentoOrigenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Destino");
+
+                    b.Navigation("Origen");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.EmisionDocumento", b =>
                 {
                     b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Documento")
@@ -1306,6 +1491,32 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.Navigation("Documento");
 
                     b.Navigation("Lote");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.ReemisionSolicitud", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("CreadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Destino")
+                        .WithMany()
+                        .HasForeignKey("DocumentoDestinoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Origen")
+                        .WithMany()
+                        .HasForeignKey("DocumentoOrigenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Destino");
+
+                    b.Navigation("Origen");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Validacion", b =>

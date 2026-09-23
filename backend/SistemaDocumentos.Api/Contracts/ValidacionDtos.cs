@@ -9,4 +9,5 @@ public sealed record ValidacionDocumentoDto(
     string? TipoDocumento,
     string? Institucion,
     DateTime? EmitidoEn,
-    DateTime? VenceEl);
+    DateTime? VenceEl,
+    DateTime? EstadoCambiadoEn = null);

@@ -2,7 +2,7 @@
     ViewData["Title"] = "Documentos";
 }
 
-<div id="documentosApp" data-api-base-url="@ViewData["ApiBaseUrl"]">
+<div id="documentosApp" data-api-base-url="@ViewData["ApiBaseUrl"]" data-manage-status="@User.IsInRole("Administrador").ToString().ToLowerInvariant()">
     <section class="content-card">
         <div class="documents-header">
             <div>
@@ -29,6 +29,7 @@
                 <option value="Vigente">Vigentes</option>
                 <option value="Vencido">Vencidos</option>
                 <option value="Cancelado">Cancelados</option>
+                <option value="Revocado">Revocados</option>
             </select>
         </div>
 
@@ -66,6 +67,16 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
+                <section id="reissueOptions" class="alert alert-warning" hidden>
+                    <h6 id="reissueSource"></h6>
+                    <p>Se creará otro documento con nuevos folio, PDF y QR. El PDF anterior nunca se modifica. Revisa los datos y la publicación antes de continuar.</p>
+                    <div class="form-check mb-2"><input type="checkbox" id="reissueCancelOriginal" class="form-check-input"><label for="reissueCancelOriginal" class="form-check-label">Cancelar el original únicamente al confirmar el sustituto</label></div>
+                    <label for="reissueReason" class="form-label">Motivo obligatorio</label><select id="reissueReason" class="form-select"></select>
+                    <label for="reissueObservation" class="form-label mt-2">Observación administrativa (obligatoria para Otro)</label><textarea id="reissueObservation" class="form-control" maxlength="2000" rows="2"></textarea>
+                    <div class="form-check mt-2"><input type="checkbox" id="reissueConfirmed" class="form-check-input"><label for="reissueConfirmed" class="form-check-label">Confirmo la nueva emisión y la opción seleccionada para el original.</label></div>
+                    <button id="resumeReissue" class="btn btn-outline-primary mt-2" type="button" hidden>Reanudar operación pendiente sin duplicar</button>
+                    <button id="restartReissue" class="btn btn-outline-secondary mt-2" type="button" hidden>Descartar preparación y editar de nuevo</button>
+                </section>
                 <div class="row g-3">
                     <div class="col-12">
                         <label class="form-label" for="publicationSelect">Plantilla publicada</label>
@@ -103,6 +114,26 @@
             </div>
         </form>
     </div>
+</div>
+
+<div class="modal fade" id="documentStateModal" tabindex="-1" aria-labelledby="documentStateTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form id="documentStateForm" class="modal-content">
+        <div class="modal-header"><h5 id="documentStateTitle" class="modal-title">Cambiar estado</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body">
+            <p id="documentStateSummary"></p><p id="documentStateWarning" class="alert alert-warning"></p>
+            <label for="documentStateReason" class="form-label">Motivo obligatorio</label><select id="documentStateReason" class="form-select" required></select>
+            <label for="documentStateObservation" class="form-label mt-3">Observación administrativa (obligatoria para Otro)</label><textarea id="documentStateObservation" class="form-control" maxlength="2000" rows="3"></textarea>
+            <div class="form-check mt-3"><input id="documentStateConfirmed" type="checkbox" class="form-check-input" required><label class="form-check-label" for="documentStateConfirmed">Confirmo invalidar este documento y conservar su PDF e historial.</label></div>
+            <div id="documentStateError" class="text-danger mt-3" role="alert"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Volver</button><button id="confirmDocumentState" type="submit" class="btn btn-danger">Confirmar</button></div>
+    </form></div>
+</div>
+<div class="modal fade" id="documentHistoryModal" tabindex="-1" aria-labelledby="documentHistoryTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h5 id="documentHistoryTitle" class="modal-title">Documento e historial</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div id="documentHistoryContent" class="modal-body"></div>
+    </div></div>
 </div>
 
 @section Scripts {

@@ -57,6 +57,9 @@ public sealed class ValidacionDocumentosService(ApplicationDbContext dbContext)
             return new ValidacionDocumentoDto(false, "NoEncontrado", null, null, null, null, null, null);
         }
 
+        var changedAt = resultado is ResultadoValidacion.Cancelado or ResultadoValidacion.Revocado
+            ? await dbContext.DocumentoEstadosHistorial.Where(x => x.DocumentoId == emision.DocumentoId).Select(x => (DateTime?)x.CambiadoEn).SingleOrDefaultAsync(cancellationToken)
+            : null;
         return new ValidacionDocumentoDto(
             resultado == ResultadoValidacion.Valido,
             resultado.ToString(),
@@ -65,7 +68,8 @@ public sealed class ValidacionDocumentosService(ApplicationDbContext dbContext)
             emision.TipoDocumento,
             emision.Institucion,
             DateTime.SpecifyKind(emision.EmitidoEn, DateTimeKind.Utc),
-            emision.VenceEl.HasValue ? DateTime.SpecifyKind(emision.VenceEl.Value, DateTimeKind.Utc) : null);
+            emision.VenceEl.HasValue ? DateTime.SpecifyKind(emision.VenceEl.Value, DateTimeKind.Utc) : null,
+            changedAt.HasValue ? DateTime.SpecifyKind(changedAt.Value, DateTimeKind.Utc) : null);
     }
 
     private static string? Limitar(string? value, int length) =>
@@ -73,13 +77,12 @@ public sealed class ValidacionDocumentosService(ApplicationDbContext dbContext)
 
     // Función pura para comprobar estados sin alterar emisiones reales de MySQL.
     public static ResultadoValidacion ResolverResultado(EstadoDocumento? estado, DateTime? venceEl, DateTime ahoraUtc) =>
-        estado switch
+        (estado is null ? (EstadoDocumento?)null : DocumentoEstados.Actual(estado.Value, venceEl, ahoraUtc)) switch
         {
             null => ResultadoValidacion.NoEncontrado,
             EstadoDocumento.Cancelado => ResultadoValidacion.Cancelado,
             EstadoDocumento.Revocado => ResultadoValidacion.Revocado,
             EstadoDocumento.Vencido => ResultadoValidacion.Vencido,
-            _ when venceEl.HasValue && venceEl.Value <= ahoraUtc => ResultadoValidacion.Vencido,
             _ => ResultadoValidacion.Valido
         };
 }

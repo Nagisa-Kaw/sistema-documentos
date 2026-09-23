@@ -8,6 +8,7 @@ public static class DocumentAuthorization
     public const string Consulta = "Consulta";
 
     public const string AdminOnly = "AdminOnly";
+    public const string CanManageDocumentStatus = "CanManageDocumentStatus";
     public const string CanManageSigners = "CanManageSigners";
     public const string CanSelectSigners = "CanSelectSigners";
     public const string CanManageTemplates = "CanManageTemplates";

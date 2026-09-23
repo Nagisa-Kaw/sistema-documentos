@@ -19,4 +19,5 @@ public sealed class ResultadoValidacionPublica
     public string? Institucion { get; set; }
     public DateTime? EmitidoEn { get; set; }
     public DateTime? VenceEl { get; set; }
+    public DateTime? EstadoCambiadoEn { get; set; }
 }

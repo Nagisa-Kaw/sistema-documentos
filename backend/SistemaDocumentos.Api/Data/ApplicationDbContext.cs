@@ -33,6 +33,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<PlantillaFirmante> PlantillaFirmantes => Set<PlantillaFirmante>();
     public DbSet<DocumentoFirma> DocumentoFirmas => Set<DocumentoFirma>();
     public DbSet<Bitacora> Bitacoras => Set<Bitacora>();
+    public DbSet<DocumentoEstadoHistorial> DocumentoEstadosHistorial => Set<DocumentoEstadoHistorial>();
+    public DbSet<DocumentoRelacion> DocumentoRelaciones => Set<DocumentoRelacion>();
+    public DbSet<ReemisionSolicitud> ReemisionSolicitudes => Set<ReemisionSolicitud>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
