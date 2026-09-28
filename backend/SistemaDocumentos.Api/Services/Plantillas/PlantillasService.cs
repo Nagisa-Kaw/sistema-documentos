@@ -11,7 +11,7 @@ namespace SistemaDocumentos.Api.Services.Plantillas;
 public sealed class PlantillasService(
     ApplicationDbContext dbContext,
     CurrentUserAccessor currentUser,
-    DisenoStorage storage, FirmanteDesignResolver signers)
+    DisenoStorage storage, FirmanteDesignResolver signers, CatalogosService catalogs)
 {
     public async Task<IReadOnlyCollection<PlantillaResumenDto>> ListAsync(CancellationToken cancellationToken)
     {
@@ -204,12 +204,15 @@ public sealed class PlantillasService(
 
     public async Task<PublicacionPlantillaDto> PublishAsync(long templateId, int number, CancellationToken cancellationToken)
     {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         var version = await FindVersionAsync(templateId, number, cancellationToken, tracking: true);
         if (version.Publicacion is not null)
         {
             throw PlantillasApiException.Conflict("Esta versión ya fue publicada.");
         }
 
+        await catalogs.LockBindingAsync(version.TipoDocumentoId, version.InstitucionVersion.InstitucionId, cancellationToken);
+        var config = await catalogs.ValidateBindingAsync(version.TipoDocumentoId, version.InstitucionVersionId, cancellationToken);
         using var document = await storage.ReadAsync(version.DisenoRecurso.Uri, cancellationToken);
         DisenoStorage.Validate(document.RootElement);
         var objects = document.RootElement.GetProperty("canvas").GetProperty("objects");
@@ -227,6 +230,7 @@ public sealed class PlantillasService(
         var userId = await currentUser.GetRequiredUserIdAsync(cancellationToken);
         var publication = new PublicacionPlantilla
         {
+            TipoDocumentoVersionId = config.Id,
             PlantillaVersionId = version.Id,
             PublicadoPorUsuarioId = userId,
             PublicadaEn = DateTime.UtcNow,
@@ -236,6 +240,7 @@ public sealed class PlantillasService(
         dbContext.PlantillaFirmantes.AddRange(bindings.Select(x => new PlantillaFirmante {
             PlantillaVersionId = version.Id, Marcador = x.Marcador, FirmaId = x.FirmaId, Orden = x.Orden }));
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new PublicacionPlantillaDto(publication.Id, version.Id, version.Numero, userId, publication.PublicadaEn, publication.Activa);
     }
 
@@ -246,19 +251,21 @@ public sealed class PlantillasService(
     }
 
     public async Task<IReadOnlyCollection<CatalogoDto>> ListDocumentTypesAsync(CancellationToken cancellationToken) =>
-        await dbContext.TiposDocumento.AsNoTracking().OrderBy(x => x.Nombre).Select(x => new CatalogoDto(x.Id, x.Nombre, x.Codigo)).ToListAsync(cancellationToken);
+        await dbContext.TiposDocumento.AsNoTracking().Where(x => x.Activo && x.Institucion != null && x.Institucion.Activa)
+            .OrderBy(x => x.Codigo).Select(x => new CatalogoDto(x.Id, x.Configuraciones.OrderByDescending(v => v.Numero).First().Nombre, x.Codigo, x.InstitucionId)).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyCollection<CatalogoDto>> ListInstitutionVersionsAsync(CancellationToken cancellationToken) =>
-        await dbContext.InstitucionVersiones.AsNoTracking().OrderBy(x => x.Nombre).Select(x => new CatalogoDto(x.Id, x.Nombre, x.Siglas)).ToListAsync(cancellationToken);
+        await dbContext.InstitucionVersiones.AsNoTracking().Where(x => x.Institucion.Activa).OrderBy(x => x.Nombre).ThenByDescending(x => x.Numero)
+            .Select(x => new CatalogoDto(x.Id, x.Nombre + " · v" + x.Numero, x.Siglas, x.InstitucionId)).ToListAsync(cancellationToken);
 
     private async Task<PlantillaVersion> FindVersionAsync(long templateId, int number, CancellationToken cancellationToken, bool tracking = false)
     {
         IQueryable<PlantillaVersion> query = dbContext.PlantillaVersiones
             .Include(x => x.Plantilla)
-            .Include(x => x.TipoDocumento)
+            .Include(x => x.TipoDocumento).ThenInclude(x => x.Configuraciones)
             .Include(x => x.InstitucionVersion)
             .Include(x => x.DisenoRecurso)
-            .Include(x => x.Publicacion)
+            .Include(x => x.Publicacion).ThenInclude(x => x!.TipoDocumentoVersion)
             .Include(x => x.Variables).ThenInclude(x => x.Variable)
             .AsSplitQuery();
         if (!tracking) query = query.AsNoTracking();
@@ -274,10 +281,7 @@ public sealed class PlantillasService(
 
     private async Task EnsureCatalogsExistAsync(long typeId, long institutionVersionId, CancellationToken cancellationToken)
     {
-        if (!await dbContext.TiposDocumento.AnyAsync(x => x.Id == typeId, cancellationToken))
-            throw PlantillasApiException.BadRequest("El tipo de documento indicado no existe.");
-        if (!await dbContext.InstitucionVersiones.AnyAsync(x => x.Id == institutionVersionId, cancellationToken))
-            throw PlantillasApiException.BadRequest("La versión de institución indicada no existe.");
+        await catalogs.ValidateBindingAsync(typeId, institutionVersionId, cancellationToken);
     }
 
     private async Task EnsureVariablesExistAsync(IEnumerable<long> ids, CancellationToken cancellationToken)
@@ -311,7 +315,7 @@ public sealed class PlantillasService(
     private static PlantillaVersionResumenDto MapSummary(PlantillaVersion value) => new(value.Id, value.Numero, value.CreadoEn, value.NotasCambio, value.AnchoPt, value.AltoPt, value.Publicacion is not null, value.Publicacion?.Activa == true);
 
     private static PlantillaVersionDto Map(PlantillaVersion value) => new(
-        value.Id, value.PlantillaId, value.Numero, value.TipoDocumentoId, value.TipoDocumento.Nombre,
+        value.Id, value.PlantillaId, value.Numero, value.TipoDocumentoId, value.Publicacion?.TipoDocumentoVersion.Nombre ?? value.TipoDocumento.Configuraciones.MaxBy(x => x.Numero)!.Nombre,
         value.InstitucionVersionId, value.InstitucionVersion.Nombre, value.DisenoRecursoId, MapResource(value.DisenoRecurso),
         value.AnchoPt, value.AltoPt, value.CreadoPorUsuarioId, value.CreadoEn, value.NotasCambio,
         value.Publicacion is not null, value.Publicacion?.Activa == true,

@@ -26,7 +26,7 @@ public sealed class FirmantesService(ApplicationDbContext db, CurrentUserAccesso
     public async Task<IReadOnlyList<FirmanteOpcionDto>> OptionsAsync(CancellationToken ct)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var signers = await Query().Where(x => x.Activo && x.Inicio <= today && (x.Fin == null || x.Fin >= today)).ToListAsync(ct);
+        var signers = await Query().Where(x => x.Activo && x.InstitucionVersion.Institucion.Activa && x.Inicio <= today && (x.Fin == null || x.Fin >= today)).ToListAsync(ct);
         return signers.SelectMany(x => x.Firmas.OrderByDescending(f => f.Numero).Select(f => new FirmanteOpcionDto(
             x.Id, f.Id, f.Numero, FullName(x.PersonaVersion), x.Cargo, x.InstitucionVersion.Nombre, x.InstitucionVersionId))).ToArray();
     }
@@ -36,6 +36,7 @@ public sealed class FirmantesService(ApplicationDbContext db, CurrentUserAccesso
         if (string.IsNullOrWhiteSpace(request.Nombre) || string.IsNullOrWhiteSpace(request.Cargo)) throw PlantillasApiException.BadRequest("Nombre y cargo son obligatorios.");
         if (request.Inicio == default || request.Fin < request.Inicio) throw PlantillasApiException.BadRequest("Revisa la vigencia del nombramiento.");
         if (!await db.InstitucionVersiones.AnyAsync(x => x.Id == request.InstitucionVersionId, ct)) throw PlantillasApiException.BadRequest("La institución no existe.");
+        if (!await db.InstitucionVersiones.AnyAsync(x => x.Id == request.InstitucionVersionId && x.Institucion.Activa, ct)) throw PlantillasApiException.Conflict("La institución está inactiva.");
         var user = await currentUser.GetRequiredUserIdAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         Persona person;

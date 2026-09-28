@@ -82,6 +82,8 @@
 
                 @if (isAdmin)
                 {
+                <a class="sidebar-link @(currentController == "Instituciones" ? "active" : "")" asp-controller="Instituciones" asp-action="Index" aria-current="@(currentController == "Instituciones" ? "page" : null)"><i class="fa-solid fa-building-columns"></i><span>Instituciones</span></a>
+                <a class="sidebar-link @(currentController == "TiposDocumento" ? "active" : "")" asp-controller="TiposDocumento" asp-action="Index" aria-current="@(currentController == "TiposDocumento" ? "page" : null)"><i class="fa-solid fa-list-check"></i><span>Tipos de documento</span></a>
                 <a class="sidebar-link @(currentController == "Firmantes" ? "active" : "")"
                    asp-controller="Firmantes" asp-action="Index" aria-current="@(currentController == "Firmantes" ? "page" : null)">
                     <i class="fa-solid fa-file-signature"></i><span>Firmantes</span>

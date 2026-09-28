@@ -63,6 +63,7 @@ builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.Applic
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(DocumentAuthorization.CanManageDocumentStatus, policy => policy.RequireRole(DocumentAuthorization.Administrador));
+    options.AddPolicy(DocumentAuthorization.CanManageCatalogs, policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanManageSigners, policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanSelectSigners, policy => policy.RequireRole(DocumentAuthorization.Administrador, DocumentAuthorization.Disenador, DocumentAuthorization.Emisor));
     options.AddPolicy(DocumentAuthorization.AdminOnly,
@@ -85,6 +86,8 @@ builder.Services.AddScoped<CurrentUserAccessor>();
 builder.Services.AddScoped<PlantillasService>();
 builder.Services.AddScoped<DocumentosService>();
 builder.Services.AddScoped<DocumentoCicloVidaService>();
+builder.Services.AddScoped<CatalogosService>();
+builder.Services.AddScoped<InstitucionLogoStorage>();
 builder.Services.AddScoped<LotesService>();
 builder.Services.AddScoped<FirmantesService>();
 builder.Services.AddScoped<FirmanteDesignResolver>();
@@ -160,7 +163,7 @@ app.Use(async (context, next) =>
     var isAdministrativeWrite = !HttpMethods.IsGet(context.Request.Method) &&
         !HttpMethods.IsHead(context.Request.Method) &&
         !HttpMethods.IsOptions(context.Request.Method) &&
-        (path.StartsWithSegments("/api/firmantes") || path.StartsWithSegments("/api/plantillas") || path.StartsWithSegments("/api/documentos") ||
+        (path.StartsWithSegments("/api/instituciones") || path.StartsWithSegments("/api/tipos-documento") || path.StartsWithSegments("/api/firmantes") || path.StartsWithSegments("/api/plantillas") || path.StartsWithSegments("/api/documentos") ||
          path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase));
     if (isAdministrativeWrite && context.Request.Headers["X-SistemaDocs-Request"] != "1")
     {

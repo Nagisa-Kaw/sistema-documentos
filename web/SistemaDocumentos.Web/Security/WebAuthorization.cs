@@ -4,6 +4,7 @@ public static class WebAuthorization
 {
     public const string AdminOnly = "AdminOnly";
     public const string CanManageSigners = "CanManageSigners";
+    public const string CanManageCatalogs = "CanManageCatalogs";
     public const string CanManageTemplates = "CanManageTemplates";
     public const string CanViewTemplates = "CanViewTemplates";
     public const string CanIssueDocuments = "CanIssueDocuments";

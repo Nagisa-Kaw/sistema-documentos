@@ -33,6 +33,7 @@
             templates: [],
             versions: [],
             variables: [],
+            institutions: [], documentTypes: [],
             currentTemplateId: null,
             currentVersion: null,
             pendingVersionNumber: null,
@@ -77,8 +78,9 @@
                     request("/api/plantillas")
                 ]);
                 state.variables = variables;
-                fillCatalog(elements.documentType, documentTypes, "No hay tipos disponibles");
+                state.institutions = institutions; state.documentTypes = documentTypes;
                 fillCatalog(elements.institution, institutions, "No hay instituciones disponibles");
+                filterDocumentTypes();
                 state.templates = templates;
                 renderTemplates();
                 integration.isReady = true;
@@ -93,6 +95,7 @@
         }
 
         function bindEvents() {
+            elements.institution.addEventListener('change', filterDocumentTypes);
             elements.newButton.addEventListener("click", () => {
                 hideError(elements.templateError);
                 elements.templateForm.reset();
@@ -109,6 +112,13 @@
             elements.openButton.addEventListener("click", openSelectedVersion);
             elements.newVersionButton.addEventListener("click", () => openVersionModal(getNextVersionNumber()));
             elements.publishButton.addEventListener("click", publishCurrentVersion);
+        }
+
+        function filterDocumentTypes() {
+            const institution = state.institutions.find(x => String(x.id) === elements.institution.value);
+            const selected = elements.documentType.value;
+            fillCatalog(elements.documentType, state.documentTypes.filter(x => x.institucionId === institution?.institucionId), 'Sin tipos activos para esta institución');
+            if ([...elements.documentType.options].some(x => x.value === selected)) elements.documentType.value = selected;
         }
 
         async function createTemplate(event) {
@@ -137,16 +147,34 @@
             }
         }
 
-        function openVersionModal(number) {
+        async function openVersionModal(number) {
             if (!state.currentTemplateId) {
                 editor.showStatus("Crea o selecciona una plantilla antes de guardar una versión.", "error");
                 return;
             }
-            hideError(elements.versionError);
-            elements.versionNumber.value = number;
-            elements.versionNotes.value = "";
-            state.pendingVersionNumber = number;
-            showModal("newVersionModal");
+            setBusy(true);
+            try {
+                // Otro administrador puede haber versionado/desactivado un catálogo
+                // mientras el editor estaba abierto. No cambiar la institución de origen sin avisar.
+                const [institutions, documentTypes] = await Promise.all([
+                    request('/api/catalogos/instituciones-versiones'), request('/api/catalogos/tipos-documento')
+                ]);
+                state.institutions = institutions; state.documentTypes = documentTypes;
+                const institutionId = String(state.currentVersion?.institucionVersionId || elements.institution.value);
+                const typeId = String(state.currentVersion?.tipoDocumentoId || elements.documentType.value);
+                fillCatalog(elements.institution, institutions, 'No hay instituciones disponibles');
+                if (institutions.some(x => String(x.id) === institutionId)) elements.institution.value = institutionId;
+                else if (state.currentVersion) elements.institution.value = '';
+                filterDocumentTypes();
+                if ([...elements.documentType.options].some(x => x.value === typeId)) elements.documentType.value = typeId;
+                hideError(elements.versionError);
+                elements.versionNumber.value = number;
+                elements.versionNotes.value = "";
+                state.pendingVersionNumber = number;
+                showModal("newVersionModal");
+            } catch (error) {
+                editor.showStatus(`No se pudieron actualizar los catálogos: ${error.message}`, 'error');
+            } finally { setBusy(false); updateActions(); }
         }
 
         async function createVersion(event) {

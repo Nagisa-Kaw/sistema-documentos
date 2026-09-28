@@ -891,6 +891,11 @@ namespace SistemaDocumentos.Api.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<bool>("Activa")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<DateTime>("CreadoEn")
                         .HasColumnType("datetime(6)");
 
@@ -902,6 +907,7 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         new
                         {
                             Id = 1L,
+                            Activa = true,
                             CreadoEn = new DateTime(2026, 9, 8, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
                 });
@@ -1112,12 +1118,17 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
+                    b.Property<long>("TipoDocumentoVersionId")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PlantillaVersionId")
                         .IsUnique();
 
                     b.HasIndex("PublicadoPorUsuarioId");
+
+                    b.HasIndex("TipoDocumentoVersionId");
 
                     b.ToTable("PublicacionPlantilla", (string)null);
                 });
@@ -1178,24 +1189,25 @@ namespace SistemaDocumentos.Api.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Codigo")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)");
 
-                    b.Property<string>("Descripcion")
-                        .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
-
-                    b.Property<string>("Nombre")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
+                    b.Property<long?>("InstitucionId")
+                        .HasColumnType("bigint");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Codigo")
                         .IsUnique();
+
+                    b.HasIndex("InstitucionId");
 
                     b.ToTable("TipoDocumento", (string)null);
 
@@ -1203,9 +1215,57 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         new
                         {
                             Id = 1L,
-                            Codigo = "CONSTANCIA",
-                            Descripcion = "Catálogo inicial para el editor de plantillas.",
-                            Nombre = "Constancia"
+                            Activo = true,
+                            Codigo = "CONSTANCIA"
+                        });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.TipoDocumentoVersion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Formato")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Prefijo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<long>("TipoDocumentoId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Prefijo");
+
+                    b.HasIndex("TipoDocumentoId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("TipoDocumentoVersion", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TipoVersion_Numero", "`Numero` > 0");
                         });
                 });
 
@@ -1288,6 +1348,27 @@ namespace SistemaDocumentos.Api.Data.Migrations
                             Clave = "QR",
                             Descripcion = "Contenido verificable del código QR.",
                             Tipo = "QR"
+                        },
+                        new
+                        {
+                            Id = 7L,
+                            Clave = "INSTITUCION",
+                            Descripcion = "Nombre institucional histórico de la publicación (automático).",
+                            Tipo = "TEXTO"
+                        },
+                        new
+                        {
+                            Id = 8L,
+                            Clave = "SIGLAS_INSTITUCION",
+                            Descripcion = "Siglas institucionales de la publicación (automático).",
+                            Tipo = "TEXTO"
+                        },
+                        new
+                        {
+                            Id = 9L,
+                            Clave = "TIPO_DOCUMENTO",
+                            Descripcion = "Nombre del tipo fijado en la publicación (automático).",
+                            Tipo = "TEXTO"
                         });
                 });
 
@@ -1738,9 +1819,38 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.TipoDocumentoVersion", "TipoDocumentoVersion")
+                        .WithMany()
+                        .HasForeignKey("TipoDocumentoVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("PlantillaVersion");
 
                     b.Navigation("PublicadoPorUsuario");
+
+                    b.Navigation("TipoDocumentoVersion");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.TipoDocumento", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Institucion", "Institucion")
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Institucion");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.TipoDocumentoVersion", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.TipoDocumento", "TipoDocumento")
+                        .WithMany("Configuraciones")
+                        .HasForeignKey("TipoDocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TipoDocumento");
                 });
 
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Documento", b =>
@@ -1785,6 +1895,8 @@ namespace SistemaDocumentos.Api.Data.Migrations
 
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Plantillas.TipoDocumento", b =>
                 {
+                    b.Navigation("Configuraciones");
+
                     b.Navigation("Versiones");
                 });
 

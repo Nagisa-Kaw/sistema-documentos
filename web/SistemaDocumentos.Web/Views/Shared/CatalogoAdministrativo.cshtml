@@ -1,0 +1,57 @@
+@{ var institutions = (string?)ViewData["CatalogKind"] == "instituciones"; }
+<div id="catalogApp" data-kind="@ViewData["CatalogKind"]" data-api-base-url="@ViewData["ApiBaseUrl"]" aria-busy="true">
+    <section class="content-card">
+        <div class="documents-header">
+            <div><h3>@ViewData["Title"]</h3><p class="text-muted mb-0">Configuración administrativa con historial. Los documentos ya emitidos no se modifican.</p></div>
+            <button id="catalogNew" class="btn btn-primary" type="button">@(institutions ? "Nueva institución" : "Nuevo tipo")</button>
+        </div>
+        <div class="documents-filters">
+            <label class="visually-hidden" for="catalogSearch">Buscar</label><input id="catalogSearch" class="form-control" type="search" placeholder="Buscar por nombre o clave...">
+            <select id="catalogState" class="form-select" aria-label="Filtrar estado"><option value="">Todos los estados</option><option value="true">Activos</option><option value="false">Inactivos</option></select>
+        </div>
+        <div id="catalogNotice" class="alert alert-info" role="status" hidden></div>
+        <div class="table-responsive"><table class="table align-middle documents-table"><thead><tr><th>Nombre actual</th><th>@(institutions ? "Siglas" : "Institución / Clave")</th><th>Versión</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="catalogRows"></tbody></table></div>
+    </section>
+</div>
+<div class="modal fade" id="catalogEditModal" tabindex="-1" aria-labelledby="catalogEditTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><form id="catalogForm" class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="catalogEditTitle">Configuración</h5><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body">
+            <p class="alert alert-light border">Guardar crea una versión nueva; nunca cambia los datos de publicaciones anteriores.</p>
+            <div class="row g-3">
+                @if (!institutions) {
+                    <div class="col-md-8"><label class="form-label" for="catalogInstitution">Institución</label><select id="catalogInstitution" class="form-select" required></select></div>
+                    <div class="col-md-4"><label class="form-label" for="catalogCode">Clave estable</label><input id="catalogCode" class="form-control" pattern="[A-Z][A-Z0-9]{0,39}" maxlength="40" required><small>No cambia entre versiones.</small></div>
+                }
+                <div class="col-12"><label class="form-label" for="catalogName">@(institutions ? "Nombre oficial" : "Nombre del tipo documental")</label><input id="catalogName" class="form-control" maxlength="@(institutions ? 200 : 100)" required></div>
+                @if (institutions) {
+                    <div class="col-md-4"><label class="form-label" for="catalogAcronym">Siglas</label><input id="catalogAcronym" class="form-control" maxlength="50"></div>
+                    <div class="col-md-8"><label class="form-label" for="catalogAddress">Dirección institucional</label><input id="catalogAddress" class="form-control" maxlength="500"></div>
+                    <div class="col-md-6"><label class="form-label" for="catalogEmail">Correo institucional</label><input id="catalogEmail" class="form-control" type="email" maxlength="254"></div>
+                    <div class="col-md-6"><label class="form-label" for="catalogPhone">Teléfono</label><input id="catalogPhone" class="form-control" maxlength="25"></div>
+                } else {
+                    <div class="col-12"><label class="form-label" for="catalogDescription">Descripción</label><textarea id="catalogDescription" class="form-control" maxlength="500" rows="2"></textarea></div>
+                    <div class="col-md-6"><label class="form-label" for="catalogPrefix">Prefijo</label><input id="catalogPrefix" class="form-control" pattern="[A-Z][A-Z0-9]{0,39}" maxlength="40" required></div>
+                    <div class="col-md-6"><label class="form-label" for="catalogDigits">Longitud mínima del consecutivo</label><input id="catalogDigits" class="form-control" type="number" min="1" max="12" value="6" required></div>
+                    <div class="col-12"><p class="mb-1">Formato: <code id="catalogFormat"></code></p><p class="text-muted mb-0" id="catalogExample"></p><small>El año es UTC y el contador no se reinicia al cambiar prefijo. Para aplicar una configuración nueva, publica otra versión de plantilla.</small></div>
+                }
+            </div>
+            <div class="text-danger mt-3" id="catalogError" role="alert"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button id="catalogSave" type="submit" class="btn btn-primary">Guardar versión</button></div>
+    </form></div>
+</div>
+<div class="modal fade" id="catalogHistoryModal" tabindex="-1" aria-labelledby="catalogHistoryTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h5 id="catalogHistoryTitle" class="modal-title">Detalle e historial</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div id="catalogHistory" class="modal-body"></div>
+        @if (institutions) {
+            <form id="catalogLogoForm" class="modal-footer flex-column align-items-stretch">
+                <label for="catalogLogo" class="form-label">Cambiar logo creando una nueva versión (PNG, máximo 2 MB)</label>
+                <input id="catalogLogo" type="file" class="form-control" accept="image/png,.png" required>
+                <div class="text-danger" id="catalogLogoError" role="alert"></div><button id="catalogUpload" class="btn btn-outline-primary" type="submit">Guardar logo en nueva versión</button>
+            </form>
+        }
+    </div></div>
+</div>
+@section Scripts { <script src="~/js/catalogos-admin.js" asp-append-version="true"></script> }

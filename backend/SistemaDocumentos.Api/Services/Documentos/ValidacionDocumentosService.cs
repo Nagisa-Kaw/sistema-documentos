@@ -31,7 +31,7 @@ public sealed class ValidacionDocumentosService(ApplicationDbContext dbContext)
                     x.EmitidoEn,
                     x.VenceEl,
                     x.Documento.Estado,
-                    TipoDocumento = x.Documento.PublicacionPlantilla.PlantillaVersion.TipoDocumento.Nombre,
+                    TipoDocumento = x.Documento.PublicacionPlantilla.TipoDocumentoVersion.Nombre,
                     Institucion = x.Documento.PublicacionPlantilla.PlantillaVersion.InstitucionVersion.Nombre
                 })
                 .SingleOrDefaultAsync(cancellationToken)

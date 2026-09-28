@@ -21,11 +21,11 @@ public sealed class DocumentosService(
     DocumentoPreparationStore preparationStore,
     DocumentoDesignResolver designResolver,
     FolioGenerator folioGenerator,
-    IOptions<DocumentosOptions> optionsAccessor, FirmanteDesignResolver signers)
+    IOptions<DocumentosOptions> optionsAccessor, FirmanteDesignResolver signers, CatalogosService catalogs)
 {
     private static readonly HashSet<string> AutomaticKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "FOLIO", "NUMERO_DOCUMENTO", "QR"
+        "FOLIO", "NUMERO_DOCUMENTO", "QR", "INSTITUCION", "SIGLAS_INSTITUCION", "TIPO_DOCUMENTO"
     };
 
     private readonly DocumentosOptions options = optionsAccessor.Value;
@@ -33,7 +33,7 @@ public sealed class DocumentosService(
     public async Task<IReadOnlyList<PublicacionGeneracionDto>> GetPublicationsAsync(CancellationToken cancellationToken)
     {
         var publications = await PublicationQuery()
-            .Where(x => x.Activa)
+            .Where(x => x.Activa && x.PlantillaVersion.InstitucionVersion.Institucion.Activa && x.PlantillaVersion.TipoDocumento.Activo)
             .OrderBy(x => x.PlantillaVersion.Plantilla.Nombre)
             .ThenByDescending(x => x.PlantillaVersion.Numero)
             .ToListAsync(cancellationToken);
@@ -60,6 +60,7 @@ public sealed class DocumentosService(
             throw PlantillasApiException.Conflict("La publicación seleccionada ya no está activa.");
         }
 
+        await catalogs.ValidatePublishedAsync(publication, false, cancellationToken);
         var userId = await currentUser.GetRequiredUserIdAsync(cancellationToken);
         using var designDocument = await disenoStorage.ReadAsync(publication.PlantillaVersion.DisenoRecurso.Uri, cancellationToken);
         DisenoStorage.Validate(designDocument.RootElement);
@@ -85,7 +86,8 @@ public sealed class DocumentosService(
         var now = DateTime.UtcNow;
         var folio = await folioGenerator.NextAsync(
             publication.PlantillaVersion.TipoDocumentoId,
-            publication.PlantillaVersion.TipoDocumento.Codigo,
+            publication.TipoDocumentoVersion.Prefijo,
+            publication.TipoDocumentoVersion.Formato,
             now,
             cancellationToken);
         var validationCode = await GenerateUniqueValueAsync(24, false, cancellationToken);
@@ -95,6 +97,9 @@ public sealed class DocumentosService(
         values["FOLIO"] = folio;
         values["NUMERO_DOCUMENTO"] = folio;
         values["QR"] = validationUrl;
+        values["INSTITUCION"] = publication.PlantillaVersion.InstitucionVersion.Nombre;
+        values["SIGLAS_INSTITUCION"] = publication.PlantillaVersion.InstitucionVersion.Siglas ?? "";
+        values["TIPO_DOCUMENTO"] = publication.TipoDocumentoVersion.Nombre;
         foreach (var association in publication.PlantillaVersion.Variables.Where(x => AutomaticKeys.Contains(x.Variable.Clave)))
         {
             storedValues.Add(new ValorDocumentoPreparado(
@@ -169,6 +174,7 @@ public sealed class DocumentosService(
             {
                 throw PlantillasApiException.Conflict("La publicación cambió o fue desactivada antes de completar la generación.");
             }
+            await catalogs.ValidatePublishedAsync(publication, true, cancellationToken);
             await signers.RecheckAsync(publication.PlantillaVersionId, publication.PlantillaVersion.InstitucionVersionId,
                 preparation.Firmas ?? [], cancellationToken);
 
@@ -283,12 +289,15 @@ public sealed class DocumentosService(
 
     private IQueryable<PublicacionPlantilla> PublicationQuery() => dbContext.PublicacionesPlantilla
         .AsNoTracking()
+        .Include(x => x.TipoDocumentoVersion)
+        .Include(x => x.PlantillaVersion).ThenInclude(x => x.InstitucionVersion).ThenInclude(x => x.Institucion)
         .Include(x => x.PlantillaVersion).ThenInclude(x => x.Plantilla)
         .Include(x => x.PlantillaVersion).ThenInclude(x => x.TipoDocumento)
         .Include(x => x.PlantillaVersion).ThenInclude(x => x.DisenoRecurso)
         .Include(x => x.PlantillaVersion).ThenInclude(x => x.Variables).ThenInclude(x => x.Variable);
 
     private IQueryable<Documento> DocumentQuery() => dbContext.Documentos.AsNoTracking()
+        .Include(x => x.PublicacionPlantilla).ThenInclude(x => x.TipoDocumentoVersion)
         .Include(x => x.Emision).ThenInclude(x => x.PdfRecurso)
         .Include(x => x.Datos).ThenInclude(x => x.Variable)
         .Include(x => x.PublicacionPlantilla).ThenInclude(x => x.PlantillaVersion).ThenInclude(x => x.Plantilla)
@@ -300,7 +309,7 @@ public sealed class DocumentosService(
         publication.PlantillaVersion.Plantilla.Nombre,
         publication.PlantillaVersionId,
         publication.PlantillaVersion.Numero,
-        publication.PlantillaVersion.TipoDocumento.Nombre,
+        publication.TipoDocumentoVersion.Nombre,
         publication.PlantillaVersion.AnchoPt,
         publication.PlantillaVersion.AltoPt,
         publication.PlantillaVersion.Variables.OrderBy(x => x.Variable.Clave).Select(x => new VariableGeneracionDto(
@@ -321,7 +330,7 @@ public sealed class DocumentosService(
         return new DocumentoDto(
             document.Id,
             document.Emision.Folio,
-            publication.PlantillaVersion.TipoDocumento.Nombre,
+            publication.TipoDocumentoVersion.Nombre,
             publication.PlantillaVersion.Plantilla.Nombre,
             publication.PlantillaVersion.Numero,
             string.IsNullOrWhiteSpace(owner) ? "Sin propietario" : owner,

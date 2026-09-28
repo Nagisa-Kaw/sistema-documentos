@@ -8,8 +8,9 @@ namespace SistemaDocumentos.Api.Services.Documentos;
 
 public sealed class FolioGenerator(ApplicationDbContext dbContext)
 {
-    public async Task<string> NextAsync(long tipoDocumentoId, string codigoTipo, DateTime issuedAt, CancellationToken cancellationToken)
+    public async Task<string> NextAsync(long tipoDocumentoId, string prefix, string format, DateTime issuedAt, CancellationToken cancellationToken)
     {
+        FolioFormato.Validate(prefix, format);
         var connection = dbContext.Database.GetDbConnection();
         var shouldClose = connection.State != ConnectionState.Open;
         if (shouldClose) await connection.OpenAsync(cancellationToken);
@@ -29,9 +30,7 @@ public sealed class FolioGenerator(ApplicationDbContext dbContext)
             var scalar = await command.ExecuteScalarAsync(cancellationToken)
                 ?? throw new InvalidOperationException("MySQL no devolvió el número de folio reservado.");
             var number = Convert.ToInt64(scalar);
-            var safeCode = new string(codigoTipo.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(safeCode)) safeCode = "DOC";
-            return $"{safeCode}-{issuedAt:yyyy}-{number:000000}";
+            return FolioFormato.Render(prefix, format, issuedAt.Year, number);
         }
         finally
         {

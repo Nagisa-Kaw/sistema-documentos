@@ -17,6 +17,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<PlantillaVariable> PlantillaVariables => Set<PlantillaVariable>();
     public DbSet<PublicacionPlantilla> PublicacionesPlantilla => Set<PublicacionPlantilla>();
     public DbSet<TipoDocumento> TiposDocumento => Set<TipoDocumento>();
+    public DbSet<TipoDocumentoVersion> TipoDocumentoVersiones => Set<TipoDocumentoVersion>();
     public DbSet<Institucion> Instituciones => Set<Institucion>();
     public DbSet<InstitucionVersion> InstitucionVersiones => Set<InstitucionVersion>();
     public DbSet<Documento> Documentos => Set<Documento>();

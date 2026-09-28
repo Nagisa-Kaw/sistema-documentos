@@ -105,4 +105,4 @@ public sealed record PublicacionPlantillaDto(
     DateTime PublicadaEn,
     bool Activa);
 
-public sealed record CatalogoDto(long Id, string Nombre, string? Detalle = null);
+public sealed record CatalogoDto(long Id, string Nombre, string? Detalle = null, long? InstitucionId = null);

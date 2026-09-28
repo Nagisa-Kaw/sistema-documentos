@@ -78,10 +78,10 @@ public sealed class TipoDocumentoConfiguration : IEntityTypeConfiguration<TipoDo
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.Codigo).HasMaxLength(40).IsRequired();
-        builder.Property(x => x.Nombre).HasMaxLength(100).IsRequired();
-        builder.Property(x => x.Descripcion).HasMaxLength(500);
         builder.HasIndex(x => x.Codigo).IsUnique();
-        builder.HasData(new TipoDocumento { Id = 1, Codigo = "CONSTANCIA", Nombre = "Constancia", Descripcion = "Catálogo inicial para el editor de plantillas." });
+        builder.Property(x => x.Activo).HasDefaultValue(true);
+        builder.HasOne(x => x.Institucion).WithMany().HasForeignKey(x => x.InstitucionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasData(new TipoDocumento { Id = 1, Codigo = "CONSTANCIA", Activo = true });
     }
 }
 
@@ -93,6 +93,7 @@ public sealed class InstitucionConfiguration : IEntityTypeConfiguration<Instituc
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.CreadoEn).HasColumnType("datetime(6)");
+        builder.Property(x => x.Activa).HasDefaultValue(true);
         builder.HasData(new Institucion { Id = 1, CreadoEn = PlantillasSeed.SeedDate });
     }
 }
@@ -181,7 +182,10 @@ public sealed class VariableConfiguration : IEntityTypeConfiguration<Variable>
             new Variable { Id = 3, Clave = "FECHA", Tipo = TipoVariable.Fecha, Descripcion = "Fecha del documento." },
             new Variable { Id = 4, Clave = "FOLIO", Tipo = TipoVariable.Texto, Descripcion = "Folio del documento." },
             new Variable { Id = 5, Clave = "NUMERO_DOCUMENTO", Tipo = TipoVariable.Texto, Descripcion = "Número institucional del documento." },
-            new Variable { Id = 6, Clave = "QR", Tipo = TipoVariable.Qr, Descripcion = "Contenido verificable del código QR." });
+            new Variable { Id = 6, Clave = "QR", Tipo = TipoVariable.Qr, Descripcion = "Contenido verificable del código QR." },
+            new Variable { Id = 7, Clave = "INSTITUCION", Tipo = TipoVariable.Texto, Descripcion = "Nombre institucional histórico de la publicación (automático)." },
+            new Variable { Id = 8, Clave = "SIGLAS_INSTITUCION", Tipo = TipoVariable.Texto, Descripcion = "Siglas institucionales de la publicación (automático)." },
+            new Variable { Id = 9, Clave = "TIPO_DOCUMENTO", Tipo = TipoVariable.Texto, Descripcion = "Nombre del tipo fijado en la publicación (automático)." });
     }
 }
 
@@ -208,6 +212,7 @@ public sealed class PublicacionPlantillaConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.PublicadoPorUsuarioId).HasMaxLength(255).IsRequired();
         builder.Property(x => x.PublicadaEn).HasColumnType("datetime(6)");
         builder.HasIndex(x => x.PlantillaVersionId).IsUnique();
+        builder.HasOne(x => x.TipoDocumentoVersion).WithMany().HasForeignKey(x => x.TipoDocumentoVersionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.PublicadoPorUsuarioId);
         builder.HasOne(x => x.PlantillaVersion).WithOne(x => x.Publicacion).HasForeignKey<PublicacionPlantilla>(x => x.PlantillaVersionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.PublicadoPorUsuario).WithMany().HasForeignKey(x => x.PublicadoPorUsuarioId).OnDelete(DeleteBehavior.Restrict);

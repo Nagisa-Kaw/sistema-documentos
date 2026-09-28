@@ -25,6 +25,7 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(WebAuthorization.AdminOnly, policy => policy.RequireRole("Administrador"));
     options.AddPolicy(WebAuthorization.CanManageSigners, policy => policy.RequireRole("Administrador"));
+    options.AddPolicy(WebAuthorization.CanManageCatalogs, policy => policy.RequireRole("Administrador"));
     options.AddPolicy(WebAuthorization.CanManageTemplates, policy => policy.RequireRole("Administrador", "Diseñador"));
     options.AddPolicy(WebAuthorization.CanViewTemplates, policy => policy.RequireRole("Administrador", "Diseñador", "Emisor", "Consulta"));
     options.AddPolicy(WebAuthorization.CanIssueDocuments, policy => policy.RequireRole("Administrador", "Emisor"));
