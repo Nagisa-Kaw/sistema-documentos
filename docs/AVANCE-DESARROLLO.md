@@ -277,4 +277,20 @@ El 28 de septiembre se cerró la verificación pendiente de recuperación tras r
 
 ---
 
+## 18. Instituciones, tipos documentales y folios — implementación local en develop
+
+El 28 de septiembre de 2026 se partió de `f9eec848152fd2f0c5b667288bfee640d5fc4d94`, sincronizado con origin/develop (incluye la publicación autorizada del ciclo de vida anterior). Esta nueva fase permanece **local**, sin push, PR ni cambios en main.
+
+Se añadieron `/Instituciones` y `/TiposDocumento` para Administrador: creación, búsqueda, estado, historial y edición mediante versiones; logos PNG con Recurso, controles de integridad y archivos privados en App_Data. Institucion conserva identidad estable e InstitucionVersion conserva datos históricos; TipoDocumento se asocia a una institución y TipoDocumentoVersion concentra nombre/descripcion/prefijo/formato. PublicacionPlantilla congela la configuración del tipo junto a su versión institucional. La institución histórica «Institución por configurar» no se renombró.
+
+Folios controlados `{PREFIJO}-{AAAA}-{CONSECUTIVO:N}` con N de 1 a 12; secuencia atómica por `(TipoDocumentoId, Anio)`, sin reinicios ni folios repetidos. Cambiar prefijo requiere nueva publicación para aplicarse y conserva el contador. Desactivar institución/tipo impide nuevas publicaciones y confirmaciones, sin cambiar documentos ni QR históricos. El editor filtra tipos por institución, conserva la selección de origen y añade variables automáticas INSTITUCION, SIGLAS_INSTITUCION y TIPO_DOCUMENTO. Individual, Excel y reemisión reutilizan el mismo dominio; los firmantes viejos no se reasignan.
+
+La migración local `20260928192613_AddInstitucionesTiposDocumentoConfig` copia datos antes de retirar columnas versionadas, mantiene Identity/documentos/folios y exige respaldo conjunto para revertirse. Se respaldaron MySQL + App_Data fuera del repo antes de aplicar. El `.mwb` original se conserva como referencia; las migraciones contienen el esquema efectivo actualizado.
+
+Se verificaron institución v1/v2/logo v3, prefijo CQA→CQAN, contador RQA independiente, emisiones simultáneas, 5 filas Excel/ZIP, reemisión, bloqueos por inactividad, permisos/errores, auditoría y reinicio. Se generaron 15 muestras QA; sus 15 QR se decodificaron y validaron. Los 21 PDF anteriores coinciden byte por byte con el respaldo. Pasaron 137 comprobaciones de seguridad de catálogos, 57 de persistencia/UI, 64 de ciclo de vida, 83 de firmantes, 56 de lotes y regresión del editor; compilación con 0 errores/advertencias, migraciones aplicadas y modelo EF sin cambios pendientes.
+
+Pendiente expresamente: logo institucional semántico dentro del editor (no se mezcló con imágenes decorativas), institución definitiva, despliegue HTTPS/almacenamiento compartido y las demás fases no autorizadas. Documentación completa, modelo, endpoints, folios QA y límites: `docs/instituciones-tipos-documento.md`. Respaldos, PDF, PNG QA, Excel, capturas y User Secrets permanecen fuera de Git.
+
+---
+
 Este archivo debe actualizarse conforme avance la configuración técnica para mantener un registro comprensible del estado del proyecto y distinguir fases locales de integradas.

@@ -34,3 +34,23 @@ foreach (var target in Enum.GetValues<EstadoDocumento>())
     transitions++;
 }
 Console.WriteLine($"Máquina de estados: {transitions} transiciones comprobadas.");
+
+var folios = 0;
+foreach (var width in Enumerable.Range(1, 12))
+{
+    var actual = FolioFormato.Render("CQA", $"{{PREFIJO}}-{{AAAA}}-{{CONSECUTIVO:{width}}}", 2026, 12);
+    if (actual != "CQA-2026-" + "12".PadLeft(width, '0')) throw new InvalidOperationException("Relleno de folio incorrecto.");
+    folios++;
+}
+foreach (var (prefix, format) in new[] {
+    ("CQA\n", FolioFormato.Default), ("cqa", FolioFormato.Default), ("ÁBC", FolioFormato.Default),
+    ("CQA", FolioFormato.Default + "\n"), ("CQA", "{PREFIJO}-{AAAA}-{CONSECUTIVO:0}"),
+    ("CQA", "{PREFIJO}-{AAAA}-{CONSECUTIVO:13}"), ("CQA", "{CONSECUTIVO:6}") })
+{
+    var accepted = true;
+    try { FolioFormato.Validate(prefix, format); }
+    catch (SistemaDocumentos.Api.Services.Plantillas.PlantillasApiException) { accepted = false; }
+    if (accepted) throw new InvalidOperationException("Formato/prefijo inválido aceptado.");
+    folios++;
+}
+Console.WriteLine($"Folios controlados: {folios} comprobaciones correctas.");
