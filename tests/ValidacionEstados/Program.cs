@@ -21,3 +21,16 @@ foreach (var (name, state, expires, expected) in cases)
 }
 
 Console.WriteLine($"Estados de validación: {cases.Length} comprobaciones aisladas correctas; MySQL sin cambios.");
+
+var transitions = 0;
+foreach (var source in Enum.GetValues<EstadoDocumento>())
+foreach (var target in Enum.GetValues<EstadoDocumento>())
+{
+    var allowed = source == EstadoDocumento.Vigente && target is EstadoDocumento.Cancelado or EstadoDocumento.Revocado;
+    var accepted = true;
+    try { DocumentoEstados.ValidarTransicion(source, target); }
+    catch (SistemaDocumentos.Api.Services.Plantillas.PlantillasApiException) { accepted = false; }
+    if (accepted != allowed) throw new InvalidOperationException($"Transición incorrecta: {source} -> {target}");
+    transitions++;
+}
+Console.WriteLine($"Máquina de estados: {transitions} transiciones comprobadas.");

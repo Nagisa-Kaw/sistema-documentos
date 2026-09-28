@@ -214,7 +214,7 @@ El módulo Documentos ya genera documentos reales desde versiones publicadas y a
 Quedan como módulos posteriores:
 
 - Endurecimiento y despliegue público definitivo de la validación QR.
-- Cancelación y revocación documental.
+- Ampliaciones del ciclo de vida documental; cancelación, revocación y reemisión individual ya implementadas localmente (véase sección 17).
 - Firmas documentales avanzadas.
 - Ampliación de lotes Excel más allá de la etapa local de 100 filas y renderizado sin depender de una pestaña abierta (véase sección 15).
 - Despliegue y almacenamiento compartido.
@@ -260,6 +260,20 @@ La administración/originales se restringen a Administrador; Diseñador y Emisor
 El 21 de septiembre de 2026 se integró la fase mediante merge normal en `develop`, sin conflictos, con autorización expresa para publicar develop y retirar las ramas de trabajo ya integradas. Se comprobó individualmente que las puntas de las 15 ramas feature locales y las 4 remotas eran alcanzables desde develop; no fue necesario integrar código antiguo adicional. El punto `backup/develop-pre-unificar-20260908` se conserva mediante el tag local `backup-develop-pre-unificar-20260908`. No se modifica main ni se publican tags o datos locales.
 
 Antes de publicar se repitieron compilación (0 errores/advertencias), estado de migraciones, login/logout, navegación, editor/JSON, lectura individual/PDF, historial de firmantes, códigos públicos, lotes/ZIP y reintentos idempotentes usando los documentos existentes, sin nuevas emisiones. Se corrigió únicamente una espera del smoke automatizado para abrir el historial después de que termine la carga de miniaturas. Los diez PDF anteriores siguen coincidiendo con el respaldo y App_Data, secretos y evidencias permanecen fuera de Git.
+
+---
+
+## 17. Ciclo de vida documental — implementado localmente en develop
+
+El 22 de septiembre de 2026 se implementaron cancelación, revocación, historial y reemisión individual/sustitución, directamente sobre `develop` y sin publicar. La lógica de estados es compartida por administración, QR y código manual. Solo Administrador puede invalidar/reemitir; no se permite reactivar ni cancelar/revocar vencidos sin una regla futura aprobada.
+
+La migración local `20260923031910_AddCicloVidaDocumentos` añade DocumentoEstadoHistorial, DocumentoRelacion y ReemisionSolicitud; generaliza la cancelación conceptual sin crear duplicados y conserva Bitacora. Se hicieron respaldos SQL y App_Data antes de migrar. Una sustitución confirma nuevo documento + relación + cancelación del original en la misma transacción; preparaciones y confirmaciones son recuperables e idempotentes. Las firmas se resuelven nuevamente, sin modificar firmas ni PDF históricos.
+
+Se probaron cancelación, revocación concurrente, reemisión con firmante actualizado, sustitución fallida/exitosa, duplicados, recarga y reinicio real; permisos 401/403/409, QR y código idénticos, historial privado y público, modales en escritorio/móvil. Los cuatro SHA de documentos QA originales no cambiaron; los 18 PDF previos coinciden con el respaldo y el ZIP conserva sus cinco PDF históricos. Solo hubo tres nuevas emisiones QA, sin repetir volumen. Editor, publicación, firmantes, Excel/ZIP, login/roles y pantallas anteriores pasaron regresión; compilación sin errores/advertencias y migraciones al día.
+
+No se implementó cancelación masiva, firma criptográfica/e.firma ni despliegue. Persisten las limitaciones de renderizado cliente, recuperación ante apagado abrupto, localhost e institución definitiva pendiente. Reglas, endpoints, evidencias, hashes y límites: `docs/ciclo-vida-documentos.md`. El trabajo termina con commits locales sobre develop, sin cambios en main; el push queda pendiente de autorización.
+
+El 28 de septiembre se cerró la verificación pendiente de recuperación tras reiniciar y carga/mapeo/preview de Excel sin nuevas emisiones. Se confirmó la expiración de la preparación QA anterior (409 correcto), se corrigió la referencia del manifiesto usada por el script y se repitieron las 64 comprobaciones de ciclo de vida, los hashes/QR, compilación y migraciones. Todo permanece exclusivamente local.
 
 ---
 
