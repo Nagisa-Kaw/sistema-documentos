@@ -163,9 +163,20 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("CreadoEnUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("DebeCambiarPassword")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
@@ -203,6 +214,9 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<DateTime?>("UltimoAccesoUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
@@ -223,7 +237,9 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         {
                             Id = "plantillas-integration-system",
                             AccessFailedCount = 0,
+                            Activo = false,
                             ConcurrencyStamp = "plantillas-integration-concurrency-stamp",
+                            DebeCambiarPassword = false,
                             EmailConfirmed = false,
                             LockoutEnabled = true,
                             NormalizedUserName = "INTEGRACION.PLANTILLAS",
@@ -673,14 +689,27 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .HasMaxLength(45)
                         .HasColumnType("varchar(45)");
 
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasDefaultValue("Correcto");
+
                     b.Property<string>("UsuarioId")
                         .HasColumnType("varchar(255)");
 
+                    b.Property<string>("UsuarioIdentificador")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("UsuarioId");
+                    b.HasIndex("CreadoEn", "Id");
 
                     b.HasIndex("Entidad", "EntidadId", "CreadoEn");
+
+                    b.HasIndex("UsuarioId", "CreadoEn", "Id");
 
                     b.ToTable("Bitacora", (string)null);
                 });

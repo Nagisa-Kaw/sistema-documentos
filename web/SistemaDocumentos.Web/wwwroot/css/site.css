@@ -2521,3 +2521,10 @@ body {
 .signer-flags { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; }
 .catalog-logo { display: block; max-width: min(100%, 240px); max-height: 120px; object-fit: contain; margin-top: 12px; }
 #catalogHistory { overflow-wrap: anywhere; }
+
+/* Cuentas y auditoría: desplazar tablas en móvil sin comprimir sus columnas. */
+#usersApp table { min-width: 800px; }
+#auditApp table { min-width: 1100px; }
+#auditApp th, #auditApp td:first-child { white-space: nowrap; }
+#userDetailTitle, #userSecretEmail, #userHistory { overflow-wrap: anywhere; }
+.sidebar-nav { min-height: 0; overflow-y: auto; scrollbar-width: thin; }

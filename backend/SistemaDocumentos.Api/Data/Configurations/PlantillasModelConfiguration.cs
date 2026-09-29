@@ -16,9 +16,11 @@ public sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Appl
 {
     public void Configure(EntityTypeBuilder<ApplicationUser> builder)
     {
+        builder.Property(x => x.Activo).HasDefaultValue(true);
         builder.HasData(new ApplicationUser
         {
             Id = PlantillasSeed.IntegrationUserId,
+            Activo = false,
             UserName = "integracion.plantillas",
             NormalizedUserName = "INTEGRACION.PLANTILLAS",
             EmailConfirmed = false,

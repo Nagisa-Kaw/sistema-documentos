@@ -2,6 +2,8 @@ namespace SistemaDocumentos.Api.Security;
 
 public static class DocumentAuthorization
 {
+    public const string CanManageUsers = "CanManageUsers";
+    public const string CanViewAudit = "CanViewAudit";
     public const string Administrador = "Administrador";
     public const string Disenador = "Diseñador";
     public const string Emisor = "Emisor";

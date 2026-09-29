@@ -82,6 +82,7 @@
 
                 @if (isAdmin)
                 {
+                <a class="sidebar-link @(currentController == "Auditoria" ? "active" : "")" asp-controller="Auditoria" asp-action="Index" aria-current="@(currentController == "Auditoria" ? "page" : null)"><i class="fa-solid fa-clock-rotate-left"></i><span>Auditoría</span></a>
                 <a class="sidebar-link @(currentController == "Instituciones" ? "active" : "")" asp-controller="Instituciones" asp-action="Index" aria-current="@(currentController == "Instituciones" ? "page" : null)"><i class="fa-solid fa-building-columns"></i><span>Instituciones</span></a>
                 <a class="sidebar-link @(currentController == "TiposDocumento" ? "active" : "")" asp-controller="TiposDocumento" asp-action="Index" aria-current="@(currentController == "TiposDocumento" ? "page" : null)"><i class="fa-solid fa-list-check"></i><span>Tipos de documento</span></a>
                 <a class="sidebar-link @(currentController == "Firmantes" ? "active" : "")"
@@ -122,6 +123,7 @@
                 </a>
                 }
 
+                <a class="sidebar-link @(currentController == "Cuenta" ? "active" : "")" asp-controller="Cuenta" asp-action="CambiarPassword"><i class="fa-solid fa-key"></i><span>Cambiar contraseña</span></a>
             </nav>
 
             <div class="sidebar-footer">

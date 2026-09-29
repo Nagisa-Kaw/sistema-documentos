@@ -38,6 +38,21 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<DocumentoRelacion> DocumentoRelaciones => Set<DocumentoRelacion>();
     public DbSet<ReemisionSolicitud> ReemisionSolicitudes => Set<ReemisionSolicitud>();
 
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        var events = ChangeTracker.Entries<Bitacora>().Where(x => x.State == EntityState.Added).Select(x => x.Entity).ToArray();
+        // List.Contains evita que C# 14 elija MemoryExtensions.Contains(Span), no traducible por EF 9.
+        var ids = events.Where(x => x.UsuarioId != null && x.UsuarioIdentificador == null).Select(x => x.UsuarioId!).Distinct().ToList();
+        var names = ids.Count == 0 ? new Dictionary<string, string?>() : await Users.AsNoTracking()
+            .Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Email ?? x.UserName, cancellationToken);
+        foreach (var item in events)
+        {
+            if (item.UsuarioId != null && item.UsuarioIdentificador == null) item.UsuarioIdentificador = names.GetValueOrDefault(item.UsuarioId);
+            if (item.Accion == "CicloVidaIntentoFallido") item.Resultado = "Rechazado";
+        }
+        return await base.SaveChangesAsync(cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

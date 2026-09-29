@@ -9,6 +9,9 @@ using SistemaDocumentos.Api.Services.Documentos;
 using SistemaDocumentos.Api.Services.Plantillas;
 using SistemaDocumentos.Api.Security;
 using SistemaDocumentos.Api.Services.Firmantes;
+using SistemaDocumentos.Api.Services.Usuarios;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
@@ -36,10 +39,13 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.AllowedForNewUsers = true;
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 12;
     })
     .AddRoles<IdentityRole>()
     .AddSignInManager()
-    .AddEntityFrameworkStores<ApplicationDbContext>();
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddDefaultTokenProviders();
 
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
@@ -49,6 +55,17 @@ builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.Applic
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var signIn = context.HttpContext.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
+        var user = await signIn.ValidateSecurityStampAsync(context.Principal);
+        if (user?.Activo != true)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+        }
+        else context.HttpContext.Items["DebeCambiarPassword"] = user.DebeCambiarPassword;
+    };
     options.Events.OnRedirectToLogin = context =>
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -62,6 +79,8 @@ builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.Applic
 });
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy(DocumentAuthorization.CanManageUsers, policy => policy.RequireRole(DocumentAuthorization.Administrador));
+    options.AddPolicy(DocumentAuthorization.CanViewAudit, policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanManageDocumentStatus, policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanManageCatalogs, policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanManageSigners, policy => policy.RequireRole(DocumentAuthorization.Administrador));
@@ -83,6 +102,9 @@ builder.Services.Configure<PlantillasOptions>(builder.Configuration.GetSection(P
 builder.Services.Configure<DocumentosOptions>(builder.Configuration.GetSection(DocumentosOptions.SectionName));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CurrentUserAccessor>();
+builder.Services.AddScoped<AccountWriteLock>();
+builder.Services.AddScoped<UsuariosService>();
+builder.Services.AddScoped<AuditoriaService>();
 builder.Services.AddScoped<PlantillasService>();
 builder.Services.AddScoped<DocumentosService>();
 builder.Services.AddScoped<DocumentoCicloVidaService>();
@@ -154,6 +176,17 @@ app.UseRouting();
 app.UseCors("SistemaDocumentosWeb");
 app.UseRateLimiter();
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    var allowed = context.Request.Path.Value?.ToLowerInvariant() is "/api/auth/me" or "/api/auth/cambiar-password" or "/api/auth/logout";
+    if (context.User.Identity?.IsAuthenticated == true && context.Items["DebeCambiarPassword"] is true && !allowed &&
+        context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() == null)
+    {
+        context.Response.StatusCode = 403;
+        await context.Response.WriteAsJsonAsync(new { code = "password_change_required", detail = "Debes cambiar tu contraseña antes de continuar." }); return;
+    }
+    await next(context);
+});
 app.UseMiddleware<CicloVidaAuditMiddleware>();
 app.UseAuthorization();
 // El encabezado personalizado + CORS impide POST de formularios externos con la cookie de Identity.
@@ -163,7 +196,7 @@ app.Use(async (context, next) =>
     var isAdministrativeWrite = !HttpMethods.IsGet(context.Request.Method) &&
         !HttpMethods.IsHead(context.Request.Method) &&
         !HttpMethods.IsOptions(context.Request.Method) &&
-        (path.StartsWithSegments("/api/instituciones") || path.StartsWithSegments("/api/tipos-documento") || path.StartsWithSegments("/api/firmantes") || path.StartsWithSegments("/api/plantillas") || path.StartsWithSegments("/api/documentos") ||
+        (path.StartsWithSegments("/api/usuarios") || path.Equals("/api/auth/cambiar-password", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/instituciones") || path.StartsWithSegments("/api/tipos-documento") || path.StartsWithSegments("/api/firmantes") || path.StartsWithSegments("/api/plantillas") || path.StartsWithSegments("/api/documentos") ||
          path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase));
     if (isAdministrativeWrite && context.Request.Headers["X-SistemaDocs-Request"] != "1")
     {

@@ -37,16 +37,13 @@ public static class DevelopmentIdentitySeeder
             var user = await userManager.FindByEmailAsync(email);
             if (user is null)
             {
-                user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true };
+                user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, CreadoEnUtc = DateTime.UtcNow };
                 var created = await userManager.CreateAsync(user, password);
                 if (!created.Succeeded) throw new InvalidOperationException($"No se pudo crear la cuenta local {entry.Key}.");
-            }
-
-            if (!await userManager.IsInRoleAsync(user, role))
-            {
                 var assigned = await userManager.AddToRoleAsync(user, role);
                 if (!assigned.Succeeded) throw new InvalidOperationException($"No se pudo asignar el rol {role}.");
             }
+            // Una cuenta existente se administra en la Web: no restaurar roles ni estado al reiniciar.
         }
     }
 }

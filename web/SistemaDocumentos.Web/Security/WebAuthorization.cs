@@ -2,6 +2,8 @@ namespace SistemaDocumentos.Web.Security;
 
 public static class WebAuthorization
 {
+    public const string CanManageUsers = "CanManageUsers";
+    public const string CanViewAudit = "CanViewAudit";
     public const string AdminOnly = "AdminOnly";
     public const string CanManageSigners = "CanManageSigners";
     public const string CanManageCatalogs = "CanManageCatalogs";

@@ -68,6 +68,10 @@ public sealed class BitacoraConfiguration : IEntityTypeConfiguration<Bitacora>
     public void Configure(EntityTypeBuilder<Bitacora> b)
     {
         b.ToTable("Bitacora"); b.HasKey(x => x.Id);
+        b.Property(x => x.Resultado).HasMaxLength(40).HasDefaultValue("Correcto");
+        b.Property(x => x.UsuarioIdentificador).HasMaxLength(256);
+        b.HasIndex(x => new { x.CreadoEn, x.Id });
+        b.HasIndex(x => new { x.UsuarioId, x.CreadoEn, x.Id });
         b.Property(x => x.Accion).HasMaxLength(80); b.Property(x => x.Entidad).HasMaxLength(80);
         b.Property(x => x.EntidadId).HasMaxLength(100); b.Property(x => x.Detalle).HasMaxLength(2000);
         b.Property(x => x.IP).HasMaxLength(45);

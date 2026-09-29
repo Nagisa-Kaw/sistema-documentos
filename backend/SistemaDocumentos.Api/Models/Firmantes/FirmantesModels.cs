@@ -78,6 +78,8 @@ public sealed class DocumentoFirma
 // Bitácora administrativa del modelo aprobado; Validacion conserva su función de consulta pública.
 public sealed class Bitacora
 {
+    public string Resultado { get; set; } = "Correcto";
+    public string? UsuarioIdentificador { get; set; }
     public long Id { get; set; }
     public string? UsuarioId { get; set; }
     public required string Accion { get; set; }
