@@ -183,7 +183,7 @@ También se mejoraron elementos compartidos:
 
 ### Alcance actual de la web
 
-Este apartado describe el alcance inicial de la Web. El editor, la generación de documentos y la validación pública ya consultan datos reales mediante la API y MySQL. Dashboard, Usuarios y Configuración todavía conservan datos o acciones simuladas donde no existe integración real.
+Este apartado describe el alcance inicial de la Web. El editor, la generación de documentos y la validación pública ya consultan datos reales mediante la API y MySQL. Desde la fase 19, Usuarios también administra cuentas reales de Identity y Auditoría consulta MySQL. Dashboard y Configuración todavía conservan datos o acciones simuladas donde no existe integración real.
 
 ### Preparación para la integración real
 
@@ -290,6 +290,22 @@ La migración local `20260928192613_AddInstitucionesTiposDocumentoConfig` copia 
 Se verificaron institución v1/v2/logo v3, prefijo CQA→CQAN, contador RQA independiente, emisiones simultáneas, 5 filas Excel/ZIP, reemisión, bloqueos por inactividad, permisos/errores, auditoría y reinicio. Se generaron 15 muestras QA; sus 15 QR se decodificaron y validaron. Los 21 PDF anteriores coinciden byte por byte con el respaldo. Pasaron 137 comprobaciones de seguridad de catálogos, 57 de persistencia/UI, 64 de ciclo de vida, 83 de firmantes, 56 de lotes y regresión del editor; compilación con 0 errores/advertencias, migraciones aplicadas y modelo EF sin cambios pendientes.
 
 Pendiente expresamente: logo institucional semántico dentro del editor (no se mezcló con imágenes decorativas), institución definitiva, despliegue HTTPS/almacenamiento compartido y las demás fases no autorizadas. Documentación completa, modelo, endpoints, folios QA y límites: `docs/instituciones-tipos-documento.md`. Respaldos, PDF, PNG QA, Excel, capturas y User Secrets permanecen fuera de Git.
+
+---
+
+## 19. Usuarios, roles, seguridad de cuentas y auditoría central — local en develop
+
+El 28 de septiembre de 2026 se partió de `0ba8d0c349a3b5bf1039d3d0b1edc3de9a91d4f8`, limpio y sincronizado con origin/develop tras el push autorizado de Instituciones/Tipos/Folios. Esta fase posterior permanece **solo local**, sin push, PR, ramas nuevas ni cambios en main.
+
+`/Usuarios` sustituye la maqueta: listado/filtros/detalle, creación Identity, rol principal entre los cuatro existentes, activación/desactivación, último acceso y restablecimiento controlado. Contraseña temporal criptográfica de una sola visualización; cambio obligatorio antes de acceder a funciones privadas y cambio propio en `/Cuenta/CambiarPassword`. Password mínimo 12 con complejidad, lockout estándar, verificación de SecurityStamp/estado en cada solicitud y revocación de sesiones tras reset/cambio de rol/desactivación. Último Admin protegido (409), confirmación explícita y concurrencia 200/409. No se vinculan cuentas con Persona/Firmante ni se borran usuarios históricos.
+
+`/Auditoria`, solo Admin, combina Bitacora, emisiones, publicaciones y Validacion sin duplicarlos. Filtros/paginación 25/50/100 en servidor, fechas UTC, corte temporal, detalle sanitizado y snapshot prospectivo del identificador del actor. No devuelve secretos ni permite editar/borrar eventos. Policies nuevas CanManageUsers/CanViewAudit; permisos de los módulos previos se conservan. El seed Development deja de reponer roles de cuentas existentes al reiniciar.
+
+Migración local `20260929014247_AddUsuariosAdministracionAuditoria`: cuatro propiedades administrativas de ApplicationUser y campos/índices de Bitacora; respaldos SQL + App_Data externos antes de aplicar. Los 36 PDF anteriores coinciden con el respaldo. Una única emisión QA nueva: `CQAN-2026-000019`, con PDF y consulta pública conservados después del reinicio; no se repitió volumen.
+
+Pasaron 177 controles iniciales de cuentas (175 en repetición sin emitir), 22 de cierre/persistencia/UI, 64 de ciclo de vida, 57 de catálogos, 56 de lotes, recuperación de reemisión/Excel preview, editor completo y 56 pruebas aisladas de estados/folios/Excel. Modales y tablas revisados en escritorio/móvil, sin errores JS. Solución completa con 0 errores/0 advertencias, migraciones aplicadas y modelo sin diferencias pendientes.
+
+Arquitectura, endpoints, matriz de permisos, privacidad, resultados, respaldos y limitaciones: `docs/usuarios-roles-auditoria.md`. No se implementó email/MFA/SSO, despliegue ni exportación/purga de auditoría. Se esperan revisión y autorización antes de publicar o comenzar otra fase.
 
 ---
 
