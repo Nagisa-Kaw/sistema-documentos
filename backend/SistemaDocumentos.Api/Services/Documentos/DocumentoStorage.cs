@@ -30,34 +30,8 @@ public sealed class DocumentoStorage
         Directory.CreateDirectory(Path.Combine(rootPath, "documentos", ".pending"));
     }
 
-    public async Task<PdfPendiente> SavePendingAsync(string folio, string pdfBase64, decimal width, decimal height, CancellationToken cancellationToken)
+    public async Task<PdfPendiente> SavePendingAsync(string folio, byte[] bytes, decimal width, decimal height, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(pdfBase64))
-        {
-            throw PlantillasApiException.BadRequest("El PDF generado es obligatorio.");
-        }
-
-        var separator = pdfBase64.IndexOf(',');
-        if (pdfBase64.StartsWith("data:", StringComparison.OrdinalIgnoreCase) && separator >= 0)
-        {
-            if (!pdfBase64[..separator].Equals("data:application/pdf;base64", StringComparison.OrdinalIgnoreCase))
-                throw PlantillasApiException.BadRequest("El MIME del archivo debe ser application/pdf.");
-            pdfBase64 = pdfBase64[(separator + 1)..];
-        }
-
-        if (pdfBase64.Length > 4 * ((options.MaxPdfBytes + 2) / 3))
-            throw PlantillasApiException.BadRequest("El PDF supera el límite permitido.");
-
-        byte[] bytes;
-        try
-        {
-            bytes = Convert.FromBase64String(pdfBase64);
-        }
-        catch (FormatException)
-        {
-            throw PlantillasApiException.BadRequest("El contenido recibido no es un PDF Base64 válido.");
-        }
-
         if (bytes.Length < 5 || !bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8))
         {
             throw PlantillasApiException.BadRequest("El archivo recibido no tiene una cabecera PDF válida.");

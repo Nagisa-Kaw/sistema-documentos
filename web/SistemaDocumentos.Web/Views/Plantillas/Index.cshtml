@@ -13,7 +13,7 @@
                 Editor visual
             </div>
             <h2>Diseña una plantilla institucional</h2>
-            <p>Crea versiones reales y recupera el diseño completo desde la API.</p>
+            <p>Crea versiones reales y recupera el diseño completo desde la API. Vista previa y exportación de diseño no son una emisión oficial; los documentos oficiales se generan en el servidor.</p>
         </div>
 
         <div class="template-editor-heading-actions">
@@ -413,7 +413,7 @@
 </div>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/fabric@7.4.0/dist/index.min.js"></script>
+    <script src="~/lib/fabric/fabric.min.js" asp-append-version="true"></script>
     <script src="~/lib/qrcode/qrcode.js" asp-append-version="true"></script>
     <script src="~/lib/jspdf/jspdf.umd.min.js" asp-append-version="true"></script>
     <script src="~/js/plantillas-institucionales.js" asp-append-version="true"></script>

@@ -21,7 +21,8 @@ public sealed class DocumentosService(
     DocumentoPreparationStore preparationStore,
     DocumentoDesignResolver designResolver,
     FolioGenerator folioGenerator,
-    IOptions<DocumentosOptions> optionsAccessor, FirmanteDesignResolver signers, CatalogosService catalogs)
+    IOptions<DocumentosOptions> optionsAccessor, FirmanteDesignResolver signers, CatalogosService catalogs,
+    SistemaDocumentos.Api.Services.Rendering.IDocumentPdfRenderer renderer, IHttpContextAccessor http)
 {
     private static readonly HashSet<string> AutomaticKeys = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -111,7 +112,7 @@ public sealed class DocumentosService(
 
         var resolvedDesign = designResolver.Resolve(signedDesign.Diseno, values, validationUrl);
         var preparationId = Guid.NewGuid();
-        var expiresAt = now.AddMinutes(Math.Clamp(options.PreparacionMinutos, 2, 60));
+        var expiresAt = now.AddMinutes(options.PreparacionMinutos);
         var preparation = new DocumentoPreparation(
             preparationId,
             publication.Id,
@@ -139,13 +140,20 @@ public sealed class DocumentosService(
 
     public async Task<DocumentoDto> GenerateAsync(GenerarDocumentoRequest request, CancellationToken cancellationToken)
     {
-        var preparation = preparationStore.Take(request.PreparacionId, await currentUser.GetRequiredUserIdAsync(cancellationToken));
-        return await GeneratePreparedAsync(preparation, request.PdfBase64, cancellationToken);
+        var lease = await preparationStore.AcquireAsync(request.PreparacionId, await currentUser.GetRequiredUserIdAsync(cancellationToken), cancellationToken);
+        try
+        {
+            if (lease.DocumentId is { } existing) return await GetAsync(existing, true, cancellationToken);
+            var result = await GeneratePreparedAsync(lease.Preparation, cancellationToken);
+            lease.DocumentId = result.Id;
+            return result;
+        }
+        finally { lease.Gate.Release(); }
     }
 
     // Mismo núcleo transaccional para emisión individual y lotes. Los callbacks del lote
     // bloquean la fila antes de guardar y enlazan el resultado en la misma transacción.
-    internal async Task<DocumentoDto> GeneratePreparedAsync(DocumentoPreparation preparation, string pdfBase64,
+    internal async Task<DocumentoDto> GeneratePreparedAsync(DocumentoPreparation preparation,
         CancellationToken cancellationToken, Func<CancellationToken, Task<long?>>? findExisting = null,
         Action<Documento>? attachDocument = null)
     {
@@ -178,7 +186,20 @@ public sealed class DocumentosService(
             await catalogs.ValidatePublishedAsync(publication, true, cancellationToken);
             await signers.RecheckAsync(publication.PlantillaVersionId, publication.PlantillaVersion.InstitucionVersionId,
                 preparation.Firmas ?? [], cancellationToken);
-            pending = await documentoStorage.SavePendingAsync(preparation.Folio, pdfBase64,
+            using var designDocument = await disenoStorage.ReadAsync(publication.PlantillaVersion.DisenoRecurso.Uri, cancellationToken);
+            var signed = await signers.ResolveAsync(designDocument.RootElement, publication.PlantillaVersionId, publication.PlantillaVersion.InstitucionVersionId, cancellationToken);
+            if (!(preparation.Firmas ?? []).SequenceEqual(signed.Firmas)) throw PlantillasApiException.Conflict("Los firmantes cambiaron respecto a la preparación.");
+            var values = preparation.Valores.ToDictionary(x => x.Clave, x => x.Valor ?? "", StringComparer.OrdinalIgnoreCase);
+            values["FOLIO"] = preparation.Folio; values["NUMERO_DOCUMENTO"] = preparation.Folio; values["QR"] = preparation.UrlValidacion;
+            values["INSTITUCION"] = publication.PlantillaVersion.InstitucionVersion.Nombre;
+            values["SIGLAS_INSTITUCION"] = publication.PlantillaVersion.InstitucionVersion.Siglas ?? "";
+            values["TIPO_DOCUMENTO"] = publication.TipoDocumentoVersion.Nombre;
+            var resolved = designResolver.Resolve(signed.Diseno, values, preparation.UrlValidacion);
+            var rendered = await renderer.RenderAsync(new(preparation.Id, preparation.Folio, preparation.UrlValidacion,
+                publication.PlantillaVersion.AnchoPt, publication.PlantillaVersion.AltoPt, resolved), cancellationToken);
+            // Revalidar expiración al terminar: esperar capacidad no extiende una preparación.
+            if (preparation.ExpiraEn <= DateTime.UtcNow) throw PlantillasApiException.Conflict("La preparación expiró durante el render.");
+            pending = await documentoStorage.SavePendingAsync(preparation.Folio, rendered.Bytes,
                 publication.PlantillaVersion.AnchoPt, publication.PlantillaVersion.AltoPt, cancellationToken);
 
             var resource = new Recurso
@@ -217,6 +238,11 @@ public sealed class DocumentosService(
             dbContext.Documentos.Add(document);
             await dbContext.SaveChangesAsync(cancellationToken);
             documentId = document.Id;
+            dbContext.Bitacoras.Add(new SistemaDocumentos.Api.Models.Firmantes.Bitacora {
+                UsuarioId = currentUserId, Entidad = "Documento", EntidadId = documentId.ToString(), Accion = "DocumentoRenderizadoServidor", CreadoEn = DateTime.UtcNow,
+                IP = http.HttpContext?.Connection.RemoteIpAddress?.ToString(),
+                DatosNuevos = JsonSerializer.Serialize(new { Motor = rendered.Engine, Version = rendered.Version, Operacion = preparation.Id, DuracionMs = rendered.DurationMs })
+            });
             dbContext.DocumentoFirmas.AddRange((preparation.Firmas ?? []).Select(x => new DocumentoFirma {
                 DocumentoId = documentId, Marcador = x.Marcador, FirmaId = x.FirmaId, Orden = x.Orden, AplicadoEn = preparation.CreadoEn }));
             attachDocument?.Invoke(document);

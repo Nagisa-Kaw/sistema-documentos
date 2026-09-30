@@ -14,6 +14,13 @@
             <div class="settings-item"><dt>Versión / build</dt><dd class="text-break">@Model.Version</dd></div>
             <div class="settings-item"><dt>MySQL</dt><dd>@State(Model.DatabaseAvailable)</dd></div>
             <div class="settings-item"><dt>Almacenamiento</dt><dd>@State(Model.StorageAvailable)</dd></div>
+            <div class="settings-item"><dt>PDF oficial</dt><dd>@State(Model.Rendering?.Available == true)</dd></div>
+            @if (Model.Rendering is { } renderer)
+            {
+                <div class="settings-item"><dt>Motor PDF</dt><dd class="text-break">@renderer.Engine · @renderer.Version</dd></div>
+                <div class="settings-item"><dt>Render / cola</dt><dd>@renderer.Active activos / @renderer.Waiting pendientes · límite @renderer.MaxConcurrency</dd></div>
+                <div class="settings-item"><dt>Render medido</dt><dd>@renderer.Completed correctos / @renderer.Failed fallos · promedio @renderer.AverageMs.ToString("N0") ms / máximo @renderer.MaximumMs.ToString("N0") ms</dd></div>
+            }
             <div class="settings-item"><dt>Migraciones</dt><dd>@(Model.PendingMigrations switch { true => "Pendientes: intervención del operador", false => "Al día", _ => "No se pudo comprobar" })</dd></div>
             <div class="settings-item"><dt>URL pública</dt><dd class="text-break">@Model.PublicBaseUrl</dd></div>
             <div class="settings-item"><dt>Claves de protección</dt><dd>@(Model.DataProtectionExplicit ? "Persistencia explícita configurada · " + State(Model.KeyRingAvailable) : "Estrategia local del perfil (Development); verificar respaldo")</dd></div>

@@ -138,7 +138,7 @@ public sealed class DocumentoCicloVidaService(ApplicationDbContext db, Documento
         var preparation = JsonSerializer.Deserialize<ReemisionGuardada>(snapshot.PreparacionJson!)!;
         Documento? original = null;
         ReemisionSolicitud? operation = null;
-        return await documents.GeneratePreparedAsync(preparation.Preparation, request.PdfBase64, ct,
+        return await documents.GeneratePreparedAsync(preparation.Preparation, ct,
             async token =>
             {
                 original = await LockAsync(id, token);

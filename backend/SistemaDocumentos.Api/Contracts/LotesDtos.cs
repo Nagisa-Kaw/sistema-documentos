@@ -13,5 +13,6 @@ public sealed record LoteFilaDto(int Fila, string Nombre, string Estado, string?
 public sealed record LoteDto(Guid Id, string Plantilla, int Version, string Usuario, DateTime CreadoEn,
     DateTime? IniciadoEn, DateTime? FinalizadoEn, string Estado, int Total, int Exitosas, int Fallidas,
     IReadOnlyList<LoteFilaDto> Filas);
-public sealed record LoteConfirmarFilaRequest(Guid PreparacionId, string PdfBase64);
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
+public sealed record LoteConfirmarFilaRequest(Guid PreparacionId);
 public sealed record LotePreparacionDto(DocumentoPreparadoDto? Preparado, long? DocumentoId);

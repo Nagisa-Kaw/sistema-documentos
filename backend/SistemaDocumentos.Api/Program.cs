@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
+SistemaDocumentos.Api.Services.Rendering.RenderingSetup.AddDocumentRendering(builder);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 // Las rutas de validación contienen tokens: no registrarlas en el log HTTP de Information.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
@@ -22,7 +23,16 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Routing.EndpointMiddleware", Log
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+{
+    // No reflejar valores, nombres arbitrarios ni excepciones JSON del cliente.
+    options.InvalidModelStateResponseFactory = context => new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(
+        new Microsoft.AspNetCore.Mvc.ProblemDetails
+        {
+            Status = 400, Title = "Solicitud inválida", Detail = "La solicitud no cumple el contrato del endpoint.",
+            Extensions = { ["correlationId"] = context.HttpContext.TraceIdentifier }
+        });
+});
 
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions["correlationId"] = ctx.HttpContext.TraceIdentifier);
 builder.Services.AddExceptionHandler<PlantillasExceptionHandler>();

@@ -47,13 +47,13 @@ public static class OperationalSetup
     }
 }
 
-public sealed record ReadinessState(bool DatabaseAvailable, bool StorageAvailable, bool KeyRingAvailable, bool? PendingMigrations)
+public sealed record ReadinessState(bool DatabaseAvailable, bool StorageAvailable, bool KeyRingAvailable, bool? PendingMigrations, bool RendererAvailable)
 {
-    public bool Ready => DatabaseAvailable && StorageAvailable && KeyRingAvailable && PendingMigrations == false;
+    public bool Ready => DatabaseAvailable && StorageAvailable && KeyRingAvailable && PendingMigrations == false && RendererAvailable;
 }
 
 public sealed class OperationalReadiness(ApplicationDbContext db, ResourceStorage storage, IOptions<KeyRingOptions> keyRing,
-    IHttpContextAccessor accessor, ILogger<OperationalReadiness> logger)
+    IHttpContextAccessor accessor, ILogger<OperationalReadiness> logger, SistemaDocumentos.Api.Services.Rendering.IDocumentPdfRenderer renderer)
 {
     public async Task<ReadinessState> CheckAsync(CancellationToken ct)
     {
@@ -68,6 +68,7 @@ public sealed class OperationalReadiness(ApplicationDbContext db, ResourceStorag
             try { HostingSetup.ProbeDirectory(keyRing.Value.KeysPath); keys = true; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { logger.LogWarning("Key ring readiness unavailable ({ErrorType}) correlation {CorrelationId}", e.GetType().Name, accessor.HttpContext?.TraceIdentifier); }
         if (!database || !files || !keys || migrations != false) logger.LogWarning("Readiness failed database={Database} storage={Storage} keys={Keys} pendingMigrations={Pending} correlation {CorrelationId}", database, files, keys, migrations, accessor.HttpContext?.TraceIdentifier);
-        return new(database, files, keys, migrations);
+        var render = await renderer.CheckAsync(ct);
+        return new(database, files, keys, migrations, render.Available);
     }
 }

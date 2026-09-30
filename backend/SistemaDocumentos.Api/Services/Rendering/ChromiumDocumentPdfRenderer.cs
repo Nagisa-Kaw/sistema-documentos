@@ -1,0 +1,190 @@
+using System.Diagnostics;
+using System.Reflection;
+using Microsoft.Extensions.Options;
+using Microsoft.Playwright;
+using SistemaDocumentos.Api.Services.Plantillas;
+
+namespace SistemaDocumentos.Api.Services.Rendering;
+
+// Un browser por proceso; cada documento usa contexto aislado y sin red.
+public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> configured, IHttpContextAccessor accessor,
+    ILogger<ChromiumDocumentPdfRenderer> logger) : BackgroundService, IDocumentPdfRenderer
+{
+    private readonly RenderingOptions options = configured.Value;
+    private readonly SemaphoreSlim slots = new(configured.Value.MaxConcurrency);
+    private readonly SemaphoreSlim launch = new(1), health = new(1);
+    private IPlaywright? playwright;
+    private IBrowser? browser;
+    private bool available;
+    private string version = "not-started";
+    private int active, waiting, peak;
+    private long completed, failed, totalTicks, maximumTicks;
+    private DateTime checkedAt;
+    private readonly string[] scripts = [Asset("fabric.js"), Asset("qrcode.js"), Asset("jspdf.js"), Asset("documento-renderer.js")];
+    public const string Engine = "Chromium/Fabric 7.4.0/jsPDF";
+    private const string RendererVersion = "server-v1 / Playwright 1.63.0";
+
+    private static string Asset(string name)
+    {
+        using var stream = typeof(ChromiumDocumentPdfRenderer).Assembly.GetManifestResourceStream("Rendering." + name)
+            ?? throw new InvalidOperationException("Falta un asset compilado del renderer.");
+        using var reader = new StreamReader(stream); return reader.ReadToEnd();
+    }
+
+    private async Task<IBrowser> BrowserAsync(CancellationToken ct)
+    {
+        await launch.WaitAsync(ct);
+        try
+        {
+            if (browser?.IsConnected == true) return browser;
+            if (browser is not null) { try { await browser.CloseAsync(); } catch (PlaywrightException) { } browser = null; }
+            playwright ??= await Playwright.CreateAsync().WaitAsync(ct);
+            var environment = new Dictionary<string, string>();
+            foreach (var key in new[] { "PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "HOME", "LANG", "LC_ALL", "DISPLAY", "FONTCONFIG_PATH" })
+                if (System.Environment.GetEnvironmentVariable(key) is { } value) environment[key] = value;
+            var launching = playwright.Chromium.LaunchAsync(new()
+            {
+                Headless = true, Channel = "chromium", ChromiumSandbox = true,
+                ExecutablePath = string.IsNullOrEmpty(options.ExecutablePath) ? null : options.ExecutablePath,
+                Timeout = options.TimeoutSeconds * 1000, Env = environment
+            });
+            try { browser = await launching.WaitAsync(ct); }
+            catch (OperationCanceledException) { _ = CloseLateBrowserAsync(launching); throw; }
+            version = RendererVersion + " / Chromium " + browser.Version;
+            return browser;
+        }
+        finally { launch.Release(); }
+    }
+
+    private async Task<IBrowserContext> ContextAsync(IBrowser engine, CancellationToken ct)
+    {
+        var creating = engine.NewContextAsync(new() { Offline = true, AcceptDownloads = false, ServiceWorkers = ServiceWorkerPolicy.Block,
+            ViewportSize = new() { Width = 1000, Height = 1000 }, Locale = "es-MX", TimezoneId = "UTC" });
+        IBrowserContext context;
+        try { context = await creating.WaitAsync(ct); }
+        catch (OperationCanceledException) { _ = CloseLateContextAsync(creating); throw; }
+        try { await context.RouteAsync("**/*", route => route.AbortAsync()).WaitAsync(ct); return context; }
+        catch { try { await context.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); } catch (Exception e) when (e is PlaywrightException or System.TimeoutException) { } throw; }
+    }
+
+    private async Task<IPage> PageAsync(IBrowserContext context, CancellationToken ct)
+    {
+        var page = await context.NewPageAsync().WaitAsync(ct);
+        page.SetDefaultTimeout(options.TimeoutSeconds * 1000);
+        await page.SetContentAsync("<!doctype html><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'\"><title>Internal document renderer</title>").WaitAsync(ct);
+        foreach (var script in scripts) await page.AddScriptTagAsync(new() { Content = script }).WaitAsync(ct);
+        var fontsAvailable = await page.EvaluateAsync<bool>("fonts => { const c=document.createElement('canvas').getContext('2d'); const s='WWmMiIlL0123456789 áéñ'; return fonts.every(f=>['monospace','serif','sans-serif'].some(base=>{c.font='32px '+base;const w=c.measureText(s).width;c.font='32px \"'+f+'\",'+base;return Math.abs(c.measureText(s).width-w)>.01;})); }", options.AllowedFonts).WaitAsync(ct);
+        if (!fontsAvailable) throw PlantillasApiException.Conflict("El servidor no tiene todas las fuentes configuradas. No se sustituirán silenciosamente.");
+        return page;
+    }
+
+    public async Task<DocumentRenderResult> RenderAsync(DocumentRenderInput input, CancellationToken ct)
+    {
+        RenderDesignGuard.Validate(input, options);
+        if (Interlocked.Increment(ref waiting) > options.MaxQueue) { Interlocked.Decrement(ref waiting); throw Unavailable("La cola de render está llena. Reintenta la misma preparación."); }
+        var acquired = false;
+        try { acquired = await slots.WaitAsync(TimeSpan.FromSeconds(options.QueueTimeoutSeconds), ct); }
+        finally { Interlocked.Decrement(ref waiting); }
+        if (!acquired) throw Unavailable("No hubo capacidad de render a tiempo. Reintenta la misma preparación.");
+        var started = Stopwatch.GetTimestamp();
+        var current = Interlocked.Increment(ref active); UpdateMax(ref peak, current);
+        var correlation = accessor.HttpContext?.TraceIdentifier;
+        logger.LogInformation("Render start operation {Operation} correlation {CorrelationId}", input.Operation, correlation);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
+        IBrowserContext? context = null;
+        try
+        {
+            var engine = await BrowserAsync(timeout.Token);
+            context = await ContextAsync(engine, timeout.Token);
+            var page = await PageAsync(context, timeout.Token);
+            var payload = System.Text.Json.JsonSerializer.Serialize(new {
+                folio = input.Folio, urlValidacion = input.ValidationUrl, anchoPt = input.Width, altoPt = input.Height, disenoResuelto = input.Design
+            });
+            // JSON es argumento de datos, nunca se interpola en código ni HTML.
+            var base64 = await page.EvaluateAsync<string>("async json => window.DocumentoRenderer.renderPdf(JSON.parse(json))", payload).WaitAsync(timeout.Token);
+            var bytes = Convert.FromBase64String(base64);
+            Services.Documentos.PdfEnvelopeValidator.Validate(bytes, input.Width, input.Height);
+            var ticks = Stopwatch.GetTimestamp() - started;
+            Interlocked.Add(ref totalTicks, ticks); UpdateMax(ref maximumTicks, ticks); Interlocked.Increment(ref completed);
+            available = true;
+            logger.LogInformation("Render success operation {Operation} elapsedMs {ElapsedMs} correlation {CorrelationId}", input.Operation, Stopwatch.GetElapsedTime(started).TotalMilliseconds, correlation);
+            return new(bytes, Engine, version, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
+        catch (Exception e) when (e is PlaywrightException or OperationCanceledException or System.TimeoutException or FormatException or PlantillasApiException)
+        {
+            Interlocked.Increment(ref failed);
+            if (e is not PlantillasApiException) available = false;
+            logger.LogWarning("Render failed operation {Operation} type {ErrorType} elapsedMs {ElapsedMs} correlation {CorrelationId}", input.Operation, e.GetType().Name, Stopwatch.GetElapsedTime(started).TotalMilliseconds, correlation);
+            if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
+            if (e is PlantillasApiException) throw;
+            if (e is OperationCanceledException or System.TimeoutException)
+                throw new PlantillasApiException(504, "Render excedido", "El render excedió el tiempo permitido. No se confirmó la emisión; reintenta la misma preparación.");
+            throw Unavailable("El renderer no está disponible. No se confirmó la emisión; reintenta la misma preparación.");
+        }
+        finally
+        {
+            if (context is not null) try { await context.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); } catch (Exception e) when (e is PlaywrightException or System.TimeoutException) { available = false; }
+            Interlocked.Decrement(ref active); slots.Release();
+        }
+    }
+
+    public async Task<RendererStatus> CheckAsync(CancellationToken ct)
+    {
+        // Cache de 30 s: inicia/contextualiza y dibuja un píxel, no genera un PDF por consulta.
+        if (checkedAt < DateTime.UtcNow.AddSeconds(-30) && await health.WaitAsync(0, ct))
+        {
+            try
+            {
+                // El probe respeta la misma capacidad; bajo carga no crea un contexto adicional.
+                if (await slots.WaitAsync(0, ct))
+                {
+                    try
+                    {
+                        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
+                        var engine = await BrowserAsync(timeout.Token);
+                        var context = await ContextAsync(engine, timeout.Token);
+                        try {
+                            var page = await PageAsync(context, timeout.Token);
+                            available = await page.EvaluateAsync<bool>("()=>{ const c=new fabric.StaticCanvas(document.createElement('canvas'),{width:1,height:1}); c.renderAll(); const result=c.toDataURL().startsWith('data:image/png'); c.dispose(); return result; }").WaitAsync(timeout.Token);
+                        } finally { await context.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+                    }
+                    finally { slots.Release(); }
+                }
+                checkedAt = DateTime.UtcNow;
+            }
+            catch (Exception e) when (e is PlaywrightException or OperationCanceledException or System.TimeoutException or PlantillasApiException)
+            { available = false; checkedAt = DateTime.UtcNow; logger.LogWarning("Renderer readiness unavailable {ErrorType} correlation {CorrelationId}", e.GetType().Name, accessor.HttpContext?.TraceIdentifier); }
+            finally { health.Release(); }
+        }
+        var done = Interlocked.Read(ref completed);
+        return new(Engine, version, available && browser?.IsConnected == true, active, waiting, options.MaxConcurrency, done, Interlocked.Read(ref failed),
+            done == 0 ? 0 : Interlocked.Read(ref totalTicks) * 1000d / Stopwatch.Frequency / done, Interlocked.Read(ref maximumTicks) * 1000d / Stopwatch.Frequency, peak);
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        do { await CheckAsync(ct); } while (await timer.WaitForNextTickAsync(ct));
+    }
+    public override async Task StopAsync(CancellationToken ct)
+    {
+        await base.StopAsync(ct);
+        if (browser is not null) try { await browser.CloseAsync(); } catch (PlaywrightException) { }
+        playwright?.Dispose();
+    }
+    private static PlantillasApiException Unavailable(string message) => new(503, "Renderer no disponible", message);
+    // Playwright no cancela todos los comandos del protocolo: cerrar resultados tardíos.
+    private static async Task CloseLateBrowserAsync(Task<IBrowser> pending)
+    {
+        try { var value = await pending; await value.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch (Exception e) when (e is PlaywrightException or System.TimeoutException or OperationCanceledException) { }
+    }
+    private static async Task CloseLateContextAsync(Task<IBrowserContext> pending)
+    {
+        try { var value = await pending; await value.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch (Exception e) when (e is PlaywrightException or System.TimeoutException or OperationCanceledException) { }
+    }
+    private static void UpdateMax(ref long field, long value) { long old; do { old = Interlocked.Read(ref field); if (old >= value) return; } while (Interlocked.CompareExchange(ref field, value, old) != old); }
+    private static void UpdateMax(ref int field, int value) { int old; do { old = Volatile.Read(ref field); if (old >= value) return; } while (Interlocked.CompareExchange(ref field, value, old) != old); }
+}

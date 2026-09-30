@@ -21,7 +21,7 @@
                 object.originY ??= "top";
             }
             if (object?.data?.kind === "qr") {
-                const generated = makeQrDataUrl(object.data.qrContent || validationUrl);
+                const generated = makeQrDataUrl(validationUrl);
                 const currentWidth = Number(object.width || generated.size) * Number(object.scaleX ?? 1);
                 const currentHeight = Number(object.height || generated.size) * Number(object.scaleY ?? 1);
                 const displaySize = Math.min(currentWidth, currentHeight);
@@ -46,9 +46,16 @@
         updateQrSources(snapshot.canvas?.objects, prepared.urlValidacion);
         const width = Number(snapshot.pageWidth || prepared.anchoPt);
         const height = Number(snapshot.pageHeight || prepared.altoPt);
+        await document.fonts.ready;
         const output = new window.fabric.StaticCanvas(document.createElement("canvas"), { width, height });
         try {
             await output.loadFromJSON(snapshot.canvas);
+            // Evitar imágenes enormes/truncadas antes de exportar la página.
+            const inspect = objects => { for (const o of objects) {
+                if (o.getElement) { const image = o.getElement(); if (image?.naturalWidth && (image.naturalWidth > 8192 || image.naturalHeight > 8192 || image.naturalWidth * image.naturalHeight > 16000000)) throw new Error('Imagen demasiado grande para render oficial.'); }
+                if (o.getObjects) inspect(o.getObjects());
+            }};
+            inspect(output.getObjects());
             output.setDimensions({ width, height });
             output.renderAll();
             const orientation = width > height ? "landscape" : "portrait";

@@ -167,7 +167,6 @@
         renderVariableFields();
     };
 
-    const renderPdf = (prepared) => window.DocumentoRenderer.renderPdf(prepared);
 
     const collectValues = () => {
         const values = {};
@@ -214,12 +213,10 @@
                     venceEl: expires ? `${expires}T23:59:59` : null
                 })
             });
-            showStatus(`Renderizando ${prepared.folio} en PDF...`, "info");
-            const pdfBase64 = await renderPdf(prepared);
-            showStatus("Guardando documento, datos y PDF...", "info");
+            showStatus(`El servidor está generando el PDF oficial de ${prepared.folio}...`, "info");
             const document = await request("/api/documentos/generar", {
                 method: "POST",
-                body: JSON.stringify({ preparacionId: prepared.preparacionId, pdfBase64 })
+                body: JSON.stringify({ preparacionId: prepared.preparacionId })
             });
             await loadDocuments();
             showStatus(`Documento ${document.folio} generado correctamente.`, "success");
@@ -254,10 +251,9 @@
         let document;
         if (result.documentoId) document = await request(`/api/documentos/${result.documentoId}`);
         else {
-            showStatus(`Renderizando nueva emisión ${result.preparado.folio}...`);
-            const pdfBase64 = await renderPdf(result.preparado);
+            showStatus(`El servidor está generando la nueva emisión ${result.preparado.folio}...`);
             document = await request(`/api/documentos/${reissue.id}/reemision/confirmar`, { method: 'POST', body: JSON.stringify({
-                idempotencia: result.idempotencia, preparacionId: result.preparado.preparacionId, pdfBase64
+                idempotencia: result.idempotencia, preparacionId: result.preparado.preparacionId
             }) });
         }
         sessionStorage.removeItem(reissue.storageKey);

@@ -96,16 +96,9 @@
                 if (stopRequested) break;
                 const result = await request(`${path}/${id}/filas/${row.fila}/preparar`, "POST");
                 if (!result.documentoId) {
-                    let pdfBase64;
-                    try { pdfBase64 = await window.DocumentoRenderer.renderPdf(result.preparado); }
-                    catch {
-                        await request(`${path}/${id}/filas/${row.fila}/fallar`, "POST");
-                        showLot(await request(`${path}/${id}`));
-                        continue;
-                    }
                     // Una respuesta perdida se resuelve consultando/reanudando el mismo lote.
                     // No se marca fallida ni se crea una emisión nueva ante un error de red.
-                    await request(`${path}/${id}/filas/${row.fila}/confirmar`, "POST", { preparacionId: result.preparado.preparacionId, pdfBase64 });
+                    await request(`${path}/${id}/filas/${row.fila}/confirmar`, "POST", { preparacionId: result.preparado.preparacionId });
                 }
                 showLot(await request(`${path}/${id}`));
                 await new Promise(resolve => setTimeout(resolve, 0));

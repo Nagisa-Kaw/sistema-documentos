@@ -142,7 +142,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
         var preparation = JsonSerializer.Deserialize<LotePreparacionGuardada>(source.PreparacionJson)!;
         Lote? locked = null;
         LoteDetalle? row = null;
-        return await documents.GeneratePreparedAsync(preparation.Preparation, request.PdfBase64, ct,
+        return await documents.GeneratePreparedAsync(preparation.Preparation, ct,
             async token =>
             {
                 locked = await LockAsync(id, token);

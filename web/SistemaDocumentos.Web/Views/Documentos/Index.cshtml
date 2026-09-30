@@ -62,7 +62,7 @@
             <div class="modal-header">
                 <div>
                     <h5 class="modal-title" id="nuevoDocumentoModalLabel">Generar documento</h5>
-                    <small class="text-muted">Solo aparecen versiones publicadas y activas.</small>
+                    <small class="text-muted">Solo aparecen versiones publicadas y activas. El PDF oficial se genera en el servidor.</small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -137,7 +137,7 @@
 </div>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/fabric@7.4.0/dist/index.min.js"></script>
+    <script src="~/lib/fabric/fabric.min.js" asp-append-version="true"></script>
     <script src="~/lib/qrcode/qrcode.js" asp-append-version="true"></script>
     <script src="~/lib/jspdf/jspdf.umd.min.js" asp-append-version="true"></script>
     <script src="~/js/documento-renderer.js" asp-append-version="true"></script>

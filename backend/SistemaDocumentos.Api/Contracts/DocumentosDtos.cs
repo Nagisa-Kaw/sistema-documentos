@@ -37,7 +37,8 @@ public sealed record DocumentoPreparadoDto(
     JsonElement DisenoResuelto,
     DateTime ExpiraEn);
 
-public sealed record GenerarDocumentoRequest(Guid PreparacionId, string PdfBase64);
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
+public sealed record GenerarDocumentoRequest(Guid PreparacionId);
 
 public sealed record DocumentoDatoDto(long VariableId, string Clave, string Tipo, string? Valor);
 
