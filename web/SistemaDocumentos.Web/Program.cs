@@ -1,9 +1,9 @@
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using SistemaDocumentos.Web.Security;
+using SistemaDocumentos.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
 // El HttpClient interno usa tokens en URL; no registrarlos a nivel Information.
@@ -11,8 +11,10 @@ builder.Logging.AddFilter("System.Net.Http.HttpClient.ValidacionPublica", LogLev
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<CorrelationHandler>();
 builder.Services.AddScoped<AccountCookieEvents>();
-builder.Services.AddDataProtection().SetApplicationName("SistemaDocumentos");
+
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddCookie(IdentityConstants.ApplicationScheme, options =>
     {
@@ -26,6 +28,7 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
     });
 builder.Services.AddAuthorization(options =>
 {
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
     options.AddPolicy(WebAuthorization.CanManageUsers, policy => policy.RequireRole("Administrador"));
     options.AddPolicy(WebAuthorization.CanViewAudit, policy => policy.RequireRole("Administrador"));
     options.AddPolicy(WebAuthorization.AdminOnly, policy => policy.RequireRole("Administrador"));
@@ -38,36 +41,29 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddHttpClient("ApiAuth", (provider, client) =>
 {
-    var configuration = provider.GetRequiredService<IConfiguration>();
-    client.BaseAddress = new Uri((configuration["Api:BaseUrl"] ?? "http://localhost:5139").TrimEnd('/') + "/");
+    var api = provider.GetRequiredService<IOptions<ApiEndpointOptions>>().Value;
+    client.BaseAddress = new Uri(api.BaseUrl.TrimEnd('/') + "/");
     client.Timeout = TimeSpan.FromSeconds(10);
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false });
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false }).AddHttpMessageHandler<CorrelationHandler>();
 builder.Services.AddHttpClient("ValidacionPublica", (provider, client) =>
 {
-    var configuration = provider.GetRequiredService<IConfiguration>();
-    client.BaseAddress = new Uri((configuration["Api:BaseUrl"] ?? "http://localhost:5139").TrimEnd('/') + "/");
+    var api = provider.GetRequiredService<IOptions<ApiEndpointOptions>>().Value;
+    client.BaseAddress = new Uri(api.BaseUrl.TrimEnd('/') + "/");
     client.Timeout = TimeSpan.FromSeconds(10);
-});
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("validacion-web", context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 30,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0
-            }));
-});
+}).AddHttpMessageHandler<CorrelationHandler>();
 
+
+HostingSetup.Require(HostingSetup.ValidOrigin(builder.Configuration["Api:BaseUrl"], !builder.Environment.IsDevelopment()), "Api:BaseUrl");
+builder.Services.Configure<ApiEndpointOptions>(builder.Configuration.GetSection("Api"));
+builder.AddOperationalHosting(api: false);
 var app = builder.Build();
+app.UseOperationalHosting(api: false);
+app.UseExceptionHandler("/Home/Error");
+app.MapGet("/health/live", () => Results.Json(new { status = "Healthy" })).AllowAnonymous().RequireRateLimiting("health");
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }

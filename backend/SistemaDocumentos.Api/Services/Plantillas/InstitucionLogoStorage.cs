@@ -1,12 +1,13 @@
 using System.Security.Cryptography;
+using SistemaDocumentos.Api.Operations;
 using SistemaDocumentos.Api.Models.Plantillas;
 using SistemaDocumentos.Api.Services.Firmantes;
 
 namespace SistemaDocumentos.Api.Services.Plantillas;
 
-public sealed class InstitucionLogoStorage(IHostEnvironment environment)
+public sealed class InstitucionLogoStorage(ResourceStorage storage)
 {
-    private readonly string root = Path.Combine(environment.ContentRootPath, "App_Data", "recursos", "instituciones");
+    private readonly string root = storage.Resolve("instituciones");
     public async Task<Recurso> SaveAsync(IFormFile file, CancellationToken ct)
     {
         if (file.Length > FirmaStorage.MaxBytes) throw PlantillasApiException.BadRequest("El logo supera 2 MB.");
@@ -34,6 +35,6 @@ public sealed class InstitucionLogoStorage(IHostEnvironment environment)
     {
         if (!System.Text.RegularExpressions.Regex.IsMatch(uri, @"^instituciones/[a-f0-9]{32}\.png$"))
             throw PlantillasApiException.BadRequest("Referencia de logo no permitida.");
-        return Path.Combine(root, Path.GetFileName(uri));
+        return storage.Resolve(uri);
     }
 }

@@ -5,11 +5,11 @@ using SistemaDocumentos.Web.Security;
 namespace SistemaDocumentos.Web.Controllers;
 
 [Authorize(Policy = WebAuthorization.CanManageSigners)]
-public sealed class FirmantesController(IConfiguration configuration) : Controller
+public sealed class FirmantesController(IOptions<ApiEndpointOptions> apiOptions) : Controller
 {
     public IActionResult Index()
     {
-        ViewData["ApiBaseUrl"] = configuration["Api:BaseUrl"]?.TrimEnd('/') ?? "http://localhost:5139";
+        ViewData["ApiBaseUrl"] = apiOptions.Value.BaseUrl.TrimEnd('/');
         return View();
     }
 }

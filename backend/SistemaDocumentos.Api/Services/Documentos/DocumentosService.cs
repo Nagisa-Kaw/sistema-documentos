@@ -139,7 +139,7 @@ public sealed class DocumentosService(
 
     public async Task<DocumentoDto> GenerateAsync(GenerarDocumentoRequest request, CancellationToken cancellationToken)
     {
-        var preparation = preparationStore.Take(request.PreparacionId);
+        var preparation = preparationStore.Take(request.PreparacionId, await currentUser.GetRequiredUserIdAsync(cancellationToken));
         return await GeneratePreparedAsync(preparation, request.PdfBase64, cancellationToken);
     }
 
@@ -166,7 +166,8 @@ public sealed class DocumentosService(
                 await transaction.CommitAsync(cancellationToken);
                 return await GetAsync(existingId.Value, true, cancellationToken);
             }
-            pending = await documentoStorage.SavePendingAsync(preparation.Folio, pdfBase64, cancellationToken);
+            if (preparation.ExpiraEn <= DateTime.UtcNow)
+                throw PlantillasApiException.Conflict("La preparación expiró. Vuelve a preparar el documento.");
             var publication = await PublicationQuery()
                 .SingleOrDefaultAsync(x => x.Id == preparation.PublicacionPlantillaId, cancellationToken)
                 ?? throw PlantillasApiException.NotFound("La publicación usada para preparar el documento ya no existe.");
@@ -177,6 +178,8 @@ public sealed class DocumentosService(
             await catalogs.ValidatePublishedAsync(publication, true, cancellationToken);
             await signers.RecheckAsync(publication.PlantillaVersionId, publication.PlantillaVersion.InstitucionVersionId,
                 preparation.Firmas ?? [], cancellationToken);
+            pending = await documentoStorage.SavePendingAsync(preparation.Folio, pdfBase64,
+                publication.PlantillaVersion.AnchoPt, publication.PlantillaVersion.AltoPt, cancellationToken);
 
             var resource = new Recurso
             {
@@ -284,7 +287,8 @@ public sealed class DocumentosService(
             .Include(x => x.PdfRecurso)
             .SingleOrDefaultAsync(x => x.DocumentoId == id, cancellationToken)
             ?? throw PlantillasApiException.NotFound("El documento no existe.");
-        return documentoStorage.GetExisting(emission.PdfRecurso.Uri, emission.PdfRecurso.NombreOriginal, emission.PdfRecurso.Mime);
+        return documentoStorage.GetExisting(emission.PdfRecurso.Uri, emission.PdfRecurso.NombreOriginal, emission.PdfRecurso.Mime,
+            emission.PdfRecurso.Bytes, emission.PdfRecurso.Sha256);
     }
 
     private IQueryable<PublicacionPlantilla> PublicationQuery() => dbContext.PublicacionesPlantilla

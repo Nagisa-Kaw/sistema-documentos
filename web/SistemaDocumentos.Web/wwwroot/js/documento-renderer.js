@@ -53,6 +53,8 @@
             output.renderAll();
             const orientation = width > height ? "landscape" : "portrait";
             const pdf = new window.jspdf.jsPDF({ unit: "pt", format: [width, height], orientation, compress: true });
+            // Informativo: la BD y la preparación del servidor siguen siendo la autoridad.
+            pdf.setProperties({ title: prepared.folio || "Documento institucional", creator: "SistemaDocumentos" });
             const image = output.toDataURL({ format: "png", multiplier: 3 });
             pdf.addImage(image, "PNG", 0, 0, width, height, undefined, "FAST");
             return pdf.output("datauristring").split(",")[1];

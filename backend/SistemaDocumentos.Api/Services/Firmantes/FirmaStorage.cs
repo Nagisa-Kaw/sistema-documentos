@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using SistemaDocumentos.Api.Operations;
 using SistemaDocumentos.Api.Models.Plantillas;
 using SistemaDocumentos.Api.Services.Plantillas;
 
@@ -10,10 +11,10 @@ public sealed record FirmaImagen(byte[] Bytes, string Mime, int Width, int Heigh
     public string DataUrl => $"data:{Mime};base64,{Convert.ToBase64String(Bytes)}";
 }
 
-public sealed class FirmaStorage(IHostEnvironment environment)
+public sealed class FirmaStorage(ResourceStorage storage)
 {
-    public const int MaxBytes = 2 * 1024 * 1024;
-    private readonly string root = Path.GetFullPath(Path.Combine(environment.ContentRootPath, "App_Data", "recursos", "firmas"));
+    public const int MaxBytes = SistemaDocumentos.Hosting.UploadOptions.ImageBytes;
+    private readonly string root = storage.Resolve("firmas");
 
     public static (int Width, int Height) Validate(byte[] bytes, string mime, string extension)
     {

@@ -6,7 +6,7 @@ namespace SistemaDocumentos.Web.Controllers;
 
 [Authorize(Policy = WebAuthorization.CanViewAudit)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AuditoriaController(IConfiguration configuration) : Controller
+public sealed class AuditoriaController(IOptions<ApiEndpointOptions> apiOptions) : Controller
 {
-    public IActionResult Index() { ViewData["ApiBaseUrl"] = configuration["Api:BaseUrl"] ?? "http://localhost:5139"; return View(); }
+    public IActionResult Index() { ViewData["ApiBaseUrl"] = apiOptions.Value.BaseUrl; return View(); }
 }

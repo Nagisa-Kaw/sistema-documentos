@@ -6,4 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Compile Include="../../shared/Hosting/*.cs" Link="Hosting/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

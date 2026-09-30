@@ -18,7 +18,7 @@ public sealed class PlantillasExceptionHandler(ILogger<PlantillasExceptionHandle
 
         if (status >= 500)
         {
-            logger.LogError(exception, "Error no controlado en la API de SistemaDocumentos.");
+            logger.LogError("Error no controlado {ErrorType}; correlación {CorrelationId}", exception.GetType().Name, context.TraceIdentifier);
         }
 
         context.Response.StatusCode = status;
@@ -27,7 +27,7 @@ public sealed class PlantillasExceptionHandler(ILogger<PlantillasExceptionHandle
             Status = status,
             Title = title,
             Detail = detail,
-            Instance = context.Request.Path
+            Extensions = { ["correlationId"] = context.TraceIdentifier }
         }, cancellationToken);
         return true;
     }

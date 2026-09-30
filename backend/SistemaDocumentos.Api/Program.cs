@@ -2,7 +2,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
-using System.Threading.RateLimiting;
+using SistemaDocumentos.Hosting;
+using SistemaDocumentos.Api.Operations;
 using SistemaDocumentos.Api.Data;
 using SistemaDocumentos.Api.Models;
 using SistemaDocumentos.Api.Services.Documentos;
@@ -22,17 +23,16 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Routing.EndpointMiddleware", Log
 // Add services to the container.
 
 builder.Services.AddControllers();
-builder.Services.AddDataProtection().SetApplicationName("SistemaDocumentos");
-builder.Services.AddProblemDetails();
+
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions["correlationId"] = ctx.HttpContext.TraceIdentifier);
 builder.Services.AddExceptionHandler<PlantillasExceptionHandler>();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
+var connectionString = OperationalSetup.ValidateConfiguration(builder);
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+    options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 0, 0))));
 
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
@@ -79,6 +79,7 @@ builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.Applic
 });
 builder.Services.AddAuthorization(options =>
 {
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
     options.AddPolicy(DocumentAuthorization.CanManageUsers, policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanViewAudit, policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanManageDocumentStatus, policy => policy.RequireRole(DocumentAuthorization.Administrador));
@@ -123,30 +124,7 @@ builder.Services.AddSingleton<DocumentoStorage>();
 builder.Services.AddSingleton<DocumentoPreparationStore>();
 builder.Services.AddSingleton<DocumentoDesignResolver>();
 
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("validacion-publica", context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                // La Web actúa como proxy local y aplica su propio límite por visitante.
-                PermitLimit = context.Connection.RemoteIpAddress is { } address &&
-                    System.Net.IPAddress.IsLoopback(address) ? 300 : 30,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0
-            }));
-    options.AddPolicy("auth-login", context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = System.Net.IPAddress.IsLoopback(context.Connection.RemoteIpAddress ?? System.Net.IPAddress.None) ? 100 : 10,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0
-            }));
-});
+
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("SistemaDocumentosWeb", policy =>
@@ -157,8 +135,14 @@ builder.Services.AddCors(options => options.AddPolicy("SistemaDocumentosWeb", po
     }
 }));
 
+builder.AddOperationalHosting(api: true);
 var app = builder.Build();
+_ = app.Services.GetRequiredService<ResourceStorage>();
+app.UseOperationalHosting(api: true);
 app.UseExceptionHandler();
+app.UseStatusCodePages(async ctx => await Results.Problem(statusCode: ctx.HttpContext.Response.StatusCode, extensions: new Dictionary<string, object?> { ["correlationId"] = ctx.HttpContext.TraceIdentifier }).ExecuteAsync(ctx.HttpContext));
+if (!app.Environment.IsDevelopment()) app.UseHsts();
+app.MapOperationalHealth();
 if (app.Environment.IsDevelopment())
 {
     await DevelopmentIdentitySeeder.SeedAsync(app.Services, app.Configuration);

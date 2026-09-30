@@ -38,7 +38,7 @@ public sealed class CicloVidaAuditMiddleware(RequestDelegate next, IServiceScope
                         DatosNuevos = JsonSerializer.Serialize(new { Accion = match.Groups["action"].Value, Resultado = "Rechazado", Http = errorStatus }) });
                     await db.SaveChangesAsync(CancellationToken.None);
                 }
-                catch (Exception e) { logger.LogError(e, "No se pudo auditar un intento fallido del ciclo de vida."); }
+                catch (Exception e) { logger.LogError("No se pudo auditar un intento fallido del ciclo de vida ({ErrorType}); correlación {CorrelationId}", e.GetType().Name, context.TraceIdentifier); }
             }
         }
     }

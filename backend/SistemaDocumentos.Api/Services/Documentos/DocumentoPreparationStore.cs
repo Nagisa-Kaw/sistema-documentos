@@ -29,10 +29,10 @@ public sealed class DocumentoPreparationStore
         preparations[preparation.Id] = preparation;
     }
 
-    public DocumentoPreparation Take(Guid id)
+    public DocumentoPreparation Take(Guid id, string userId)
     {
         RemoveExpired();
-        if (!preparations.TryRemove(id, out var preparation))
+        if (!preparations.TryGetValue(id, out var owned) || owned.CreadoPorUsuarioId != userId || !preparations.TryRemove(id, out var preparation))
         {
             throw Plantillas.PlantillasApiException.NotFound("La preparación no existe, ya fue utilizada o expiró. Vuelve a preparar el documento.");
         }

@@ -44,3 +44,12 @@ backend/SistemaDocumentos.Api/App_Data/
 
 # Local configuration and credentials
 **/secrets.json
+
+# Protection keys, private certificates and accidental local QA/backups
+**/DataProtection-Keys/
+*.pfx
+*.p12
+backup-*.sql
+*_pre-*.sql
+App_Data*.zip
+**/Verificaciones/

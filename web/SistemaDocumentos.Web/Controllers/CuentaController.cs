@@ -24,6 +24,7 @@ public sealed class CuentaController(IHttpClientFactory clientFactory, ILogger<C
     [HttpPost]
     [ValidateAntiForgeryToken]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("auth-login")]
     public async Task<IActionResult> Login(LoginViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return View(model);

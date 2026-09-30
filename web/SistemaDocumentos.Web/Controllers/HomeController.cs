@@ -28,7 +28,8 @@ namespace SistemaDocumentos.Web.Controllers
         [Microsoft.AspNetCore.Authorization.AllowAnonymous]
         public IActionResult Error()
         {
-            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+            _logger.LogError("Error Web; correlación {CorrelationId}", HttpContext.TraceIdentifier);
+            return View(new ErrorViewModel { RequestId = HttpContext.TraceIdentifier });
         }
     }
 }

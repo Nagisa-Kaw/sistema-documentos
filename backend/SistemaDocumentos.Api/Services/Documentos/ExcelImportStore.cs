@@ -9,8 +9,8 @@ namespace SistemaDocumentos.Api.Services.Documentos;
 // El archivo original nunca se persiste. Solo se conserva una lectura acotada y temporal.
 public sealed class ExcelImportStore : BackgroundService
 {
-    public const int MaxRows = 100;
-    public const int MaxBytes = 5 * 1024 * 1024;
+    public const int MaxRows = SistemaDocumentos.Hosting.UploadOptions.ExcelRows;
+    public const int MaxBytes = SistemaDocumentos.Hosting.UploadOptions.ExcelBytes;
     private readonly object gate = new();
     private readonly Dictionary<Guid, (string User, ExcelImportacion Data)> imports = [];
 

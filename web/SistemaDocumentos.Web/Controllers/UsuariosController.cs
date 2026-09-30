@@ -4,11 +4,11 @@ namespace SistemaDocumentos.Web.Controllers
 {
     [Microsoft.AspNetCore.Authorization.Authorize(Policy = SistemaDocumentos.Web.Security.WebAuthorization.CanManageUsers)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public class UsuariosController(IConfiguration configuration) : Controller
+    public class UsuariosController(IOptions<ApiEndpointOptions> apiOptions) : Controller
     {
         public IActionResult Index()
         {
-            ViewData["ApiBaseUrl"] = configuration["Api:BaseUrl"] ?? "http://localhost:5139";
+            ViewData["ApiBaseUrl"] = apiOptions.Value.BaseUrl;
             return View();
         }
     }

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
+using SistemaDocumentos.Api.Operations;
 using SistemaDocumentos.Api.Services.Plantillas;
 
 namespace SistemaDocumentos.Api.Services.Documentos;
@@ -17,19 +18,19 @@ public sealed record PdfExistente(string Ruta, string Nombre, string Mime);
 public sealed class DocumentoStorage
 {
     private readonly string rootPath;
+    private readonly ResourceStorage storage;
     private readonly DocumentosOptions options;
 
-    public DocumentoStorage(IHostEnvironment environment, IOptions<DocumentosOptions> optionsAccessor)
+    public DocumentoStorage(ResourceStorage storage, IOptions<DocumentosOptions> optionsAccessor)
     {
         options = optionsAccessor.Value;
-        rootPath = Path.GetFullPath(Path.IsPathRooted(options.StoragePath)
-            ? options.StoragePath
-            : Path.Combine(environment.ContentRootPath, options.StoragePath));
+        this.storage = storage;
+        rootPath = storage.RootPath;
         Directory.CreateDirectory(Path.Combine(rootPath, "documentos"));
         Directory.CreateDirectory(Path.Combine(rootPath, "documentos", ".pending"));
     }
 
-    public async Task<PdfPendiente> SavePendingAsync(string folio, string pdfBase64, CancellationToken cancellationToken)
+    public async Task<PdfPendiente> SavePendingAsync(string folio, string pdfBase64, decimal width, decimal height, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(pdfBase64))
         {
@@ -39,8 +40,13 @@ public sealed class DocumentoStorage
         var separator = pdfBase64.IndexOf(',');
         if (pdfBase64.StartsWith("data:", StringComparison.OrdinalIgnoreCase) && separator >= 0)
         {
+            if (!pdfBase64[..separator].Equals("data:application/pdf;base64", StringComparison.OrdinalIgnoreCase))
+                throw PlantillasApiException.BadRequest("El MIME del archivo debe ser application/pdf.");
             pdfBase64 = pdfBase64[(separator + 1)..];
         }
+
+        if (pdfBase64.Length > 4 * ((options.MaxPdfBytes + 2) / 3))
+            throw PlantillasApiException.BadRequest("El PDF supera el límite permitido.");
 
         byte[] bytes;
         try
@@ -61,12 +67,14 @@ public sealed class DocumentoStorage
         {
             throw PlantillasApiException.BadRequest($"El PDF supera el límite de {options.MaxPdfBytes / 1024 / 1024} MB.");
         }
+        PdfEnvelopeValidator.Validate(bytes, width, height);
 
         var storedName = $"{Guid.NewGuid():N}.pdf";
         var uri = $"documentos/{storedName}";
         var finalPath = Resolve(uri);
         var pendingPath = Resolve($"documentos/.pending/{storedName}.tmp");
-        await File.WriteAllBytesAsync(pendingPath, bytes, cancellationToken);
+        try { await File.WriteAllBytesAsync(pendingPath, bytes, cancellationToken); }
+        catch { if (File.Exists(pendingPath)) File.Delete(pendingPath); throw; }
 
         return new PdfPendiente(
             $"{SanitizeFileName(folio)}.pdf",
@@ -89,7 +97,7 @@ public sealed class DocumentoStorage
         if (File.Exists(pending.RutaFinal)) File.Delete(pending.RutaFinal);
     }
 
-    public PdfExistente GetExisting(string uri, string name, string mime)
+    public PdfExistente GetExisting(string uri, string name, string mime, long expectedBytes, string expectedSha)
     {
         var path = Resolve(uri);
         if (!File.Exists(path))
@@ -97,24 +105,18 @@ public sealed class DocumentoStorage
             throw PlantillasApiException.NotFound("El PDF del documento no está disponible en el almacenamiento local.");
         }
 
-        return new PdfExistente(path, name, mime);
+        using var stream = File.OpenRead(path);
+        if (mime != "application/pdf" || stream.Length != expectedBytes || stream.Length > SistemaDocumentos.Hosting.UploadOptions.PdfBytes ||
+            !Convert.ToHexString(SHA256.HashData(stream)).Equals(expectedSha, StringComparison.OrdinalIgnoreCase))
+            throw PlantillasApiException.Conflict("La integridad del PDF almacenado cambió. Contacta al administrador.");
+        return new PdfExistente(path, SanitizeFileName(name), "application/pdf");
     }
 
-    private string Resolve(string uri)
-    {
-        var normalized = uri.Replace('/', Path.DirectorySeparatorChar);
-        var fullPath = Path.GetFullPath(Path.Combine(rootPath, normalized));
-        var allowedPrefix = rootPath.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        if (!fullPath.StartsWith(allowedPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            throw PlantillasApiException.BadRequest("La URI del recurso no es válida.");
-        }
-        return fullPath;
-    }
+    private string Resolve(string uri) => storage.Resolve(uri);
 
     private static string SanitizeFileName(string value)
     {
         foreach (var invalid in Path.GetInvalidFileNameChars()) value = value.Replace(invalid, '-');
-        return value;
+        return new string(value.Select(c => char.IsControl(c) || "<>:\"/\\|?*".Contains(c) ? '-' : c).ToArray());
     }
 }
