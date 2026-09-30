@@ -12,7 +12,7 @@
             <legend class="h6">1. Plantilla y archivo</legend>
             <div class="row g-3">
                 <div class="col-lg-6"><label for="batchPublication" class="form-label">Plantilla publicada</label><select id="batchPublication" class="form-select"><option value="">Cargando…</option></select></div>
-                <div class="col-lg-6"><label for="batchFile" class="form-label">Archivo Excel</label><input type="file" id="batchFile" class="form-control" accept=".xlsx" /><div class="form-text">.xlsx · hasta 5 MB, 100 filas por hoja y 50 columnas. Primera fila: encabezados. Usa valores, no fórmulas.</div></div>
+                <div class="col-lg-6"><label for="batchFile" class="form-label">Archivo Excel</label><input type="file" id="batchFile" class="form-control" accept=".xlsx,.xls" /><div class="form-text">.xlsx y .xls · hasta 5 MB y 50 columnas. Límite de filas configurable (2,000 por defecto). Primera fila: encabezados únicos. Usa valores, no fórmulas.</div></div>
                 <div class="col-12"><button id="batchUpload" type="button" class="btn btn-primary">Leer archivo</button></div>
             </div>
             <div id="batchMappingPanel" class="batch-step" hidden>
@@ -26,10 +26,13 @@
             <div id="batchPreviewPanel" class="batch-step" hidden>
                 <h4 class="h6">3. Revisar antes de generar</h4>
                 <p id="batchCounts" class="batch-summary"></p>
+                <div class="batch-actions mb-2"><label for="batchVisualRow" class="align-self-center">Vista previa documental de fila</label><select id="batchVisualRow" class="form-select batch-sheet"></select><button id="batchVisualPreview" type="button" class="btn btn-outline-primary">Ver documento de muestra</button></div>
+                <p class="form-text">La muestra no reserva folio ni emite un documento. El PDF oficial se genera exclusivamente en el servidor.</p>
+                <div class="batch-actions mb-2"><button type="button" id="batchPreviewPrev" class="btn btn-light">Anterior</button><span id="batchPreviewPage" class="align-self-center"></span><button type="button" id="batchPreviewNext" class="btn btn-light">Siguiente</button></div>
                 <div class="table-responsive batch-table"><table class="table align-middle"><thead><tr><th>Fila Excel</th><th>Valores de origen</th><th>Variables resultantes</th><th>Validación</th></tr></thead><tbody id="batchPreviewRows"></tbody></table></div>
                 <div id="batchPartial" class="form-check my-3" hidden><input type="checkbox" class="form-check-input" id="batchOnlyValid" /><label for="batchOnlyValid" class="form-check-label">Confirmo generar únicamente las filas válidas; las filas con errores no se emitirán.</label></div>
                 <button id="batchGenerate" class="btn btn-primary" type="button">Confirmar generación</button>
-                <p class="form-text">Mantén esta página abierta mientras genera. Puedes pausar y reanudar el mismo lote. Un lote nuevo se considera una emisión nueva.</p>
+                <p class="form-text">El servidor genera en segundo plano. Puedes cerrar la pestaña y regresar a Mis lotes. La API debe permanecer encendida. Un lote nuevo se considera una emisión nueva.</p>
             </div>
         </fieldset>
     </section>
@@ -44,9 +47,11 @@
                 <button type="button" id="batchResume" class="btn btn-primary">Reanudar pendientes</button>
                 <button type="button" id="batchPause" class="btn btn-light" hidden>Pausar después de esta fila</button>
                 <button type="button" id="batchRetry" class="btn btn-outline-primary" hidden>Reintentar fallidas</button>
+                <button type="button" id="batchStop" class="btn btn-outline-danger" hidden>Cancelar lote</button>
                 <a id="batchZip" class="btn btn-outline-primary" target="_blank" rel="noopener" hidden>Descargar PDFs del lote</a>
                 <button type="button" id="batchNew" class="btn btn-light">Nueva importación</button>
             </div>
+            <div class="batch-actions mb-2"><button type="button" id="batchResultPrev" class="btn btn-light">Anterior</button><span id="batchResultPage" class="align-self-center"></span><button type="button" id="batchResultNext" class="btn btn-light">Siguiente</button></div>
             <div class="table-responsive batch-table"><table class="table align-middle"><thead><tr><th>Fila</th><th>Nombre</th><th>Resultado</th><th>Folio</th><th>Acción</th></tr></thead><tbody id="batchResultRows"></tbody></table></div>
         </div>
     </section>

@@ -8,11 +8,19 @@ namespace SistemaDocumentos.Api.Services.Plantillas;
 public sealed class CurrentUserAccessor(
     IHttpContextAccessor httpContextAccessor,
     IOptions<PlantillasOptions> options,
-    ApplicationDbContext dbContext)
+    ApplicationDbContext dbContext, SistemaDocumentos.Api.Services.Documentos.LoteExecutionActor actor)
 {
     public async Task<string> GetRequiredUserIdAsync(CancellationToken cancellationToken)
     {
         var userId = httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (actor.UserId is { } workerUser)
+        {
+            if (!await dbContext.Users.AnyAsync(x => x.Id == workerUser && x.Activo && !x.DebeCambiarPassword, cancellationToken) ||
+                !await (from ur in dbContext.UserRoles join r in dbContext.Roles on ur.RoleId equals r.Id
+                    where ur.UserId == workerUser && (r.Name == "Administrador" || r.Name == "Emisor") select ur).AnyAsync(cancellationToken))
+                throw new PlantillasApiException(403, "Emisión no autorizada", "La cuenta del lote ya no tiene permiso para emitir.");
+            userId = workerUser;
+        }
 
         if (string.IsNullOrWhiteSpace(userId) && options.Value.AllowIntegrationUserFallback)
         {

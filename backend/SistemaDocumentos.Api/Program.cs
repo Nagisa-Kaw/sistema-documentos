@@ -113,6 +113,9 @@ builder.Services.Configure<PlantillasOptions>(builder.Configuration.GetSection(P
 builder.Services.Configure<DocumentosOptions>(builder.Configuration.GetSection(DocumentosOptions.SectionName));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CurrentUserAccessor>();
+builder.Services.AddScoped<LoteExecutionActor>();
+builder.Services.AddOptions<LotesOptions>().Bind(builder.Configuration.GetSection("Lotes")).ValidateDataAnnotations().ValidateOnStart();
+builder.Services.AddHostedService<LotesWorker>();
 builder.Services.AddScoped<AccountWriteLock>();
 builder.Services.AddScoped<UsuariosService>();
 builder.Services.AddScoped<AuditoriaService>();

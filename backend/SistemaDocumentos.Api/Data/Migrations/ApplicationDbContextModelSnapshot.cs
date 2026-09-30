@@ -17,7 +17,7 @@ namespace SistemaDocumentos.Api.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.0")
+                .HasAnnotation("ProductVersion", "9.0.20")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             MySqlModelBuilderExtensions.HasCharSet(modelBuilder, "utf8mb4");
@@ -462,6 +462,16 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<long?>("ArchivoBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ArchivoNombre")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("ArchivoSha256")
+                        .HasColumnType("char(64)");
+
                     b.Property<DateTime>("CreadoEn")
                         .HasColumnType("datetime(6)");
 
@@ -487,15 +497,20 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("char(64)");
 
+                    b.Property<DateTime?>("UltimaAsignacionEn")
+                        .HasColumnType("datetime(6)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PublicacionPlantillaId");
 
                     b.HasIndex("CreadoPorUsuarioId", "CreadoEn");
 
+                    b.HasIndex("Estado", "UltimaAsignacionEn");
+
                     b.ToTable("Lote", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Lote_Estado", "`Estado` IN ('Preparado','Procesando','Completado','CompletadoConErrores','Fallido')");
+                            t.HasCheckConstraint("CK_Lote_Estado", "`Estado` IN ('Preparado','Procesando','Pausado','Cancelado','Completado','CompletadoConErrores','Fallido')");
                         });
                 });
 
@@ -522,11 +537,32 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.Property<int>("Fila")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("FinalizadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("IniciadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LeaseHasta")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<Guid>("LoteId")
                         .HasColumnType("char(36)");
 
                     b.Property<string>("PreparacionJson")
                         .HasColumnType("json");
+
+                    b.Property<Guid?>("ProcesamientoToken")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("ProximoIntentoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("Reintentable")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("ValoresJson")
                         .IsRequired()
@@ -540,9 +576,11 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.HasIndex("LoteId", "Fila")
                         .IsUnique();
 
+                    b.HasIndex("LoteId", "Estado", "LeaseHasta");
+
                     b.ToTable("LoteDetalle", null, t =>
                         {
-                            t.HasCheckConstraint("CK_LoteDetalle_Estado", "`Estado` IN ('Pendiente','Procesando','Exitoso','Invalido','Fallido')");
+                            t.HasCheckConstraint("CK_LoteDetalle_Estado", "`Estado` IN ('Pendiente','Procesando','Exitoso','Invalido','Fallido','Cancelado')");
                         });
                 });
 

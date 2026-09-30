@@ -31,6 +31,24 @@ public sealed class DocumentosService(
 
     private readonly DocumentosOptions options = optionsAccessor.Value;
 
+    // Preview de una fila, sin reservar folio/token ni guardar Documento/Recurso.
+    internal async Task<DocumentoPreparadoDto> PreviewValuesAsync(long publicationId, Dictionary<string, string?> input, CancellationToken ct)
+    {
+        _ = await currentUser.GetRequiredUserIdAsync(ct);
+        var publication = await PublicationQuery().SingleOrDefaultAsync(x => x.Id == publicationId && x.Activa, ct)
+            ?? throw PlantillasApiException.NotFound("La publicación no está disponible.");
+        await catalogs.ValidatePublishedAsync(publication, false, ct);
+        using var source = await disenoStorage.ReadAsync(publication.PlantillaVersion.DisenoRecurso.Uri, ct);
+        var signed = await signers.ResolveAsync(source.RootElement, publication.PlantillaVersionId, publication.PlantillaVersion.InstitucionVersionId, ct);
+        var values = input.ToDictionary(x => x.Key, x => x.Value ?? "", StringComparer.OrdinalIgnoreCase);
+        values["FOLIO"] = "VISTA PREVIA"; values["NUMERO_DOCUMENTO"] = "VISTA PREVIA";
+        values["INSTITUCION"] = publication.PlantillaVersion.InstitucionVersion.Nombre; values["SIGLAS_INSTITUCION"] = publication.PlantillaVersion.InstitucionVersion.Siglas ?? "";
+        values["TIPO_DOCUMENTO"] = publication.TipoDocumentoVersion.Nombre;
+        var url = options.PublicBaseUrl.TrimEnd('/') + "/Validacion/Documento/preview-sin-emision"; values["QR"] = url;
+        return new(Guid.Empty, "VISTA PREVIA", "SIN CODIGO OFICIAL", url, publication.PlantillaVersion.AnchoPt,
+            publication.PlantillaVersion.AltoPt, designResolver.Resolve(signed.Diseno, values, url), DateTime.UtcNow.AddMinutes(5));
+    }
+
     public async Task<IReadOnlyList<PublicacionGeneracionDto>> GetPublicationsAsync(CancellationToken cancellationToken)
     {
         var publications = await PublicationQuery()

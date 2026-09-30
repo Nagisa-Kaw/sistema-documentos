@@ -8,7 +8,7 @@
     const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const normalize = value => value.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]/gu, "").toUpperCase();
     let publications = [], imported = null, preview = null, activeLot = null;
-    let idempotency = null, running = false, stopRequested = false, busy = false;
+    let idempotency = null, busy = false, polling = false, resultPage = 1, previewPage = 1;
 
     async function request(url, method = "GET", body) {
         const form = body instanceof FormData;
@@ -55,7 +55,7 @@
         root.querySelectorAll("[data-batch-variable]").forEach(input => input.addEventListener("change", invalidate));
     }
     async function guarded(action) {
-        if (busy || running) return;
+        if (busy) return;
         busy = true; $("batchSetup").disabled = true;
         try { await action(); } catch (error) { notice(error.message, "error"); }
         finally { busy = false; $("batchSetup").disabled = Boolean(activeLot); }
@@ -70,74 +70,80 @@
         $("batchRecent").value = lot.id;
         $("batchResult").hidden = false;
         $("batchSetup").disabled = true;
-        const processed = lot.exitosas + lot.fallidas;
-        $("batchProgress").value = lot.total ? 100 * processed / lot.total : 0;
-        $("batchProgressText").textContent = `${lot.exitosas} / ${lot.total} documentos generados · ${lot.fallidas} filas con error · ${lot.estado}${running ? " · Generando…" : ""}`;
+        $("batchProgress").value = lot.porcentaje;
+        $("batchProgressText").textContent = `${lot.exitosas} / ${lot.total} generados · ${lot.pendientes} pendientes · ${lot.procesando} en proceso · ${lot.fallidas} con error · ${lot.canceladas} canceladas · ${lot.estado}`;
         $("batchMetadata").textContent = `Lote ${lot.id} · ${lot.plantilla} v${lot.version} · ${lot.usuario} · ${new Date(lot.creadoEn + (lot.creadoEn.endsWith("Z") ? "" : "Z")).toLocaleString("es-MX")}`;
         $("batchResultRows").innerHTML = lot.filas.map(row => `<tr><td>${row.fila}</td><td>${esc(row.nombre)}</td><td><span class="status-badge ${row.estado === "Exitoso" ? "status-active" : ""}">${esc(row.estado)}</span>${row.error ? `<small class="d-block text-danger">${esc(row.error)}</small>` : ""}</td><td>${esc(row.folio || "—")}</td><td>${row.documentoId ? `<a href="${base}/api/documentos/${row.documentoId}/pdf" target="_blank" rel="noopener">Ver PDF</a> · <a href="/Documentos?documento=${row.documentoId}">Ver documento</a>` : "—"}</td></tr>`).join("");
-        $("batchResume").hidden = running || !lot.filas.some(row => ["Pendiente", "Procesando"].includes(row.estado));
-        $("batchPause").hidden = !running;
-        $("batchRetry").hidden = running || !lot.filas.some(row => row.estado === "Fallido");
-        $("batchNew").disabled = running;
-        $("batchRecent").disabled = running;
-        $("batchZip").hidden = !lot.exitosas;
+        $("batchResume").hidden = !["Preparado", "Pausado"].includes(lot.estado);
+        $("batchPause").hidden = lot.estado !== "Procesando";
+        $("batchRetry").hidden = !lot.reintentables || lot.estado === "Cancelado";
+        $("batchStop").hidden = !["Preparado", "Procesando", "Pausado"].includes(lot.estado);
+        $("batchResultPage").textContent = `Página ${lot.pagina} de ${lot.paginas}`;
+        $("batchResultPrev").disabled = lot.pagina <= 1;
+        $("batchResultNext").disabled = lot.pagina >= lot.paginas;
+        $("batchZip").hidden = !lot.exitosas || ["Preparado", "Procesando", "Pausado"].includes(lot.estado) || lot.procesando > 0;
         $("batchZip").href = `${base}${path}/${lot.id}/pdfs.zip`;
         history.replaceState(null, "", `/Documentos/Masiva?lote=${lot.id}`);
     }
     async function runLot() {
-        if (running || !activeLot) return;
-        running = true; stopRequested = false;
-        const id = activeLot.id;
-        showLot(activeLot);
-        notice("Generando una fila a la vez. Si recargas, abre este lote y pulsa Reanudar pendientes.");
-        try {
-            const lot = await request(`${path}/${id}`);
-            for (const row of lot.filas.filter(row => ["Pendiente", "Procesando"].includes(row.estado))) {
-                if (stopRequested) break;
-                const result = await request(`${path}/${id}/filas/${row.fila}/preparar`, "POST");
-                if (!result.documentoId) {
-                    // Una respuesta perdida se resuelve consultando/reanudando el mismo lote.
-                    // No se marca fallida ni se crea una emisión nueva ante un error de red.
-                    await request(`${path}/${id}/filas/${row.fila}/confirmar`, "POST", { preparacionId: result.preparado.preparacionId });
-                }
-                showLot(await request(`${path}/${id}`));
-                await new Promise(resolve => setTimeout(resolve, 0));
-            }
-            notice(stopRequested ? "Lote pausado. Los documentos confirmados están guardados." : "Procesamiento terminado. Revisa los resultados de cada fila.", "success");
-        } catch (error) { notice(`Proceso pausado: ${error.message} Reanuda este mismo lote para evitar emisiones repetidas.`, "error"); }
-        finally {
-            running = false;
-            try { showLot(await request(`${path}/${id}`)); await loadRecent(); }
-            catch { showLot(activeLot); }
-        }
+        if (!activeLot || busy) return;
+        await guarded(async () => {
+            showLot(await request(`${path}/${activeLot.id}/${activeLot.estado === "Pausado" ? "reanudar" : "iniciar"}`, "POST"));
+            notice("El servidor procesa el lote. Puedes cerrar esta pestaña y consultar este mismo lote después.");
+        });
     }
     $("batchUpload").addEventListener("click", () => guarded(async () => {
         const file = $("batchFile").files[0];
         if (!$("batchPublication").value) throw new Error("Selecciona una plantilla publicada.");
-        if (!file || !/\.xlsx$/i.test(file.name) || file.size > 5 * 1024 * 1024) throw new Error("Selecciona un .xlsx de hasta 5 MB.");
+        if (!file || !/\.(xlsx|xls)$/i.test(file.name) || file.size > 5 * 1024 * 1024) throw new Error("Selecciona un .xlsx o .xls real de hasta 5 MB.");
         if (imported) { await request(`${path}/importaciones/${imported.id}`, "DELETE"); imported = null; }
         const body = new FormData(); body.append("archivo", file);
         imported = await request(`${path}/importaciones`, "POST", body);
-        $("batchSheet").innerHTML = imported.hojas.map(sheet => `<option value="${esc(sheet.nombre)}">${esc(sheet.nombre)} · ${sheet.filas.length} filas</option>`).join("");
+        $("batchSheet").innerHTML = imported.hojas.map(sheet => `<option value="${esc(sheet.nombre)}">${esc(sheet.nombre)} · ${imported.totalesHojas[sheet.nombre]} filas</option>`).join("");
         renderMapping(); notice("Archivo leído. Revisa la hoja y las columnas antes de validar.");
     }));
     $("batchPublication").addEventListener("change", renderMapping);
     $("batchSheet").addEventListener("change", renderMapping);
     $("batchFile").addEventListener("change", () => { invalidate(); $("batchMappingPanel").hidden = true; });
-    $("batchPreview").addEventListener("click", () => guarded(async () => {
-        preview = await request(`${path}/preview`, "POST", configuration());
-        idempotency = crypto.randomUUID();
+    async function showPreview() {
+        preview = await request(`${path}/preview?pagina=${previewPage}`, "POST", configuration());
+        idempotency ||= crypto.randomUUID();
         const sheet = imported.hojas.find(x => x.nombre === $("batchSheet").value);
         $("batchCounts").textContent = `Filas válidas: ${preview.validas} · Filas con errores: ${preview.invalidas} · Total: ${preview.total}`;
         $("batchPreviewRows").innerHTML = preview.filas.map(row => `<tr><td>${row.fila}</td><td>${row.celdas.map((value, index) => `${esc(sheet.encabezados[index])}: ${esc(value || "(vacío)")}`).join("<br>")}</td><td>${Object.entries(row.valores).map(([key, value]) => `${esc(key)}: ${esc(value || "(vacío)")}`).join("<br>")}</td><td>${row.errores.length ? row.errores.map(error => `<span class="text-danger">${esc(error.columna)} / ${esc(error.variable)}: ${esc(error.motivo)}</span>`).join("<br>") : '<span class="status-badge status-active">Válida</span>'}</td></tr>`).join("");
         $("batchPreviewPanel").hidden = false;
+        $("batchVisualRow").innerHTML = preview.filas.filter(row => !row.errores.length).map(row => `<option value="${row.fila}">Fila ${row.fila}</option>`).join("");
+        $("batchVisualPreview").disabled = !$("batchVisualRow").options.length;
+        $("batchPreviewPage").textContent = `Página ${previewPage} de ${Math.ceil(preview.total / 25)}`;
+        $("batchPreviewPrev").disabled = previewPage <= 1;
+        $("batchPreviewNext").disabled = previewPage >= Math.ceil(preview.total / 25);
         $("batchPartial").hidden = !preview.invalidas;
         $("batchOnlyValid").checked = false;
         $("batchGenerate").disabled = !preview.validas;
         notice("Previsualización lista. Todavía no se ha emitido ningún documento.");
-    }));
+    }
+    $("batchPreview").addEventListener("click", () => guarded(async () => { previewPage = 1; await showPreview(); }));
+    $("batchPreviewPrev").addEventListener("click", () => guarded(async () => { previewPage--; await showPreview(); }));
+    $("batchPreviewNext").addEventListener("click", () => guarded(async () => { previewPage++; await showPreview(); }));
+    $("batchVisualPreview")?.addEventListener("click", () => {
+        if (busy) return;
+        // Abrir durante el gesto del usuario evita el bloqueo de popup al acabar el render.
+        const target = window.open("", "_blank");
+        if (!target) { notice("Permite la ventana de vista previa en tu navegador y vuelve a intentarlo.", "error"); return; }
+        target.opener = null; target.document.title = "Preparando vista previa";
+        return guarded(async () => {
+            try {
+                const prepared = await request(`${path}/preview-documento?fila=${Number($("batchVisualRow").value)}`, "POST", configuration());
+                const base64 = await window.DocumentoRenderer.renderPdf(prepared);
+                const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+                const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+                target.location.replace(url); setTimeout(() => URL.revokeObjectURL(url), 60000);
+                notice("Vista previa de muestra, sin folio ni documento oficial. El resultado almacenado procede del servidor.");
+            } catch (error) { target.close(); throw error; }
+        });
+    });
     $("batchGenerate").addEventListener("click", async () => {
-        if (busy || running || !preview) return;
+        if (busy || !preview) return;
         if (preview.invalidas && !$("batchOnlyValid").checked) { notice("Confirma generar solo las filas válidas, o cancela para corregir el Excel.", "error"); return; }
         await guarded(async () => {
             // Se conserva la misma clave incluso si se pierde la respuesta de creación.
@@ -153,16 +159,31 @@
         notice("Importación cancelada. Puedes corregir y volver a cargar el archivo.");
     }));
     $("batchResume").addEventListener("click", runLot);
-    $("batchPause").addEventListener("click", () => { stopRequested = true; notice("Se pausará cuando termine la fila actual."); });
+    $("batchPause").addEventListener("click", () => guarded(async () => { showLot(await request(`${path}/${activeLot.id}/pausar`, "POST")); notice("Lote pausado. Las filas ya iniciadas terminan de forma segura."); }));
+    $("batchStop").addEventListener("click", () => guarded(async () => {
+        if (!confirm("¿Cancelar este lote? Los documentos emitidos permanecen intactos; no se revocarán.")) return;
+        showLot(await request(`${path}/${activeLot.id}/cancelar`, "POST")); notice("Lote cancelado. Se conservan los documentos ya emitidos.");
+    }));
     $("batchRetry").addEventListener("click", async () => {
-        if (running || busy || !activeLot) return;
+        if (busy || !activeLot) return;
         await guarded(async () => showLot(await request(`${path}/${activeLot.id}/reintentar`, "POST")));
-        await runLot();
     });
     $("batchRefresh").addEventListener("click", () => guarded(async () => { await loadRecent(); if (activeLot) showLot(await request(`${path}/${activeLot.id}`)); }));
-    $("batchRecent").addEventListener("change", () => guarded(async () => { if ($("batchRecent").value) showLot(await request(`${path}/${$("batchRecent").value}`)); }));
-    $("batchNew").addEventListener("click", () => { if (!running) location.href = "/Documentos/Masiva"; });
-    window.addEventListener("beforeunload", event => { if (running) { event.preventDefault(); event.returnValue = ""; } });
+    $("batchRecent").addEventListener("change", () => guarded(async () => { resultPage = 1; if ($("batchRecent").value) showLot(await request(`${path}/${$("batchRecent").value}`)); }));
+    $("batchNew").addEventListener("click", () => { location.href = "/Documentos/Masiva"; });
+    async function refreshResult() {
+        if (!activeLot) return;
+        const id = activeLot.id;
+        const state = await request(`${path}/${id}/estado?pagina=${resultPage}`);
+        if (activeLot?.id === id) showLot(state);
+    }
+    $("batchResultPrev").addEventListener("click", () => guarded(async () => { resultPage--; await refreshResult(); }));
+    $("batchResultNext").addEventListener("click", () => guarded(async () => { resultPage++; await refreshResult(); }));
+    setInterval(async () => {
+        if (!activeLot || polling || busy || document.hidden) return;
+        polling = true;
+        try { await refreshResult(); } catch (error) { notice(error.message, "error"); } finally { polling = false; }
+    }, 3000);
     (async () => {
         try {
             publications = await request("/api/documentos/publicaciones");

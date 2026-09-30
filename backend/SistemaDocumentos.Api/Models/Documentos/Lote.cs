@@ -14,6 +14,11 @@ public sealed class Lote
     public DateTime? FinalizadoEn { get; set; }
     public string Estado { get; set; } = "Preparado";
     public required string SolicitudHash { get; set; }
+    public DateTime? UltimaAsignacionEn { get; set; }
+    // Históricos: null significa que entonces no se conservó la referencia de entrada.
+    public string? ArchivoNombre { get; set; }
+    public string? ArchivoSha256 { get; set; }
+    public long? ArchivoBytes { get; set; }
     public List<LoteDetalle> Detalles { get; set; } = [];
 }
 
@@ -30,4 +35,11 @@ public sealed class LoteDetalle
     // Snapshot de entrada y preparación recuperable; no es un catálogo de variables duplicado.
     public required string ValoresJson { get; set; }
     public string? PreparacionJson { get; set; }
+    public Guid? ProcesamientoToken { get; set; }
+    public DateTime? LeaseHasta { get; set; }
+    public DateTime? ProximoIntentoEn { get; set; }
+    public DateTime? IniciadoEn { get; set; }
+    public DateTime? FinalizadoEn { get; set; }
+    public int Intentos { get; set; }
+    public bool Reintentable { get; set; }
 }

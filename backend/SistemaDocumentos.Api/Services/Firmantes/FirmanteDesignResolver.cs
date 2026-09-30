@@ -73,7 +73,9 @@ public sealed class FirmanteDesignResolver(ApplicationDbContext db, FirmaStorage
         var signatures = await Signatures().Where(x => prepared.Select(p => p.FirmaId).Contains(x.Id)).ToListAsync(ct);
         foreach (var id in signatures.Select(x => x.FirmanteId).Distinct().Order())
         {
-            var locked = (await db.Firmantes.FromSqlInterpolated($"SELECT * FROM `Firmante` WHERE `Id` = {id} FOR UPDATE").ToListAsync(ct)).Single();
+            // Lectura compartida: varias emisiones pueden usar un firmante, pero
+            // su desactivación/cambio sigue esperando el fin de las transacciones.
+            var locked = (await db.Firmantes.FromSqlInterpolated($"SELECT * FROM `Firmante` WHERE `Id` = {id} FOR SHARE").AsNoTracking().ToListAsync(ct)).Single();
             foreach (var signature in signatures.Where(x => x.FirmanteId == id))
             {
                 signature.Firmante.Activo = locked.Activo; signature.Firmante.Inicio = locked.Inicio; signature.Firmante.Fin = locked.Fin;

@@ -35,7 +35,7 @@ public sealed class UploadOptions
     public const int PdfBytes = 25 * 1024 * 1024;
     public const int ImageBytes = 2 * 1024 * 1024;
     public const int EditorImageBytes = 5 * 1024 * 1024;
-    public const int ExcelRows = 100;
+    public const int ExcelRows = 2000;
     public long RequestBytes { get; set; } = 36 * 1024 * 1024;
     public long MultipartBytes { get; set; } = 6 * 1024 * 1024;
 }
