@@ -38,9 +38,9 @@ using (var workbook = new XLWorkbook())
     Check(read[0].Filas.Count == 3, "No conserva huecos entre filas");
     Check(read[0].Filas[0].Celdas[1].Valor == "2026-09-18", "Fecha Excel tipada");
     Check(read[0].Filas[2].Celdas[1].Error is not null, "Fórmula no bloqueada");
-    ws.Cell(102, 1).Value = "Fuera del límite";
+    ws.Cell(ExcelImportStore.MaxRows + 2, 1).Value = "Fuera del límite";
     using var large = new MemoryStream(); workbook.SaveAs(large); large.Position = 0;
-    try { ExcelImportStore.Read(large); throw new Exception("Se aceptaron más de 100 filas"); }
+    try { ExcelImportStore.Read(large); throw new Exception("Se aceptaron más filas que el límite configurado"); }
     catch (PlantillasApiException) { checks++; }
 }
 Console.WriteLine($"Excel y validación: {checks} comprobaciones correctas; sin modificar MySQL.");

@@ -8,6 +8,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Renderer/Renderer.csproj" />
     <Project Path="tests/Produccion/Produccion.csproj" />
+    <Project Path="tests/LotesBackground/LotesBackground.csproj" />
     <Project Path="tests/LotesExcel/LotesExcel.csproj" />
     <Project Path="tests/ValidacionEstados/ValidacionEstados.csproj" />
   </Folder>

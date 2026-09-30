@@ -4,6 +4,24 @@ Este documento registra los pasos realizados durante la configuración inicial d
 
 > Rama de integración utilizada: `develop`.
 
+## Fase local actual — lotes persistentes (29 de septiembre de 2026)
+
+Base inicial `64f5d9c9d719926045d96cb2b55854b724e2e706`.
+La generación masiva evoluciona a un BackgroundService con cola en MySQL,
+reservas por fila, recuperación, pausas/cancelación/reintentos, PDF oficial
+server-side y UI paginada. Soporta XLSX y XLS BIFF real; CSV queda deseable
+pendiente. Límite por defecto: 2,000 filas, configurable y acotado.
+Detalle y matriz de evidencia en `docs/generacion-masiva-background.md`.
+La prueba de volumen usa BD/Storage/keys QA separados, no `sistema_documentos`.
+Pruebas capturadas: 10/50/100/1,000 documentos, XLSX/XLS real, cierre de pestaña,
+Web detenido, API interrumpida y recuperada, pausa/cancelación, dos lotes/réplicas,
+errores y reintentos. Lote 1,000: 31 min 14 s, 32.01 docs/min, cero duplicados;
+1,000 PDF/SHA/ZIP verificados y 20 QR físicos públicos. Históricos: 65 documentos
+y 99 recursos intactos. Build 0 errores/0 advertencias. CSV deseable pendiente;
+no se declara benchmark de producción ni lote mayor de 1,000 probado.
+Esta fase **no está autorizada para push**. Instalación reproducible sigue
+pausada; no se inicia despliegue ni otro módulo.
+
 ## 1. Stack confirmado
 
 Se decidió utilizar:

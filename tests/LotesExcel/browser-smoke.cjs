@@ -73,7 +73,7 @@ async function json(request, route, method = 'GET', data) {
                 concurrentCreate = json(context.request, '/api/documentos/lotes', 'POST', route.request().postDataJSON());
             await route.continue();
         });
-        if (mode === '25') await page.route('**/api/documentos/lotes/*/filas/*/confirmar', async route => {
+        if (mode === '25') await page.route('**/api/documentos/lotes/*/iniciar', async route => {
             if (!concurrentReplay) concurrentReplay = json(context.request, new URL(route.request().url()).pathname, 'POST', route.request().postDataJSON());
             await route.continue();
         });
@@ -136,11 +136,12 @@ async function json(request, route, method = 'GET', data) {
             if (notice.startsWith('Proceso pausado:')) throw new Error(notice);
             await page.waitForTimeout(500);
         }
+        lot = await require('../LotesBackground/client.cjs').completeLot(context.request, api, lotId, headers);
         const elapsed = (Date.now() - start) / 1000;
         const seconds = lot.finalizadoEn && lot.iniciadoEn ? (Date.parse(lot.finalizadoEn) - Date.parse(lot.iniciadoEn)) / 1000 : elapsed;
         const expected = mode === 'errores' ? 1 : Number(mode);
         if (concurrentCreate) assert.equal((await concurrentCreate).id, lotId);
-        if (concurrentReplay) { const duplicateResult = await concurrentReplay; assert(lot.filas.some(row => row.documentoId === duplicateResult.id)); }
+        if (concurrentReplay) assert.equal((await concurrentReplay).id, lotId);
         assert.equal(lot.exitosas, expected, JSON.stringify(lot));
         assert.equal(lot.fallidas, mode === 'errores' ? 3 : 0);
         const afterCount = (await json(context.request, '/api/documentos')).length;
@@ -151,9 +152,11 @@ async function json(request, route, method = 'GET', data) {
             assert(duplicate.every(x => x.id === lotId));
         }
         const first = lot.filas.find(x => x.documentoId);
-        const confirmed = await Promise.all([1, 2].map(() => json(context.request, `/api/documentos/lotes/${lotId}/filas/${first.fila}/confirmar`, 'POST', { preparacionId: crypto.randomUUID() })));
-        assert(confirmed.every(x => x.id === first.documentoId));
-        const afterRetry = await json(context.request, `/api/documentos/lotes/${lotId}/reintentar`, 'POST');
+        const removed = await context.request.post(`${api}/api/documentos/lotes/${lotId}/filas/${first.fila}/confirmar`, { headers, data: { preparacionId: crypto.randomUUID() } });
+        assert.equal(removed.status(), 410, 'El navegador todavía puede confirmar filas');
+        const retry = await context.request.post(`${api}/api/documentos/lotes/${lotId}/reintentar`, { headers });
+        assert.equal(retry.status(), 409, 'Un lote sin errores reintentables debe rechazar retry');
+        const afterRetry = await json(context.request, `/api/documentos/lotes/${lotId}`);
         assert.equal(afterRetry.finalizadoEn, lot.finalizadoEn, 'Reintentar un lote finalizado cambió su fecha de finalización');
         await page.reload();
         await page.locator('#batchResult').waitFor({ state: 'visible' });

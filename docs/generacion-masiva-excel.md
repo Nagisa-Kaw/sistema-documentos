@@ -1,5 +1,16 @@
 # Generación masiva desde Excel — etapa funcional
 
+> Actualización local 29 de septiembre de 2026: el flujo vigente es
+> **background persistente**, PDF oficial server-side, XLSX y XLS real,
+> límite configurable de 2,000 filas por hoja y progreso paginado. Cerrar la
+> pestaña no detiene un lote iniciado. La API debe permanecer encendida.
+> Arquitectura, configuración y evidencia nueva en
+> [generacion-masiva-background.md](generacion-masiva-background.md).
+> QA aislado completado: 10/50/100/1,000 oficiales, XLS BIFF real, recuperación,
+> ZIP, 1,000 SHA y 20 QR físicos. CSV continúa como deseable pendiente.
+> Las secciones siguientes conservan el historial de la primera fase; sus
+> límites de 100 filas/XLSX y coordinación cliente **ya no son vigentes**.
+
 Estado: funcional y probado localmente el 18–19 de septiembre de 2026 en
 `feature/generacion-masiva-excel`, integrada mediante merge normal en `develop`
 el 21 de septiembre de 2026 para su publicación autorizada en GitHub. Esto no
