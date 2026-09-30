@@ -1,6 +1,6 @@
 # Checklist previo a una instalación real
 
-Esta lista no autoriza despliegue ni push. La fase de preparación queda local; ningún dominio, certificado real, proveedor cloud o servidor fue configurado.
+Esta lista no autoriza despliegue ni push. La fase de preparación fue publicada con autorización; render server-side permanece local. Ningún dominio, certificado real, proveedor cloud o servidor fue configurado.
 
 ## Plataforma y datos
 
@@ -48,12 +48,17 @@ Esta lista no autoriza despliegue ni push. La fase de preparación queda local; 
 - [ ] Revisar reconciliación de finales huérfanos ante apagado abrupto; no eliminar sin comparar con BD y backup.
 - [ ] Dimensionar memoria/CPU/concurrencia y medir PDF/Excel/ZIP con carga controlada antes de escalar.
 
-## Integridad documental pendiente
+## Renderer oficial y prerrequisitos pendientes de instalación
 
-- [ ] Decidir y autorizar worker server-side compatible con Fabric. El PDF cliente sigue siendo manipulable; SHA solo identifica bytes.
-- [ ] Generar bytes finales a partir de preparación del servidor, assets/fonts controlados y QR/firma resueltos; no aceptar PDF arbitrario del cliente como garantía institucional.
-- [ ] Revisar licencias/avisos de motor, Chromium y fuentes; QuestPDF exige validar elegibilidad vigente.
-- [ ] Golden tests de fidelidad para Carta/A4/orientación, textos, imágenes, tablas, QR y firmas.
+- [x] Generar bytes oficiales server-side con IDocumentPdfRenderer/Chromium/Fabric; contratos rechazan PDF/folio/QR/firma/HTML del cliente. Sin fallback legacy.
+- [x] Golden tests locales de Carta/A4/orientación, textos/imágenes/tablas/QR/firmas; históricos preservados.
+- [ ] Instalar browser correspondiente a Playwright .NET 1.63.0 y dependencias del SO con script del publish, probar sandbox con cuenta del servicio. Chrome instalado fue selección explícita local, no garantiza browser reproducible de Production.
+- [ ] Incluir avisos MIT (.NET/Fabric/jsPDF/QR), Apache-2.0 del driver y licencias de Chromium/terceros. No copiar fuentes comerciales sin licencia.
+- [ ] Instalar/verificar Arial y Times New Roman o conjunto autorizado con golden tests; no sustitución silenciosa. Linux pendiente de pruebas.
+- [ ] Configurar MaxConcurrency/MaxQueue/deadlines según memoria/CPU; probar fallos/reinicio, readiness y diagnóstico protegido. Límite por proceso; locks de BD pueden serializar publicaciones.
+- [ ] Planear persistencia de preparación individual, worker durable de lotes si se exige pestaña cerrada y reconciliación de archivos finales. No son funciones implementadas.
 - [ ] Diseñar firma criptográfica únicamente si se solicita; no confundir firma visual con autenticidad criptográfica.
 
 Detalles, límites, resultados locales y decisiones: [preparacion-produccion-seguridad.md](preparacion-produccion-seguridad.md).
+
+Contrato y operación del nuevo motor: [renderizado-pdf-servidor.md](renderizado-pdf-servidor.md). No desplegar ni publicar los commits locales del renderer sin nueva autorización.

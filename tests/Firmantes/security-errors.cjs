@@ -42,7 +42,7 @@ async function call(client,route,method='GET',data,status=200){const r=await cli
   await call(emisor,'/api/documentos/preparar','POST',{...prepare,publicacionPlantillaId:m.pubA},409); // cerrado por reemplazo
   const prepared=await call(emisor,'/api/documentos/preparar','POST',prepare);
   await call(admin,`/api/firmantes/${m.signerB}/estado`,'PUT',{activo:false});
-  try{await call(emisor,'/api/documentos/generar','POST',{preparacionId:prepared.preparacionId,pdfBase64:fs.readFileSync(path.join(out,'documentB.pdf')).toString('base64')},409);}
+  try{await call(emisor,'/api/documentos/generar','POST',{preparacionId:prepared.preparacionId},409);}
   finally{await call(admin,`/api/firmantes/${m.signerB}/estado`,'PUT',{activo:true});}
   // Solo se mueve temporalmente un recurso QA conocido; rutas absolutas comprobadas y restauración finally.
   const connection=secrets['ConnectionStrings:DefaultConnection'];const cfg=Object.fromEntries(connection.split(';').filter(Boolean).map(s=>{const i=s.indexOf('=');return[s.slice(0,i).trim().toLowerCase(),s.slice(i+1)];}));

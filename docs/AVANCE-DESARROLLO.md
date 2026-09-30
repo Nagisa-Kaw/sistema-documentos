@@ -325,4 +325,20 @@ Documentación operativa, inventario/IDOR, renderer/licencias, resultados y lím
 
 ---
 
+## 21. PDF oficial server-side — implementado y validado localmente
+
+La fase anterior de Preparación para Producción fue publicada explícitamente en origin/develop hasta `64e5f6a29065024a29e2b243a1b75fa8156bf07f`. Esta fase posterior permanece exclusivamente local en develop, sin ramas feature, push ni cambios a main.
+
+El navegador dejó de controlar los bytes oficiales. Confirmación individual, lote y reemisión/sustitución reciben únicamente preparación/idempotencia; campos extra PDF/folio/QR/firma/HTML se rechazan. IDocumentPdfRenderer + Microsoft.Playwright .NET 1.63.0 generan en Chromium con Fabric/jsPDF/QR locales y renderer JS compartido. Se releen diseño/recursos privados y se resuelven datos, folio, QR y firmantes en servidor; PDF validado, SHA y persistencia transaccional. Auditoría prospectiva del motor/versión, sin migración nueva ni metadata inventada para históricos.
+
+Browser reutilizable, contextos aislados offline, bloqueo de URLs externas/file/SVG/prototype/tipos/fuentes no permitidas, sandbox activo, concurrencia 2/cola 20/timeout 30 s configurables, cleanup y recuperación. Readiness incluye el motor y Diagnóstico Admin muestra métricas sin paths. Fuentes actuales Arial/Times New Roman; no se copiaron comerciales. Chromium descargado no arrancó en esta laptop; Chrome instalado se configuró explícitamente solo en User Secrets (sin desactivar sandbox ni fallback cliente). Linux/browser de instalación reproducible pendientes del operador.
+
+Pruebas: generación mediante Web sin función PDF cliente, cinco ataques rechazados, plantilla compleja/Carta/A4/ambas orientaciones con comparación visual RMS=0; cinco filas Excel/ZIP, diez confirmaciones concurrentes con folios/QR distintos, capacidad aislada peak 2, reemisión/replay, sustituciones con motor ausente/timeout sin cancelar origen y recuperación tras reinicio, fuentes/SSRF, roles y regresión completa. 29 QR leídos y consultados (27 QA nuevos más dos históricos). Se corrigió un error de origen en la fixture QA y se emitieron cuatro muestras adicionales sin reescribir ninguna emisión.
+
+Respaldo conjunto SQL/App_Data/Data Protection externo antes de cambios. Baseline real: 38 documentos y 64 recursos; todas las filas históricas de Documento/Emisión/Datos/Firmas y los 64 bytes/sha/uri/longitudes permanecen iguales. Total tras QA: 65 documentos; backups y evidencias fuera de Git. Build cero errores/advertencias; nueve migraciones al día, modelo sin diferencias y auditoría NuGet directa/transitiva sin alertas reportadas.
+
+Límites honestos: PDF rasterizado, sin firma criptográfica; preparación/replay individuales en memoria no sobreviven reinicio; lotes siguen orquestados por pestaña abierta y no son desatendidos; locks de BD pueden serializar publicación, semáforo por proceso y reconciliación de finales ante apagado abrupto pendientes. No despliegue ni siguiente fase. Detalles y resultados en `docs/renderizado-pdf-servidor.md`.
+
+---
+
 Este archivo debe actualizarse conforme avance la configuración técnica para mantener un registro comprensible del estado del proyecto y distinguir fases locales de integradas.

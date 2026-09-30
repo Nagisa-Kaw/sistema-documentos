@@ -25,10 +25,10 @@ async function json(client,url,method='GET',data,status=200){const r=await clien
   for(const [name,content]of bad){const p=await prep();const r=await json(admin,'/api/documentos/generar','POST',{preparacionId:p.preparacionId,pdfBase64:content},400);const d=await r.json();ok(!!d.correlationId,'error correlation '+name);ok(!d.instance&&!/stackTrace|\\Users\\|SELECT /i.test(JSON.stringify(d)),'sanitized error');ok(counts()===before,'no partial rows '+name);}
   // Otro actor no debe consumir una preparación ajena.
   const emitter=await request.newContext();await json(emitter,'/api/auth/login','POST',credentials('Emisor'));
-  await json(emitter,'/api/documentos/generar','POST',{preparacionId:prepare.preparacionId,pdfBase64:pdf},404);ok(counts()===before,'wrong actor no partial');
+  await json(emitter,'/api/documentos/generar','POST',{preparacionId:prepare.preparacionId},404);ok(counts()===before,'wrong actor no partial');
   const mpath=path.join(out,'document-manifest.json');let document;
   if(fs.existsSync(mpath))document=JSON.parse(fs.readFileSync(mpath));
-  else{document=await (await json(admin,'/api/documentos/generar','POST',{preparacionId:prepare.preparacionId,pdfBase64:pdf},201)).json();save('document-manifest.json',document);await json(admin,'/api/documentos/generar','POST',{preparacionId:prepare.preparacionId,pdfBase64:pdf},404);}
+  else{document=await (await json(admin,'/api/documentos/generar','POST',{preparacionId:prepare.preparacionId},201)).json();save('document-manifest.json',document);const replay=await (await json(admin,'/api/documentos/generar','POST',{preparacionId:prepare.preparacionId},201)).json();ok(replay.id===document.id,'replay');}
   const download=await json(admin,`/api/documentos/${document.id}/pdf`),bytes=await download.body();ok(download.headers()['content-type']==='application/pdf','pdf mime');ok(download.headers()['content-disposition'].includes('.pdf'),'disposition');ok(download.headers()['cache-control'].includes('no-store'),'pdf cache');
   const stored=sql(`SELECT r.Uri,r.Sha256 FROM EmisionDocumento e JOIN Recurso r ON r.Id=e.PdfRecursoId WHERE e.DocumentoId=${Number(document.id)}`).split('\t');ok(crypto.createHash('sha256').update(bytes).digest('hex')===stored[1].toLowerCase(),'pdf hash');ok(stored[0].startsWith('documentos/'),'internal resource path');fs.writeFileSync(path.join(out,'documento-produccion-qa.pdf'),bytes);
   ok((await (await json(anon,'/api/validacion/codigos/'+document.codigoValidacion)).json()).esValido,'manual');

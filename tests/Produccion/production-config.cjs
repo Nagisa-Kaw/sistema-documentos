@@ -45,7 +45,7 @@ async function failure(label,changes,key){const app=await start('api',port,{...e
   const remaining=Date.parse(utc)-Date.now();assert(Number.isFinite(remaining),'expiration UTC parse');
   console.log('Production: restauración, permisos, storage y rate limiting OK; esperando expiración controlada.');
   await pause(Math.max(0,remaining)+1500);
-  const expired=await get('/api/documentos/generar',{method:'POST',headers:auth,body:JSON.stringify({preparacionId:prepared.preparacionId,pdfBase64:Buffer.from('not-pdf').toString('base64')})});expect(expired.status===404,'expired preparation rejected');expect(sql('SELECT (SELECT COUNT(*) FROM Documento),(SELECT COUNT(*) FROM Recurso)',m.database)===rows,'expired no partial records');
+  const expired=await get('/api/documentos/generar',{method:'POST',headers:auth,body:JSON.stringify({preparacionId:prepared.preparacionId})});expect(expired.status===404,'expired preparation rejected');expect(sql('SELECT (SELECT COUNT(*) FROM Documento),(SELECT COUNT(*) FROM Recurso)',m.database)===rows,'expired no partial records');
   const logs=fs.readFileSync(app.logPath,'utf8');expect(!logs.includes(token)&&!logs.includes(credentials('Admin').password)&&!logs.includes(restoredConnection)&&!logs.includes('RequestPath'),'logs exclude tokens, passwords, connection and request scopes');
  }finally{await app.stop();}
  app=await start('api',port,{...env,ConnectionStrings__DefaultConnection:restoredConnection.replace(/Port=\d+/i,'Port=1')+';Connection Timeout=2;'},'database-unavailable');

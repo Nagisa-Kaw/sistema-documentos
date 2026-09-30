@@ -1,5 +1,7 @@
 # Preparación para producción, seguridad y operación
 
+**Actualización posterior — render server-side, 29/09/2026:** esta auditoría conserva la evidencia histórica de la preparación. Sus dos commits fueron publicados con autorización hasta `64e5f6a`. En la fase local posterior se eliminó PDF cliente del contrato oficial: ahora Chromium/Fabric genera desde información canónica. Ver [renderizado-pdf-servidor.md](renderizado-pdf-servidor.md) para arquitectura, Playwright .NET 1.63.0 (MIT, distinto de licencia del driver), pruebas, instalación, fuentes y límites. No se publicó esta nueva fase ni se desplegó. Las secciones «riesgo PDF» y «decisión de renderer» siguientes describen el estado anterior, no el contrato vigente.
+
 ## Auditoría inicial (29 de septiembre de 2026, antes de modificar código)
 
 Inicio verificado: develop limpio, HEAD y origin/develop en `4db55c848c76a015764fff959ce9796ed66bbb2e`; main local `a718a1e9e5038d12620ea60b60c70de33a3f8fe3`. Esta fase es exclusivamente local, sin despliegue, push ni ramas nuevas.

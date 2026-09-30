@@ -93,13 +93,12 @@ const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
     await call(admin,`/api/documentos/${m.replaceSource.id}/reemision/preparar`,'POST',{...replacement,valores:{NOMBRE:'otro'}},409);
     await call(admin,`/api/documentos/${m.replaceSource.id}/reemision/confirmar`,'POST',{idempotencia:p.idempotencia,preparacionId:p.preparado.preparacionId,pdfBase64:'invalid'},400);
     assert.equal(Number(sql('SELECT COUNT(*) FROM Documento;')),countBefore);await validate(m.replaceSource,'Vigente');
-    const pdfBase64=await page.evaluate(p=>window.DocumentoRenderer.renderPdf(p),p.preparado);
-    const confirm={idempotencia:p.idempotencia,preparacionId:p.preparado.preparacionId,pdfBase64};
+    const confirm={idempotencia:p.idempotencia,preparacionId:p.preparado.preparacionId};
     const results=await Promise.all([1,2].map(()=>call(admin,`/api/documentos/${m.replaceSource.id}/reemision/confirmar`,'POST',confirm,201)));
     assert.equal(results[0].id,results[1].id);m.replaced={id:results[0].id,folio:results[0].folio};save();
     assert.equal(Number(sql('SELECT COUNT(*) FROM Documento;')),countBefore+1);
    }
-   const retry=await call(admin,`/api/documentos/${m.replaceSource.id}/reemision/confirmar`,'POST',{idempotencia:m.replacementKey,preparacionId:crypto.randomUUID(),pdfBase64:'retry-without-render'},201);assert.equal(retry.id,m.replaced.id);
+   const retry=await call(admin,`/api/documentos/${m.replaceSource.id}/reemision/confirmar`,'POST',{idempotencia:m.replacementKey,preparacionId:crypto.randomUUID()},201);assert.equal(retry.id,m.replaced.id);
    await call(admin,`/api/documentos/${m.replaceSource.id}/reemision/preparar`,'POST',{...replacement,idempotencia:crypto.randomUUID()},409);
    await validate(m.replaceSource,'Cancelado');await validate(m.replaced,'Vigente');await pdf(m.replaced.id,'sustituto');
    const codes=sql(`SELECT COUNT(DISTINCT Folio),COUNT(DISTINCT TokenQr),COUNT(DISTINCT CodigoValidacion) FROM EmisionDocumento WHERE DocumentoId IN (${m.reissueSource.id},${m.reissued.id},${m.replaceSource.id},${m.replaced.id});`);assert.equal(codes,'4\t4\t4');
@@ -129,7 +128,7 @@ const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
    }
    assert(Number(sql("SELECT COUNT(*) FROM Bitacora WHERE Accion='CicloVidaIntentoFallido';"))>0);
    // Un solo documento QA vencido para probar la política sin alterar fechas de documentos existentes.
-   if(!m.expired){const p=await call(admin,'/api/documentos/preparar','POST',{publicacionPlantillaId:previous.pubB,valores:{NOMBRE:'QA vencido ciclo de vida'},venceEl:'2026-01-01T00:00:00Z'});const pdfBase64=await page.evaluate(p=>window.DocumentoRenderer.renderPdf(p),p);const d=await call(admin,'/api/documentos/generar','POST',{preparacionId:p.preparacionId,pdfBase64},201);m.expired={id:d.id,folio:d.folio};save();}
+   if(!m.expired){const p=await call(admin,'/api/documentos/preparar','POST',{publicacionPlantillaId:previous.pubB,valores:{NOMBRE:'QA vencido ciclo de vida'},venceEl:'2026-01-01T00:00:00Z'});const d=await call(admin,'/api/documentos/generar','POST',{preparacionId:p.preparacionId},201);m.expired={id:d.id,folio:d.folio};save();}
    await validate(m.expired,'Vencido');for(const action of ['cancelar','revocar'])await call(admin,`/api/documentos/${m.expired.id}/${action}`,'POST',{motivo:'ErrorDatos',confirmado:true},409);
    await page.reload();await page.locator('#documentSearch').fill(m.replaceSource.folio);await page.locator(`[data-history="${m.replaceSource.id}"]`).click();await page.locator('#documentHistoryModal.show').waitFor();await page.waitForTimeout(400);await page.screenshot({path:path.join(out,'historial-sustitucion.png'),fullPage:true});
    assert.deepEqual(errors,[]);m.checks=checks;save();console.log(JSON.stringify({checks,cancel:m.cancel,revoke:m.revoke,reissued:m.reissued,replaced:m.replaced,expired:m.expired,pdf:'Hashes originales idénticos',idempotencia:'OK',lote:'Sin cambios',observacionesPublicas:'No expuestas'}));

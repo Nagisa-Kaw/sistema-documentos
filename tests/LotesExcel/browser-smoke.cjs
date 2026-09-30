@@ -151,7 +151,7 @@ async function json(request, route, method = 'GET', data) {
             assert(duplicate.every(x => x.id === lotId));
         }
         const first = lot.filas.find(x => x.documentoId);
-        const confirmed = await Promise.all([1, 2].map(() => json(context.request, `/api/documentos/lotes/${lotId}/filas/${first.fila}/confirmar`, 'POST', { preparacionId: crypto.randomUUID(), pdfBase64: 'retry-after-success' })));
+        const confirmed = await Promise.all([1, 2].map(() => json(context.request, `/api/documentos/lotes/${lotId}/filas/${first.fila}/confirmar`, 'POST', { preparacionId: crypto.randomUUID() })));
         assert(confirmed.every(x => x.id === first.documentoId));
         const afterRetry = await json(context.request, `/api/documentos/lotes/${lotId}/reintentar`, 'POST');
         assert.equal(afterRetry.finalizadoEn, lot.finalizadoEn, 'Reintentar un lote finalizado cambió su fecha de finalización');

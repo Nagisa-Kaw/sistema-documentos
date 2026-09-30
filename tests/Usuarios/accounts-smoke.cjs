@@ -58,7 +58,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
   const headerless=await qa.post(api+'/api/auth/cambiar-password',{data:{actual:pass,nueva:password(),confirmacion:'x'}});assert.equal(headerless.status(),403);
   // Una emisión QA real; no repetir volúmenes. Documento y PDF quedan fuera del repo.
   await qp.goto(web+'/Documentos');await qp.waitForFunction(()=>!!window.DocumentoRenderer);
-  if(!manifest.document){const prepared=await call(qa,'/api/documentos/preparar','POST',{publicacionPlantillaId:9,valores:{NOMBRE:'QA Administración de cuentas'}});const pdf=await qp.evaluate(async p=>{const r=await window.DocumentoRenderer.renderPdf(p);return r;},prepared);const doc=await call(qa,'/api/documentos/generar','POST',{preparacionId:prepared.preparacionId,pdfBase64:pdf},201);manifest.document={id:doc.id,folio:doc.folio};}
+  if(!manifest.document){const prepared=await call(qa,'/api/documentos/preparar','POST',{publicacionPlantillaId:9,valores:{NOMBRE:'QA Administración de cuentas'}});const pdf=await qp.evaluate(async p=>{const r=await window.DocumentoRenderer.renderPdf(p);return r;},prepared);const doc=await call(qa,'/api/documentos/generar','POST',{preparacionId:prepared.preparacionId},201);manifest.document={id:doc.id,folio:doc.folio};}
   manifest.userId=id;manifest.email=email;fs.writeFileSync(manifestPath,JSON.stringify(manifest,null,2));
   const doc=await call(admin,'/api/documentos/'+manifest.document.id),pdf=await admin.get(api+`/api/documentos/${doc.id}/pdf`);assert.equal(pdf.status(),200);assert((await pdf.body()).subarray(0,4).toString()==='%PDF');fs.writeFileSync(path.join(out,'documento-usuarios-qa.pdf'),await pdf.body());
   const anon=await context();assert((await call(anon,'/api/validacion/codigos/'+doc.codigoValidacion)).esValido);
