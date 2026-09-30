@@ -63,7 +63,8 @@ const values={NOMBRE:'QA fidelidad servidor',CURSO:'Render documental',FECHA:'20
     m.documents[i]={id:doc.id,folio:doc.folio,name,width,height,prepared};persist();
    }
    const d=m.documents[i],pdf=await admin.get(apiUrl+`/api/documentos/${d.id}/pdf`);ok(pdf.status()===200,'official PDF');fs.writeFileSync(path.join(out,name+'-server.pdf'),await pdf.body());fs.writeFileSync(path.join(out,name+'-client.pdf'),Buffer.from(await page.evaluate(p=>DocumentoRenderer.renderPdf(p),d.prepared),'base64'));
-   ok((await (await anon.get(apiUrl+'/api/validacion/codigos/'+d.prepared.codigoValidacion)).json()).esValido,'public manual');
+   const current=await call(`/api/documentos/${d.id}`),publicResult=await (await anon.get(apiUrl+'/api/validacion/codigos/'+d.prepared.codigoValidacion)).json();
+   ok(publicResult.folio===d.folio&&publicResult.esValido===(current.estado==='Vigente'),'public manual preserves lifecycle state');
   }
   console.log('Carta/A4 y Web oficial: OK');
   if(fidelityOnly){save('fidelity-result.json',{checks,formats:4,javascriptErrors:errors});return;}
@@ -71,7 +72,6 @@ const values={NOMBRE:'QA fidelidad servidor',CURSO:'Render documental',FECHA:'20
   const lot=await call('/api/documentos/lotes/'+m.lot);for(const row of lot.filas){if(row.documentoId)continue;const p=await call(`/api/documentos/lotes/${m.lot}/filas/${row.fila}/preparar`,{});await call(`/api/documentos/lotes/${m.lot}/filas/${row.fila}/confirmar`,{preparacionId:p.preparado.preparacionId});}
   m.lotResult=await call('/api/documentos/lotes/'+m.lot);ok(m.lotResult.exitosas===5,'five official documents');const zip=await admin.get(apiUrl+`/api/documentos/lotes/${m.lot}/pdfs.zip`);ok(zip.status()===200,'ZIP');fs.writeFileSync(path.join(out,'lote-server-5.zip'),await zip.body());persist();console.log('Excel cinco filas y ZIP: OK');
   if(!m.concurrent){m.concurrent=[];const prepared=await Promise.all(Array.from({length:10},(_,i)=>call('/api/documentos/preparar',{publicacionPlantillaId:m.publications[0],valores:{...values,NOMBRE:'QA concurrente '+(i+1)}})));m.concurrentPrepared=prepared;persist();}
-  for(const p of m.concurrentPrepared||[]){if(m.concurrent.some(d=>d.preparacionId===p.preparacionId))continue;}
   if(m.concurrent.length<10){const pending=m.concurrentPrepared.filter(p=>!m.concurrent.some(d=>d.preparacionId===p.preparacionId));await Promise.all(pending.map(async p=>{const doc=await call('/api/documentos/generar',{preparacionId:p.preparacionId},201);m.concurrent.push({id:doc.id,folio:doc.folio,preparacionId:p.preparacionId});persist();}));}
   ok(new Set(m.concurrent.map(x=>x.folio)).size===10,'distinct concurrent folios');ok(Number(sql('SELECT COUNT(DISTINCT TokenQr) FROM EmisionDocumento WHERE DocumentoId IN ('+m.concurrent.map(x=>Number(x.id)).join(',')+')'))===10,'distinct QR');
   const diag=await call('/api/configuracion/diagnostico');ok(diag.rendering.peakConcurrency<=diag.rendering.maxConcurrency,'concurrency bounded');m.metrics=diag.rendering;persist();console.log('Concurrencia diez emisiones: OK');
