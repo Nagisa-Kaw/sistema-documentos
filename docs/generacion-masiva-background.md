@@ -126,6 +126,7 @@ Baseline principal: 65 documentos, 99 recursos; hashes antes de cambios.
 | Detener/pausar | Pausa sin avance después de drenar, reanuda; cancelar conserva emitidos y omite pendientes |
 | Errores por fila | Mixto: 2 válidas emitidas / 4 inválidas; nombre, vacío, fecha, número y booleano; mapeo obligatorio faltante |
 | No duplicados | Doble creación/inicio, replay, dos lotes y dos instancias; 1,000 enlaces/folios/tokens/recursos distintos |
+| Doble clic Web / dos sesiones | Clic doble real: una creación, cero requests de fila desde cliente y 5 documentos únicos; dos contextos autenticados independientes consultan el mismo resultado |
 | Cerrar pestaña | Probado; servidor continuó y mismo lote se consulta después |
 | Web detenido | Probado; API/worker continuaron |
 | API reiniciada | Corte abrupto durante lote 1,000, recuperación de reservas y finalización sin duplicados |
@@ -174,6 +175,8 @@ sin emitir documentos; quedó conservado y no se presenta como prueba exitosa.
 - Archivos corruptos, XLSX renombrado XLS, >5 MB, >2,000 filas, encabezados
   vacíos/duplicados se rechazan 400. Hoja solo de encabezados no emite. XLS no
   evalúa fórmulas; la detección exhaustiva de fórmulas BIFF sigue limitada.
+  Lector OOXML sin hojas rechazado en test directo; 14 comprobaciones de
+  importación/validación sin modificar MySQL.
 - Auditoría de importación, inicio, pausa, reanudación, cancelación, final y
   reintento verificada sin un evento administrativo por cada fila.
 - Regresión completa capturada: usuarios/cambio de contraseña/auditoría,
@@ -192,6 +195,7 @@ Resultados: `background-result.json`, `volume-metrics.json`,
 `pdf-volume-result.json`, `controls-result.json`, `replica-result.json`,
 `errors-result.json`, `retry-result.json`, `final-ui-result.json`,
 `main-pages-result.json`, `regression-result.json`, `history-result.json`.
+`double-click-result.json` registra doble clic y dos sesiones sin duplicados.
 `repo-audit-result.json` confirma ausencia de valores sensibles reales en cambios
 y artefactos QA/binarios; App_Data ignorada y main intacto.
 Manifiestos privados/QR/PDF/ZIP no se versionan. Backup SQL + App_Data + claves en
@@ -204,6 +208,8 @@ Manifiestos privados/QR/PDF/ZIP no se versionan. Backup SQL + App_Data + claves 
 - La API debe estar encendida. El proceso no continúa durante un apagado;
   recupera al arrancar. La importación aún sin convertir en lote permanece en
   memoria 30 minutos y no sobrevive reinicio. El lote persistido sí.
+  Si la pestaña se cierra entre crear el lote y solicitar inicio, queda Preparado:
+  volver a Mis lotes e iniciar/reanudar, sin volver a importar ni duplicarlo.
 - Falta un límite de concurrencia global entre réplicas; claim/locks evitan
   duplicados, pero los límites de worker/renderer son por proceso.
 - Se conserva la ventana preexistente del almacenamiento: corte abrupto entre

@@ -1,4 +1,5 @@
 using ClosedXML.Excel;
+using System.IO.Compression;
 using SistemaDocumentos.Api.Contracts;
 using SistemaDocumentos.Api.Services.Documentos;
 using SistemaDocumentos.Api.Services.Plantillas;
@@ -41,6 +42,25 @@ using (var workbook = new XLWorkbook())
     ws.Cell(ExcelImportStore.MaxRows + 2, 1).Value = "Fuera del límite";
     using var large = new MemoryStream(); workbook.SaveAs(large); large.Position = 0;
     try { ExcelImportStore.Read(large); throw new Exception("Se aceptaron más filas que el límite configurado"); }
+    catch (PlantillasApiException) { checks++; }
+}
+// Paquete OOXML real sin hojas: rechazo controlado, no simulación por extensión.
+using (var empty = new MemoryStream())
+{
+    using (var zip = new ZipArchive(empty, ZipArchiveMode.Create, leaveOpen: true))
+    {
+        foreach (var pair in new Dictionary<string, string>
+        {
+            ["[Content_Types].xml"] = "<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'><Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/><Override PartName='/xl/workbook.xml' ContentType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'/></Types>",
+            ["_rels/.rels"] = "<Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument' Target='xl/workbook.xml'/></Relationships>",
+            ["xl/workbook.xml"] = "<workbook xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'><sheets/></workbook>"
+        })
+        {
+            using var writer = new StreamWriter(zip.CreateEntry(pair.Key).Open()); writer.Write(pair.Value);
+        }
+    }
+    empty.Position = 0;
+    try { ExcelImportStore.Read(empty); throw new Exception("Se aceptó workbook sin hojas"); }
     catch (PlantillasApiException) { checks++; }
 }
 Console.WriteLine($"Excel y validación: {checks} comprobaciones correctas; sin modificar MySQL.");
