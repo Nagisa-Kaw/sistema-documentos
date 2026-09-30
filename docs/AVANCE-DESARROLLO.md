@@ -309,4 +309,20 @@ Arquitectura, endpoints, matriz de permisos, privacidad, resultados, respaldos y
 
 ---
 
+## 20. Preparación para producción, seguridad y observabilidad — local en develop
+
+El 29 de septiembre de 2026 se inició desde `4db55c848c76a015764fff959ce9796ed66bbb2e`, limpio y sincronizado con origin/develop tras el push autorizado de Usuarios/Roles/Auditoría. Esta fase se mantiene solo local, sin ramas nuevas, push, PR, cambios en main o despliegue.
+
+Development/Production separados, configuración crítica validada, URLs sin fallback local fuera de Development, Options por responsabilidad, cookies Secure/HttpOnly/Lax, expiración, claves persistentes externas con Dpapi/certificado, proxy allowlist y CORS explícito. Fallback de autenticación protege nuevas superficies por defecto; permisos existentes, antiforgery MVC y cabecera API se conservan. Headers compatibles, errores seguros/correlación y logs JSON sanitizados sin request paths/scopes con tokens.
+
+Health live/ready, comprobación MySQL/migraciones/storage/claves y Configuración/Diagnóstico real solo Administrador, sin modificar appsettings ni aplicar migraciones. Raíz de recursos única, límites coherentes, controles de traversal/enlaces y hashes de PDF al descargar; imágenes nuevas incrustadas sin URLs externas/SVG, temporales propios con limpieza acotada. Identity/EF se actualizaron por parche a 9.0.20, OpenAPI a 10.0.12, herramienta EF local fijada, sin migración ni cambio de frameworks.
+
+Recepción PDF reforzada: MIME/Base64/tamaño, sobre mínimo jsPDF, dimensiones, expiración/actor/publicación/firmantes y transacción. Folio en metadata informativa. Una prueba de bytes manipulados demuestra que estos controles no verifican correspondencia visual; se recomienda worker Chromium/Fabric server-side para siguiente fase autorizada. API sigue net10.0 y Web net8.0; runtimes/plan de soporte y licencias deben revisarse antes del despliegue.
+
+Backup SQL + recursos + claves y restauración aislada de 37 documentos/63 recursos; Identity/PDF/QR/auditoría recuperados. Única emisión QA nueva `CQAN-2026-000020` (38 documentos al final); recursos históricos idénticos. Pruebas de PDF inválido sin registros parciales, configuración/ACL/storage/DB/proxy/429, HTTPS local compartido, roles/CSRF, editor, Excel/ZIP y ciclo de vida tras reinicio; compilación 0 errores/advertencias y modelo/migraciones al día. La caída de DB se simuló de forma controlada; Windows denegó detener MySQL80 real, que sigue activo. No se afirma completada esa prueba literal de stop/start.
+
+Documentación operativa, inventario/IDOR, renderer/licencias, resultados y límites: `docs/preparacion-produccion-seguridad.md`; requisitos de instalación: `docs/despliegue-checklist.md`. Pendientes antes de producción real: bootstrap Admin, infraestructura HTTPS/proxy/permisos, parches/soporte, logs/backups operativos, CSP completa, stop/start MySQL con permisos y garantía server-side del PDF. Se espera revisión; no se inicia otra fase.
+
+---
+
 Este archivo debe actualizarse conforme avance la configuración técnica para mantener un registro comprensible del estado del proyecto y distinguir fases locales de integradas.

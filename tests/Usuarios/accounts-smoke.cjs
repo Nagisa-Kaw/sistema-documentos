@@ -63,7 +63,11 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
   const doc=await call(admin,'/api/documentos/'+manifest.document.id),pdf=await admin.get(api+`/api/documentos/${doc.id}/pdf`);assert.equal(pdf.status(),200);assert((await pdf.body()).subarray(0,4).toString()==='%PDF');fs.writeFileSync(path.join(out,'documento-usuarios-qa.pdf'),await pdf.body());
   const anon=await context();assert((await call(anon,'/api/validacion/codigos/'+doc.codigoValidacion)).esValido);
   // Todas las fuentes, filtros y corte estable mientras llegan eventos nuevos.
-  const events=await call(admin,'/api/auditoria?buscar='+id+'&tamano=100');const actions=events.items.map(x=>x.accion);for(const a of ['UsuarioCreado','UsuarioRolCambiado','UsuarioAccesoRestablecido','UsuarioActivado','UsuarioDesactivado','UsuarioPasswordCambiado','LoginExitoso','LoginFallido'])assert(actions.includes(a),a);
+  const events=await call(admin,'/api/auditoria?buscar='+id+'&tamano=100');
+  // El historial crece al repetir QA: el evento de creación puede quedar fuera de la primera página.
+  for(const action of ['UsuarioCreado','UsuarioRolCambiado','UsuarioAccesoRestablecido','UsuarioActivado','UsuarioDesactivado','UsuarioPasswordCambiado','LoginExitoso','LoginFallido']){
+    const filtered=await call(admin,'/api/auditoria?buscar='+id+'&accion='+action+'&tamano=25');assert(filtered.total>0,action);assert(filtered.items.every(x=>x.accion===action));
+  }
   const emitted=await call(admin,'/api/auditoria?accion=DocumentoEmitido&buscar='+doc.folio);assert.equal(emitted.total,1);
   const a=await call(admin,'/api/auditoria?tamano=25'),b=await call(admin,'/api/auditoria?tamano=25&pagina=2&corte='+encodeURIComponent(a.corte));assert(!a.items.some(x=>b.items.some(y=>x.fuente===y.fuente&&x.id===y.id)));const again=await call(admin,'/api/auditoria?tamano=25&corte='+encodeURIComponent(a.corte));assert.deepEqual(a.items,again.items);
   for(const x of [...a.items,...b.items]){const detail=await call(admin,`/api/auditoria/${x.fuente}/${x.id}`);assert(!/passwordHash|securityStamp|concurrencyStamp|tokenQr|cookie|authorization|tokenHash/i.test(JSON.stringify(detail)));}
