@@ -359,4 +359,16 @@ Límites honestos: PDF rasterizado, sin firma criptográfica; preparación/repla
 
 ---
 
+## 22. Buscador documental + Dashboard/estadísticas reales — fase local
+
+El 1 de octubre de 2026 se publicaron por autorización explícita los tres commits anteriores de lotes background hasta `3d2cfb98ec4f72e4ac70130f1c4f4fdaaee39b02`. Esa fase ya está en origin/develop. A partir de ese SHA se desarrolló esta fase nueva solo localmente sobre develop, sin push nuevo, feature branches, PR ni modificaciones de main.
+
+`/Documentos/Buscar` consulta MySQL con filtros combinables de persona/folio/curso/evento/año de emisión/firmante/tipo/lote/día o rango UTC/institución/estado. Paginación 25/50/100, orden fecha/folio, aliases configurables de variables libres y referencias históricas; tres SELECT por página, sin cargar recursos/PDF/diseños ni N+1. Detalle/historial/PDF y redirección autorizada a validación reutilizan las políticas vigentes. Administrador/Emisor/Consulta, Diseñador 403 y anónimo 401.
+
+Dashboard sin cifras simuladas: total/constancias/vigentes/vencidos/cancelados/revocados/documentos únicos validados QR, intentos/éxitos QR separados; agrupación SQL por tipo/curso/evento/año/firmante, Top10+Otros y barras nativas. Periodos recalculados en servidor, últimos documentos reales, actividad reducida por rol y cero datos soportados. Constancias por códigos explícitos de tipo, no por nombre; histórico de tipo/institución/firmante conservado. Lecturas consistentes RepeatableRead, sin cache ni librería nueva.
+
+Única migración: `20261001062826_AddConsultaEmisionesIndex`, índice de fecha de EmisionDocumento. Respaldos externos conjuntos SQL/Storage/claves antes de aplicarla. QA reutilizó los 1199 documentos aislados previos (incluido lote de 1000), sin generar otro lote; 94 comprobaciones HTTP/UI, 15 fixtures SQL de aliases/eventos/versiones/fechas/Top10, cero datos y XSS almacenado escapado. Regresión de 65 comprobaciones/14 pantallas/editor, PDF y ZIP existentes, QR/manual y readiness. 65 documentos/99 recursos principales y 1199 documentos/1201 recursos QA siguen idénticos en bytes/hashes/metadatos; 20 QR físicos históricos coinciden. Compilación cero errores/advertencias, EF al día.
+
+Limitaciones: aliases/clasificación configurables requieren decisiones institucionales; no fuzzy/fulltext ni SLA. El listado sencillo de generación se conserva compatible y el buscador paginado es la vía para consultas grandes. Evento positivo probado en fixtures porque el lote canónico no lo contiene. No se retoma instalación reproducible, móvil ni despliegue. Detalles, matriz de requerimientos, permisos y mediciones en `docs/buscador-estadisticas.md`.
+
 Este archivo debe actualizarse conforme avance la configuración técnica para mantener un registro comprensible del estado del proyecto y distinguir fases locales de integradas.

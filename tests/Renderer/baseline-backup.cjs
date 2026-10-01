@@ -11,5 +11,5 @@ const fonts=new Set(),types=new Set();
 function inspect(node){if(Array.isArray(node)){node.forEach(inspect);return;}if(node&&typeof node==='object'){if(node.fontFamily)fonts.add(node.fontFamily);if(node.type)types.add(node.type);Object.values(node).forEach(inspect);}}
 for(const r of resources.filter(x=>x.uri.startsWith('plantillas/')&&x.uri.endsWith('.json')))inspect(JSON.parse(fs.readFileSync(path.join(out,'App_Data/recursos',r.uri),'utf8')));
 const counts={};for(const table of ['Documento','EmisionDocumento','DocumentoDato','DocumentoFirma','Recurso','AspNetUsers','Bitacora','Validacion'])counts[table]=Number(sql('SELECT COUNT(*) FROM `'+table+'`'));
-save('baseline.json',{createdUtc:new Date().toISOString(),head:'64e5f6a29065024a29e2b243a1b75fa8156bf07f',counts,resources,fonts:[...fonts],types:[...types]});
+save('baseline.json',{createdUtc:new Date().toISOString(),head:execFileSync('git',['rev-parse','HEAD'],{cwd:repo,encoding:'utf8',windowsHide:true}).trim(),counts,resources,fonts:[...fonts],types:[...types]});
 console.log(JSON.stringify({counts,resourceHashesVerified:resources.length,fonts:[...fonts],types:[...types],backup:'SQL + App_Data + keys, fuera de Git'}));

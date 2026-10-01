@@ -6,6 +6,7 @@
     <Project Path="web/SistemaDocumentos.Web/SistemaDocumentos.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ConsultaDocumental/ConsultaDocumental.csproj" />
     <Project Path="tests/Renderer/Renderer.csproj" />
     <Project Path="tests/Produccion/Produccion.csproj" />
     <Project Path="tests/LotesBackground/LotesBackground.csproj" />
