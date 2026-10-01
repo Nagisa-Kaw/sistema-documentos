@@ -48,9 +48,15 @@
                 <button type="button" id="batchPause" class="btn btn-light" hidden>Pausar después de esta fila</button>
                 <button type="button" id="batchRetry" class="btn btn-outline-primary" hidden>Reintentar fallidas</button>
                 <button type="button" id="batchStop" class="btn btn-outline-danger" hidden>Cancelar lote</button>
-                <a id="batchZip" class="btn btn-outline-primary" target="_blank" rel="noopener" hidden>Descargar PDFs del lote</a>
+                <a id="batchZip" class="btn btn-outline-primary" target="_blank" rel="noopener" hidden>Descargar ZIP de PDFs</a>
+                <details class="export-menu"><summary class="btn btn-outline-primary">Más descargas</summary><div class="export-menu-links">
+                    <a id="batchCombined" target="_blank" rel="noopener">PDF combinado</a>
+                    <a id="batchFolios" target="_blank" rel="noopener">Listado de folios (CSV)</a>
+                    <a id="batchExcel" target="_blank" rel="noopener">Reporte Excel</a>
+                </div></details>
                 <button type="button" id="batchNew" class="btn btn-light">Nueva importación</button>
             </div>
+            <p id="batchExportScope" class="form-text"></p>
             <div class="batch-actions mb-2"><button type="button" id="batchResultPrev" class="btn btn-light">Anterior</button><span id="batchResultPage" class="align-self-center"></span><button type="button" id="batchResultNext" class="btn btn-light">Siguiente</button></div>
             <div class="table-responsive batch-table"><table class="table align-middle"><thead><tr><th>Fila</th><th>Nombre</th><th>Resultado</th><th>Folio</th><th>Acción</th></tr></thead><tbody id="batchResultRows"></tbody></table></div>
         </div>

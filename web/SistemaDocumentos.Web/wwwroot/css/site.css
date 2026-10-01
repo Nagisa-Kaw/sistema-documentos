@@ -2553,3 +2553,13 @@ body {
     #dashboardApp .dashboard-activity-item { flex-wrap: wrap; }
     #dashboardApp .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Descargas auxiliares, sin desplazar la jerarquía del PDF oficial. */
+.document-export-actions { display:flex; flex-wrap:wrap; gap:.6rem; align-items:start; }
+.export-menu { position:relative; text-align:left; }
+.export-menu summary { list-style:none; cursor:pointer; }
+.export-menu summary::-webkit-details-marker { display:none; }
+.export-menu-links { display:grid; gap:.65rem; padding:.9rem; margin-top:.25rem; background:#fff; border:1px solid #dce3ef; border-radius:.65rem; box-shadow:0 5px 15px #17375e12; min-width:13rem; }
+.export-menu-links a { color:#1649a3; text-decoration:none; }
+.export-menu-links a:hover { text-decoration:underline; }
+.export-menu-links a[hidden] { display:none; }
+.batch-actions > .btn { align-self:flex-start; }

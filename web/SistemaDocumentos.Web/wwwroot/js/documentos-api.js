@@ -302,6 +302,7 @@
         const h = await request(`/api/documentos/${id}/historial`), d = h.documento;
         byId('documentHistoryTitle').textContent = `${d.folio} · ${d.estado}`;
         byId('documentHistoryContent').innerHTML = `<p>${escapeHtml(d.propietario)} · ${escapeHtml(d.tipoDocumento)} · ${escapeHtml(d.plantilla)} v${d.versionPlantilla}</p>
+            <div class="document-export-actions"><a class="btn btn-outline-primary" href="${apiBase}/api/documentos/${id}/pdf" target="_blank" rel="noopener">PDF oficial</a><details class="export-menu"><summary class="btn btn-light">Exportar como imagen</summary><div class="export-menu-links"><a href="${apiBase}/api/documentos/${id}/png" target="_blank" rel="noopener">PNG · 150 DPI</a><a href="${apiBase}/api/documentos/${id}/jpg" target="_blank" rel="noopener">JPG · 150 DPI</a></div></details></div><p class="form-text">Las imágenes son derivados del PDF oficial histórico. Si tiene varias páginas se descargan juntas en un ZIP. Su estado actual se consulta mediante validación.</p>
             <p>Validaciones registradas: ${h.totalValidaciones}. Última: ${escapeHtml(formatDate(h.ultimaValidacion))}.</p>
             <ol class="document-history-list">${h.eventos.map(e => `<li class="mb-3"><strong>${escapeHtml(e.tipo)}</strong> · ${escapeHtml(new Date(e.fecha.endsWith('Z') ? e.fecha : e.fecha + 'Z').toLocaleString('es-MX'))}<br>
                 ${escapeHtml([e.estadoAnterior && `${e.estadoAnterior} → ${e.estadoNuevo}`, e.motivo, e.detalle, e.usuario].filter(Boolean).join(' · '))}

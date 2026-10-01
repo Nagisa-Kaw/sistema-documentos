@@ -83,6 +83,11 @@
         $("batchResultNext").disabled = lot.pagina >= lot.paginas;
         $("batchZip").hidden = !lot.exitosas || ["Preparado", "Procesando", "Pausado"].includes(lot.estado) || lot.procesando > 0;
         $("batchZip").href = `${base}${path}/${lot.id}/pdfs.zip`;
+        $("batchCombined").href = `${base}${path}/${lot.id}/pdf-combinado`;
+        $("batchCombined").hidden = !lot.exitosas;
+        $("batchFolios").href = `${base}${path}/${lot.id}/folios`;
+        $("batchExcel").href = `${base}${path}/${lot.id}/reporte-excel`;
+        $("batchExportScope").textContent = `PDFs existentes: ${lot.exitosas} de ${lot.total} filas. ${lot.exitosas < lot.total ? "El combinado y el ZIP son parciales: solo contienen documentos emitidos. " : ""}CSV y Excel incluyen todas las filas y sus resultados. Son derivados; no alteran el PDF oficial. El ZIP está disponible al terminar o cancelar el lote.`;
         history.replaceState(null, "", `/Documentos/Masiva?lote=${lot.id}`);
     }
     async function runLot() {
