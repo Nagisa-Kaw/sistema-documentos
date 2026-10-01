@@ -13,6 +13,12 @@ public sealed class PendingFileCleanup(ResourceStorage storage, ILogger<PendingF
         {
             try
             {
+                // Recuperación tras apagado abrupto; solo nuestros GUID .tmp, no artefactos finales.
+                var exports=storage.Resolve(".temporary/exportaciones");
+                if(Directory.Exists(exports))
+                    foreach(var file in Directory.EnumerateFiles(exports,"*.tmp",SearchOption.TopDirectoryOnly))
+                        if(Regex.IsMatch(Path.GetFileName(file),@"^[a-f0-9]{32}\.tmp$") && File.GetLastWriteTimeUtc(file)<DateTime.UtcNow.AddHours(-24))
+                            File.Delete(storage.Resolve(".temporary/exportaciones/"+Path.GetFileName(file)));
                 var directory = storage.Resolve("documentos/.pending");
                 if (Directory.Exists(directory))
                     foreach (var file in Directory.EnumerateFiles(directory, "*.tmp", SearchOption.TopDirectoryOnly))

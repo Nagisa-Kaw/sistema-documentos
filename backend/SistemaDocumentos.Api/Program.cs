@@ -125,6 +125,13 @@ builder.Services.AddOptions<ConsultaDocumentalOptions>().Bind(builder.Configurat
     .ValidateDataAnnotations().Validate(x => new[] { x.Nombre, x.Curso, x.Evento, x.TiposConstancia }.All(a => a.All(s => !string.IsNullOrWhiteSpace(s) && s.Length <= 80)), "Aliases/códigos documentales inválidos").ValidateOnStart();
 builder.Services.AddScoped<ConsultaDocumentalService>();
 builder.Services.AddScoped<DashboardService>();
+builder.Services.AddOptions<SistemaDocumentos.Api.Services.Exportaciones.ExportOptions>().Bind(builder.Configuration.GetSection("Exportaciones")).ValidateDataAnnotations().ValidateOnStart();
+builder.Services.AddSingleton<SistemaDocumentos.Api.Services.Exportaciones.ExportCapacity>();
+builder.Services.AddSingleton<SistemaDocumentos.Api.Services.Exportaciones.ExportTemporaryStore>();
+builder.Services.AddSingleton<SistemaDocumentos.Api.Services.Exportaciones.PdfImageRasterizer>();
+builder.Services.AddScoped<SistemaDocumentos.Api.Services.Exportaciones.DocumentExportService>();
+builder.Services.AddRateLimiter(o => o.AddPolicy("exportaciones", ctx => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+    ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit=30,Window=TimeSpan.FromMinutes(1),QueueLimit=0 })));
 builder.Services.AddScoped<DocumentoCicloVidaService>();
 builder.Services.AddScoped<CatalogosService>();
 builder.Services.AddScoped<InstitucionLogoStorage>();

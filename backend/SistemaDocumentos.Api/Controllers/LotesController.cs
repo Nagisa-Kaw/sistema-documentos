@@ -12,7 +12,7 @@ namespace SistemaDocumentos.Api.Controllers;
 [Route("api/documentos/lotes")]
 [Authorize(Policy = DocumentAuthorization.CanIssueDocuments)]
 public sealed class LotesController(LotesService service, ExcelImportStore imports,
-    CurrentUserAccessor currentUser, DocumentosService documents, SistemaDocumentos.Api.Operations.ResourceStorage storage) : ControllerBase
+    CurrentUserAccessor currentUser, DocumentosService documents, SistemaDocumentos.Api.Services.Exportaciones.DocumentExportService exports) : ControllerBase
 {
     [HttpPost("importaciones")]
     [RequestSizeLimit(6 * 1024 * 1024)]
@@ -81,33 +81,11 @@ public sealed class LotesController(LotesService service, ExcelImportStore impor
     public Task<LoteDto> Cancel(Guid id, CancellationToken ct) => service.ControlAsync(id, "cancelar", ct);
 
     [HttpGet("{id:guid}/pdfs.zip")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("exportaciones")]
+    [ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
     public async Task<IActionResult> Zip(Guid id, CancellationToken ct)
     {
-        var lot = await service.ReadOwnedAsync(id, ct);
-        if (lot.Estado is "Preparado" or "Procesando" or "Pausado" || lot.Detalles.Any(x => x.Estado == "Procesando"))
-            throw PlantillasApiException.Conflict("Espera a que termine el lote. El ZIP incluye solo documentos confirmados; los errores se muestran en resultados.");
-        var files = new List<PdfExistente>();
-        foreach (var row in lot.Detalles.Where(x => x.DocumentoId.HasValue))
-            files.Add(await documents.GetPdfAsync(row.DocumentoId!.Value, ct));
-        if (files.Count == 0) throw PlantillasApiException.Conflict("El lote todavía no tiene PDF confirmados.");
-        if (files.Sum(x => new FileInfo(x.Ruta).Length) > 1024L * 1024 * 1024)
-            throw PlantillasApiException.BadRequest("La descarga conjunta supera 1 GB; descarga los PDF individualmente.");
-        var directory = Path.Combine(storage.RootPath, ".temporary", "lotes"); Directory.CreateDirectory(directory);
-        var output = new FileStream(Path.Combine(directory, Guid.NewGuid().ToString("N") + ".zip"), FileMode.CreateNew,
-            FileAccess.ReadWrite, FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.DeleteOnClose | FileOptions.SequentialScan);
-        try
-        {
-            using (var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
-                foreach (var file in files)
-                {
-                    var entry = archive.CreateEntry(Path.GetFileName(file.Nombre), CompressionLevel.Fastest);
-                    await using var target = entry.Open();
-                    await using var source = System.IO.File.OpenRead(file.Ruta);
-                    await source.CopyToAsync(target, ct);
-                }
-            output.Position = 0;
-            return File(output, "application/zip", $"lote-{id}.zip");
-        }
-        catch { output.Dispose(); throw; }
+        var file=await exports.LotAsync(id,"zip",ct);
+        return File(file.Stream,file.Mime,file.Name);
     }
 }
