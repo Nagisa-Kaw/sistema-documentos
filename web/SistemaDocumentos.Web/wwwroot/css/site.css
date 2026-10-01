@@ -2528,3 +2528,28 @@ body {
 #auditApp th, #auditApp td:first-child { white-space: nowrap; }
 #userDetailTitle, #userSecretEmail, #userHistory { overflow-wrap: anywhere; }
 .sidebar-nav { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+
+/* Consultas reales: gráficas nativas, sin dependencias ni cifras decorativas. */
+.query-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.query-chart-grid h3 { font-size: 1.1rem; margin-bottom: 1.25rem; }
+.query-bars { display: grid; gap: .9rem; }
+.query-bar-label { display: flex; justify-content: space-between; gap: 1rem; font-size: .9rem; overflow-wrap: anywhere; }
+.query-bar-label strong { flex-shrink: 0; }
+.query-bar-track { background: #eef2f7; height: .5rem; border-radius: .5rem; margin-top: .4rem; }
+.query-bar-track span { display: block; background: #2563eb; height: 100%; border-radius: inherit; }
+.query-empty { color: #64748b; padding: 1rem 0; margin: 0; }
+.query-lot { min-width: 10rem; max-width: 14rem; overflow-wrap: anywhere; font-size: .8rem; }
+#searchApp table { min-width: 1400px; }
+#searchApp table td { max-width: 20rem; overflow-wrap: anywhere; }
+#dashboardApp .dashboard-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+#dashboardApp .stat-card-title { min-height: 2.5rem; }
+#dashboardApp .dashboard-activity-item time { flex-shrink: 0; }
+#dashboardApp .dashboard-content-grid > *, #dashboardApp .dashboard-main-stack > *, .query-chart-grid > * { min-width: 0; }
+#dashboardApp .dashboard-activity-item { display: flex; justify-content: space-between; }
+#dashboardApp .dashboard-activity-item > div { min-width: 0; overflow-wrap: anywhere; }
+#dashboardApp .dashboard-main-stack { min-width: 0; }
+@media (max-width: 767.98px) {
+    .query-chart-grid { grid-template-columns: 1fr; }
+    #dashboardApp .dashboard-activity-item { flex-wrap: wrap; }
+    #dashboardApp .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

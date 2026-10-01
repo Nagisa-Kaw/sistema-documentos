@@ -104,6 +104,7 @@
             if (selected) byId("documentSearch").value = selected.folio;
             renderDocuments();
             showNotice("");
+            if (selectedId) await showHistory(Number(selectedId));
         } catch (error) {
             documents = [];
             renderDocuments();

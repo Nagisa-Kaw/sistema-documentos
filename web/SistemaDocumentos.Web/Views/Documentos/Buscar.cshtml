@@ -1,0 +1,24 @@
+@{ ViewData["Title"] = "Buscador documental"; }
+<div id="searchApp" data-api-base-url="@ViewData["ApiBaseUrl"]" aria-busy="true">
+<section class="content-card">
+    <div class="documents-header"><div><h3>Documentos emitidos</h3><p class="text-muted mb-0">Filtros combinables sobre datos y referencias históricas. Nombre, Curso y Evento son variables semánticas configurables.</p></div><a class="btn btn-outline-primary" asp-action="Index">Gestión de documentos</a></div>
+    <form id="searchFilters" class="row g-3 mb-4">
+        @foreach (var field in new[] { ("nombre", "Nombre / beneficiario"), ("folio", "Folio"), ("curso", "Curso"), ("evento", "Evento"), ("firmante", "Firmante histórico"), ("tipo", "Tipo histórico"), ("institucion", "Institución histórica"), ("lote", "Lote (identificador)") })
+        { <div class="col-md-3"><label for="search-@field.Item1" class="form-label">@field.Item2</label><input id="search-@field.Item1" name="@field.Item1" class="form-control" type="search" maxlength="120"></div> }
+        <div class="col-md-3"><label for="search-anio" class="form-label">Año de emisión UTC</label><input id="search-anio" class="form-control" name="anio" type="number" min="1" max="9998"></div>
+        <div class="col-md-3"><label for="search-desde" class="form-label">Desde (día UTC)</label><input id="search-desde" class="form-control" name="desde" type="date"></div>
+        <div class="col-md-3"><label for="search-hasta" class="form-label">Hasta (día UTC, inclusive)</label><input id="search-hasta" class="form-control" name="hasta" type="date"></div>
+        <div class="col-md-3"><label for="search-estado" class="form-label">Estado actual</label><select id="search-estado" name="estado" class="form-select"><option value="">Todos</option>@foreach (var state in new[] { "Vigente", "Vencido", "Cancelado", "Revocado" }) { <option>@state</option> }</select></div>
+        <div class="col-md-3"><label for="search-orden" class="form-label">Ordenar</label><select id="search-orden" name="orden" class="form-select"><option value="fecha">Fecha de emisión</option><option value="folio">Folio</option></select></div>
+        <div class="col-md-3"><label for="search-ascendente" class="form-label">Dirección</label><select id="search-ascendente" name="ascendente" class="form-select"><option value="false">Descendente</option><option value="true">Ascendente</option></select></div>
+        <div class="col-md-3"><label for="search-tamano" class="form-label">Por página</label><select id="search-tamano" name="tamano" class="form-select"><option>25</option><option>50</option><option>100</option></select></div>
+        <div class="col-md-3 d-flex align-items-end"><div class="form-check"><input id="search-folioExacto" class="form-check-input" type="checkbox" name="folioExacto" value="true"><label class="form-check-label" for="search-folioExacto">Folio exacto</label></div></div>
+        <div class="col-12 d-flex flex-wrap gap-2"><button class="btn btn-primary" type="submit">Buscar</button><button id="searchClear" class="btn btn-light" type="button">Limpiar filtros</button></div>
+    </form>
+    <div id="searchNotice" class="alert alert-danger" role="alert" hidden></div>
+    <div class="table-responsive"><table class="table align-middle documents-table"><thead><tr><th>Folio</th><th>Persona</th><th>Tipo</th><th>Institución</th><th>Emisión</th><th>Firmantes</th><th>Lote</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="searchRows"></tbody></table></div>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2"><span id="searchPage" role="status"></span><div><button id="searchPrevious" class="btn btn-light" type="button">Anterior</button> <button id="searchNext" class="btn btn-light" type="button">Siguiente</button></div></div>
+    <p class="small text-muted mt-3 mb-0">Los días del filtro son UTC completos. Las fechas de resultados se muestran en hora local y UTC. Detalle e historial reutilizan la gestión documental; la validación por código no modifica documentos.</p>
+</section>
+</div>
+@section Scripts { <script src="~/js/consulta-documental.js" asp-append-version="true"></script><script src="~/js/buscador-documental.js" asp-append-version="true"></script> }

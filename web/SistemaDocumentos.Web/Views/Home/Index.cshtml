@@ -1,192 +1,43 @@
 @{
     ViewData["Title"] = "Dashboard";
+    var admin = User.IsInRole("Administrador");
+    var consult = admin || User.IsInRole("Emisor") || User.IsInRole("Consulta");
 }
-
-<div class="dashboard-grid">
-
-    <div class="stat-card">
-        <div class="stat-card-header">
-            <div class="stat-card-icon"><i class="fa-solid fa-file-lines"></i></div>
-        </div>
-        <div class="stat-card-title">Documentos generados</div>
-        <div class="stat-card-value">128</div>
+@if (!consult)
+{
+    <section class="content-card"><h3>Espacio de diseño</h3><p>Tu rol permite trabajar con plantillas. Las consultas y estadísticas documentales requieren permisos de consulta.</p><a class="btn btn-primary" asp-controller="Plantillas" asp-action="Index">Abrir plantillas</a></section>
+}
+else
+{
+<div id="dashboardApp" data-api-base-url="@ViewData["ApiBaseUrl"]" aria-busy="true">
+    <section class="content-card mb-4">
+        <div class="dashboard-section-header"><div><h3>Resumen documental</h3><p>Información real de emisiones, estados y consultas públicas.</p></div><a class="btn btn-outline-primary" asp-controller="Documentos" asp-action="Buscar">Buscar documentos</a></div>
+        <form id="dashboardFilters" class="row g-3 align-items-end">
+            <div class="col-md-3"><label class="form-label" for="dashboardPeriod">Periodo</label><select class="form-select" id="dashboardPeriod" name="periodo"><option value="todo">Todo</option><option value="anio">Año actual (UTC)</option><option value="rango">Rango UTC</option></select></div>
+            <div class="col-md-3"><label class="form-label" for="dashboardFrom">Desde (día UTC)</label><input class="form-control" type="date" id="dashboardFrom" name="desde" disabled></div>
+            <div class="col-md-3"><label class="form-label" for="dashboardTo">Hasta (día UTC)</label><input class="form-control" type="date" id="dashboardTo" name="hasta" disabled></div>
+            <div class="col-md-3"><button class="btn btn-primary" type="submit">Actualizar resumen</button></div>
+        </form>
+        <div id="dashboardNotice" class="alert alert-danger mt-3" role="alert" hidden></div>
+        <p id="dashboardUpdated" class="small text-muted mt-3 mb-0" role="status">Consultando API…</p>
+    </section>
+    <div id="dashboardCards" class="dashboard-grid"></div>
+    <p class="small text-muted mt-2">Generados incluye todas las emisiones del periodo. Los estados reflejan la vigencia actual. QR filtra por fecha de consulta y cuenta documentos únicos con consulta exitosa por token; no identifica físicamente el dispositivo de escaneo.</p>
+    <div class="query-chart-grid mb-4">
+        @foreach (var chart in new[] { ("porTipo", "Por tipo documental"), ("porAnio", "Por año de emisión"), ("porFirmante", "Por firmante histórico"), ("porCurso", "Por curso"), ("porEvento", "Por evento") })
+        { <section class="content-card"><h3>@chart.Item2</h3><div id="chart-@chart.Item1" class="query-bars"></div></section> }
     </div>
-
-    <div class="stat-card">
-        <div class="stat-card-header">
-            <div class="stat-card-icon"><i class="fa-solid fa-users"></i></div>
+    <div class="dashboard-content-grid">
+        <div class="dashboard-main-stack">
+            <section class="content-card"><h3>Últimos documentos generados</h3><div class="table-responsive"><table class="table documents-table"><thead><tr><th>Folio</th><th>Persona</th><th>Tipo / institución histórica</th><th>Emisión</th><th>Estado</th></tr></thead><tbody id="dashboardDocuments"></tbody></table></div></section>
+            <section class="content-card"><h3>Actividad reciente</h3><p class="small text-muted">@(admin ? "Acciones registradas; no se muestran detalles sensibles de auditoría." : "Emisiones permitidas para tu rol; la auditoría administrativa está restringida.")</p><div id="dashboardActivity" class="dashboard-activity-list"></div></section>
         </div>
-        <div class="stat-card-title">Usuarios registrados</div>
-        <div class="stat-card-value">34</div>
+        <section class="content-card"><h3>Accesos rápidos</h3><div class="dashboard-quick-actions">
+            @if (admin || User.IsInRole("Emisor")) { <a class="dashboard-quick-action" asp-controller="Documentos" asp-action="Index" asp-route-openModal="nuevoDocumentoModal"><span><i class="fa-solid fa-file-circle-plus"></i></span><strong>Nuevo documento</strong></a><a class="dashboard-quick-action" asp-controller="Documentos" asp-action="Masiva"><span><i class="fa-solid fa-file-excel"></i></span><strong>Generación masiva</strong></a> }
+            @if (admin) { <a class="dashboard-quick-action" asp-controller="Usuarios" asp-action="Index" asp-route-openModal="nuevoUsuarioModal"><span><i class="fa-solid fa-user-plus"></i></span><strong>Nuevo usuario</strong></a> }
+            <a class="dashboard-quick-action" asp-controller="Validacion" asp-action="Index"><span><i class="fa-solid fa-qrcode"></i></span><strong>Validar QR / código</strong></a>
+        </div></section>
     </div>
-
-    <div class="stat-card">
-        <div class="stat-card-header">
-            <div class="stat-card-icon"><i class="fa-solid fa-qrcode"></i></div>
-        </div>
-        <div class="stat-card-title">Validaciones QR</div>
-        <div class="stat-card-value">87</div>
-    </div>
-
-    <div class="stat-card">
-        <div class="stat-card-header">
-            <div class="stat-card-icon"><i class="fa-solid fa-circle-check"></i></div>
-        </div>
-        <div class="stat-card-title">Documentos vigentes</div>
-        <div class="stat-card-value">115</div>
-    </div>
-
 </div>
-
-<div class="dashboard-content-grid">
-
-    <div class="dashboard-main-stack">
-
-        <section class="content-card dashboard-activity-card">
-            <div class="dashboard-section-header">
-                <div>
-                    <h3>Actividad reciente</h3>
-                    <p>Movimientos más recientes del sistema.</p>
-                </div>
-                <span class="dashboard-live-label"><i class="fa-solid fa-clock"></i> Hoy</span>
-            </div>
-
-            <div class="dashboard-activity-list">
-                <div class="dashboard-activity-item">
-                    <div class="dashboard-activity-icon activity-document"><i class="fa-solid fa-file-circle-plus"></i></div>
-                    <div><strong>Se generó la constancia DOC-000128</strong><span>Para Juan Pérez</span></div>
-                    <time>Hace 12 min</time>
-                </div>
-
-                <div class="dashboard-activity-item">
-                    <div class="dashboard-activity-icon activity-qr"><i class="fa-solid fa-qrcode"></i></div>
-                    <div><strong>Documento validado mediante código QR</strong><span>Folio DOC-000127</span></div>
-                    <time>Hace 35 min</time>
-                </div>
-
-                <div class="dashboard-activity-item">
-                    <div class="dashboard-activity-icon activity-user"><i class="fa-solid fa-user-plus"></i></div>
-                    <div><strong>Nuevo usuario registrado</strong><span>María González · Administradora</span></div>
-                    <time>Hace 1 h</time>
-                </div>
-
-                <div class="dashboard-activity-item">
-                    <div class="dashboard-activity-icon activity-alert"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                    <div><strong>Un documento cambió a estado vencido</strong><span>Folio DOC-000126</span></div>
-                    <time>Hace 2 h</time>
-                </div>
-            </div>
-        </section>
-
-        <section class="content-card dashboard-documents-card">
-            <div class="dashboard-section-header">
-                <div>
-                    <h3>Últimos documentos generados</h3>
-                    <p>Consulta los registros más recientes.</p>
-                </div>
-                <a class="dashboard-text-link" asp-controller="Documentos" asp-action="Index">Ver documentos <i class="fa-solid fa-arrow-right"></i></a>
-            </div>
-
-            <div class="table-responsive">
-                <table class="table align-middle documents-table mb-0">
-                    <thead>
-                        <tr>
-                            <th>Folio</th>
-                            <th>Tipo</th>
-                            <th>Propietario</th>
-                            <th>Emisión</th>
-                            <th>Estado</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>DOC-000128</td>
-                            <td>Constancia</td>
-                            <td>Juan Pérez</td>
-                            <td>03/09/2026</td>
-                            <td><span class="status-badge status-active">Vigente</span></td>
-                        </tr>
-                        <tr>
-                            <td>DOC-000127</td>
-                            <td>Certificado</td>
-                            <td>María González</td>
-                            <td>01/09/2026</td>
-                            <td><span class="status-badge status-active">Vigente</span></td>
-                        </tr>
-                        <tr>
-                            <td>DOC-000126</td>
-                            <td>Constancia</td>
-                            <td>Carlos Ramírez</td>
-                            <td>25/08/2025</td>
-                            <td><span class="status-badge status-expired">Vencido</span></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-    </div>
-
-    <div class="dashboard-side-stack">
-
-        <section class="content-card">
-            <div class="dashboard-section-header">
-                <div>
-                    <h3>Accesos rápidos</h3>
-                    <p>Acciones frecuentes.</p>
-                </div>
-            </div>
-
-            <div class="dashboard-quick-actions">
-                <a class="dashboard-quick-action"
-                   asp-controller="Documentos"
-                   asp-action="Index"
-                   asp-route-openModal="nuevoDocumentoModal">
-                    <span><i class="fa-solid fa-file-circle-plus"></i></span>
-                    <div><strong>Nuevo documento</strong><small>Crear un registro</small></div>
-                </a>
-
-                <a class="dashboard-quick-action"
-                   asp-controller="Usuarios"
-                   asp-action="Index"
-                   asp-route-openModal="nuevoUsuarioModal">
-                    <span><i class="fa-solid fa-user-plus"></i></span>
-                    <div><strong>Nuevo usuario</strong><small>Registrar acceso</small></div>
-                </a>
-
-                <a class="dashboard-quick-action" asp-controller="Validacion" asp-action="Index">
-                    <span><i class="fa-solid fa-qrcode"></i></span>
-                    <div><strong>Validar QR</strong><small>Consultar documento</small></div>
-                </a>
-            </div>
-        </section>
-
-        <section class="content-card dashboard-status-card">
-            <div class="dashboard-section-header">
-                <div>
-                    <h3>Documentos por estado</h3>
-                    <p>Resumen de los 128 documentos.</p>
-                </div>
-            </div>
-
-            <div class="dashboard-status-list">
-                <div class="dashboard-status-item">
-                    <div class="dashboard-status-label"><span class="dashboard-status-dot dot-vigente"></span><strong>Vigentes</strong><span>115</span></div>
-                    <div class="dashboard-status-bar"><span class="bar-vigente" style="width: 90%;"></span></div>
-                </div>
-
-                <div class="dashboard-status-item">
-                    <div class="dashboard-status-label"><span class="dashboard-status-dot dot-vencido"></span><strong>Vencidos</strong><span>9</span></div>
-                    <div class="dashboard-status-bar"><span class="bar-vencido" style="width: 7%;"></span></div>
-                </div>
-
-                <div class="dashboard-status-item">
-                    <div class="dashboard-status-label"><span class="dashboard-status-dot dot-cancelado"></span><strong>Cancelados</strong><span>4</span></div>
-                    <div class="dashboard-status-bar"><span class="bar-cancelado" style="width: 3%;"></span></div>
-                </div>
-            </div>
-        </section>
-
-    </div>
-
-</div>
+}
+@section Scripts { <script src="~/js/consulta-documental.js" asp-append-version="true"></script><script src="~/js/dashboard.js" asp-append-version="true"></script> }

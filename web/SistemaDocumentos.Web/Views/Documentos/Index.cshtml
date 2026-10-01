@@ -9,6 +9,7 @@
                 <h3>Gestión de documentos</h3>
                 <p class="text-muted mb-0">Genera documentos desde plantillas publicadas y consulta sus PDF almacenados.</p>
             </div>
+            <a class="btn btn-outline-primary" asp-action="Buscar"><i class="fa-solid fa-magnifying-glass"></i> Buscador documental</a>
             @if (User.IsInRole("Administrador") || User.IsInRole("Emisor"))
             {
                 <a class="btn btn-outline-primary" asp-controller="Documentos" asp-action="Masiva"><i class="fa-solid fa-file-excel"></i> Generación masiva</a>

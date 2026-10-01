@@ -59,15 +59,16 @@
 
                 @if (canViewDocuments)
                 {
-                <a class="sidebar-link @(currentController == "Documentos" ? "active" : "")"
+                <a class="sidebar-link @(currentController == "Documentos" && currentAction != "Buscar" ? "active" : "")"
                    asp-controller="Documentos"
                    asp-action="Index"
-                   aria-current="@(currentController == "Documentos" ? "page" : null)">
+                   aria-current="@(currentController == "Documentos" && currentAction != "Buscar" ? "page" : null)">
 
                     <i class="fa-solid fa-file-lines"></i>
                     <span>Documentos</span>
 
                 </a>
+                <a class="sidebar-link @(currentController == "Documentos" && currentAction == "Buscar" ? "active" : "")" asp-controller="Documentos" asp-action="Buscar" aria-current="@(currentController == "Documentos" && currentAction == "Buscar" ? "page" : null)"><i class="fa-solid fa-magnifying-glass"></i><span>Buscador</span></a>
                 }
 
                 <a class="sidebar-link @(isTemplates ? "active" : "")"
