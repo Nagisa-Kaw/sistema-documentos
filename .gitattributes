@@ -1,0 +1,2 @@
+# Mantener bytes/licencias de la distribución PDF.js, sin conversión CRLF al clonar.
+/backend/SistemaDocumentos.Api/RenderingAssets/pdfjs/** -text

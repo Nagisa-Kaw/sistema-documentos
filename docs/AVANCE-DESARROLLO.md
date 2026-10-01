@@ -4,7 +4,35 @@ Este documento registra los pasos realizados durante la configuración inicial d
 
 > Rama de integración utilizada: `develop`.
 
-## Fase local actual — lotes persistentes (29 de septiembre de 2026)
+## Fase local actual — exportaciones y descargas (1 de octubre de 2026)
+
+Base inicial y origin/develop verificados:
+`ea7eb52802fbd5a2e0ebce7369efcc1e9c61b014` (Buscador/Dashboard ya publicados
+por autorización anterior). Esta fase nueva permanece **solo local**, sin
+push, PR, ramas nuevas ni cambios a main.
+
+PDF individual oficial conservado; ZIP incremental de PDFs, combinado desde
+páginas históricas, listado CSV UTF-8, reporte XLSX ClosedXML y PNG/JPG a 150
+DPI rasterizados desde el PDF oficial. API autorizada, dueño del lote intacto,
+temporales privados eliminables, SHA verificado, límites/rate/concurrencia,
+auditoría y UI que distingue oficial/derivado/parcial. PDFsharp 6.2.4 MIT y
+PDF.js 5.4.624 Apache-2.0 locales; ninguna migración ni emisión nueva.
+
+QA reutiliza lotes existentes de 10/100/1000 en BD/Storage aislados: combinado
+1000 páginas, ZIP 1000 entradas/hash, CSV/XLSX 1000 filas/folios; lotes cancelado
+y con errores, roles/404 ajeno, timeout/Chromium caído, interrupción y cleanup,
+integridad 409/404 sobre copia privada. 31 QR físicos y comparación visual,
+Excel nativo/programático, regresión de 65 comprobaciones/14 pantallas/editor.
+65 documentos/99 recursos principales y 1199/1201 QA intactos. Build cero
+errores/advertencias, EF sin diferencias. Memoria combinada acotada, no
+streaming puro; browser reproducible/Linux y simulación física de disco lleno
+pendientes. Detalle/matriz/mediciones: `docs/exportaciones-descargas.md`.
+
+Arquitectura vigente: Web ASP.NET Core MVC (.NET 8) y API .NET 10; PDF oficial
+Chromium/Fabric/jsPDF server-side. Las decisiones iniciales de stack que
+aparecen más abajo son registro histórico, no reemplazan este estado actual.
+
+## Registro de fase — lotes persistentes (29 de septiembre de 2026)
 
 Base inicial `64f5d9c9d719926045d96cb2b55854b724e2e706`.
 La generación masiva evoluciona a un BackgroundService con cola en MySQL,
@@ -19,8 +47,8 @@ errores y reintentos. Lote 1,000: 31 min 14 s, 32.01 docs/min, cero duplicados;
 1,000 PDF/SHA/ZIP verificados y 20 QR físicos públicos. Históricos: 65 documentos
 y 99 recursos intactos. Build 0 errores/0 advertencias. CSV deseable pendiente;
 no se declara benchmark de producción ni lote mayor de 1,000 probado.
-Esta fase **no está autorizada para push**. Instalación reproducible sigue
-pausada; no se inicia despliegue ni otro módulo.
+Esta fase fue publicada por autorización posterior hasta `3d2cfb98...`.
+Instalación reproducible sigue pausada; no se inicia despliegue.
 
 ## 1. Stack confirmado
 
@@ -359,9 +387,13 @@ Límites honestos: PDF rasterizado, sin firma criptográfica; preparación/repla
 
 ---
 
-## 22. Buscador documental + Dashboard/estadísticas reales — fase local
+## 22. Buscador documental + Dashboard/estadísticas reales — publicado
 
 El 1 de octubre de 2026 se publicaron por autorización explícita los tres commits anteriores de lotes background hasta `3d2cfb98ec4f72e4ac70130f1c4f4fdaaee39b02`. Esa fase ya está en origin/develop. A partir de ese SHA se desarrolló esta fase nueva solo localmente sobre develop, sin push nuevo, feature branches, PR ni modificaciones de main.
+
+Actualización: el push posterior autorizado publicó esta fase hasta
+`ea7eb52802fbd5a2e0ebce7369efcc1e9c61b014`, confirmado al iniciar Exportaciones.
+La fase de Exportaciones descrita al principio permanece local.
 
 `/Documentos/Buscar` consulta MySQL con filtros combinables de persona/folio/curso/evento/año de emisión/firmante/tipo/lote/día o rango UTC/institución/estado. Paginación 25/50/100, orden fecha/folio, aliases configurables de variables libres y referencias históricas; tres SELECT por página, sin cargar recursos/PDF/diseños ni N+1. Detalle/historial/PDF y redirección autorizada a validación reutilizan las políticas vigentes. Administrador/Emisor/Consulta, Diseñador 403 y anónimo 401.
 
