@@ -432,6 +432,8 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.HasIndex("TokenQr")
                         .IsUnique();
 
+                    b.HasIndex("EmitidoEn", "DocumentoId");
+
                     b.ToTable("EmisionDocumento", (string)null);
                 });
 

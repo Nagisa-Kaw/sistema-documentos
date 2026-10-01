@@ -51,6 +51,7 @@ public sealed class EmisionDocumentoConfiguration : IEntityTypeConfiguration<Emi
         builder.Property(x => x.CodigoValidacion).HasColumnType("char(48)").IsRequired();
         builder.Property(x => x.TokenQr).HasColumnType("char(64)").IsRequired();
         builder.Property(x => x.EmitidoEn).HasColumnType("datetime(6)");
+        builder.HasIndex(x => new { x.EmitidoEn, x.DocumentoId });
         builder.Property(x => x.VenceEl).HasColumnType("datetime(6)");
         builder.HasIndex(x => x.Folio).IsUnique();
         builder.HasIndex(x => x.CodigoValidacion).IsUnique();

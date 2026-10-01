@@ -9,8 +9,19 @@ namespace SistemaDocumentos.Api.Controllers;
 [ApiController]
 [Route("api/documentos")]
 [Authorize(Policy = DocumentAuthorization.CanViewDocuments)]
-public sealed class DocumentosController(DocumentosService service) : ControllerBase
+public sealed class DocumentosController(DocumentosService service, ConsultaDocumentalService search,
+    Microsoft.Extensions.Options.IOptions<DocumentosOptions> options) : ControllerBase
 {
+    [HttpGet("buscar")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<DocumentoBusquedaPaginaDto>> Search([FromQuery] DocumentoBusquedaFiltro f, CancellationToken ct) =>
+        Ok(await search.SearchAsync(f, ct));
+
+    [HttpGet("{id:long}/validacion")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> OpenValidation(long id, CancellationToken ct) =>
+        Redirect(await search.ValidationUrlAsync(id, options.Value.PublicBaseUrl, ct));
+
     [HttpGet("publicaciones")]
     public async Task<ActionResult<IReadOnlyList<PublicacionGeneracionDto>>> GetPublications(CancellationToken cancellationToken) =>
         Ok(await service.GetPublicationsAsync(cancellationToken));

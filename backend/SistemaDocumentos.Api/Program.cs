@@ -121,6 +121,10 @@ builder.Services.AddScoped<UsuariosService>();
 builder.Services.AddScoped<AuditoriaService>();
 builder.Services.AddScoped<PlantillasService>();
 builder.Services.AddScoped<DocumentosService>();
+builder.Services.AddOptions<ConsultaDocumentalOptions>().Bind(builder.Configuration.GetSection("ConsultaDocumental"))
+    .ValidateDataAnnotations().Validate(x => new[] { x.Nombre, x.Curso, x.Evento, x.TiposConstancia }.All(a => a.All(s => !string.IsNullOrWhiteSpace(s) && s.Length <= 80)), "Aliases/códigos documentales inválidos").ValidateOnStart();
+builder.Services.AddScoped<ConsultaDocumentalService>();
+builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<DocumentoCicloVidaService>();
 builder.Services.AddScoped<CatalogosService>();
 builder.Services.AddScoped<InstitucionLogoStorage>();
