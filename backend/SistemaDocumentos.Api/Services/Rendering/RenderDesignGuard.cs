@@ -12,7 +12,10 @@ public static class RenderDesignGuard
     {
         if (input.Width is < 72 or > 2000 || input.Height is < 72 or > 2000) throw Invalid();
         DisenoStorage.Validate(input.Design);
-        if (input.Design.GetProperty("pageWidth").GetDecimal() != input.Width || input.Design.GetProperty("pageHeight").GetDecimal() != input.Height) throw Invalid();
+        // La metadata existente es decimal(10,2); JSON canónico admite conversión física a 4 decimales.
+        // Solo se tolera su redondeo, no otra página ni dimensiones aportadas por cliente.
+        if (Math.Abs(input.Design.GetProperty("pageWidth").GetDecimal() - input.Width) > .01m ||
+            Math.Abs(input.Design.GetProperty("pageHeight").GetDecimal() - input.Height) > .01m) throw Invalid();
         var count = 0;
         void Walk(JsonElement node, int depth)
         {

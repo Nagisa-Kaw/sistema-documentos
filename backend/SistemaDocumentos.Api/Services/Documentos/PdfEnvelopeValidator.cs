@@ -1,12 +1,15 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using PdfSharp.Pdf;
+using PdfSharp.Pdf.Advanced;
+using PdfSharp.Pdf.IO;
 using SistemaDocumentos.Api.Services.Plantillas;
 
 namespace SistemaDocumentos.Api.Services.Documentos;
 
-// Comprobación conservadora del sobre clásico emitido por jsPDF. NO es un parser de PDF,
-// antivirus, verificación de firmas ni prueba de correspondencia visual con la plantilla.
+// Sobre clásico de jsPDF y objetos leídos por PDFsharp. No es antivirus, verificación
+// criptográfica de firmas ni prueba de correspondencia visual con la plantilla.
 public static class PdfEnvelopeValidator
 {
     public static void Validate(byte[] bytes, decimal width, decimal height)
@@ -25,10 +28,31 @@ public static class PdfEnvelopeValidator
             if (!box.Success || !decimal.TryParse(box.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var actualWidth) ||
                 !decimal.TryParse(box.Groups[2].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var actualHeight) ||
                 Math.Abs(actualWidth - width) > 1 || Math.Abs(actualHeight - height) > 1) throw Invalid();
-            // Rechazo de marcadores explícitos, no pretende detectar nombres ofuscados ni contenido activo arbitrario.
-            if (Match(@"/(?:JavaScript|JS|Launch|EmbeddedFile|Encrypt|AcroForm)\b").Success) throw Invalid();
+            // Buscar nombres en objetos PDF, NUNCA en bytes comprimidos de imágenes.
+            // Un PNG/QR puede contener por coincidencia "/JS" dentro de un stream Flate.
+            using var stream = new MemoryStream(bytes, false);
+            using var pdf = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
+            if (pdf.PageCount != 1 || Math.Abs(pdf.Pages[0].Width.Point - (double)width) > 1 ||
+                Math.Abs(pdf.Pages[0].Height.Point - (double)height) > 1) throw Invalid();
+            var forbidden = new HashSet<string>(StringComparer.Ordinal) { "/JavaScript", "/JS", "/Launch", "/EmbeddedFile", "/Encrypt", "/AcroForm" };
+            var visited = new HashSet<PdfItem>(ReferenceEqualityComparer.Instance);
+            var count = 0;
+            void Inspect(PdfItem? item, int depth)
+            {
+                if (item is null) return;
+                if (!visited.Add(item)) return;
+                if (++count > 20000 || depth > 64) throw Invalid();
+                if (item is PdfName name && forbidden.Contains(name.Value)) throw Invalid();
+                if (item is PdfReference reference) { Inspect(reference.Value, depth + 1); return; }
+                if (item is PdfDictionary dictionary)
+                    foreach (var key in dictionary.Elements.Keys) { if (forbidden.Contains(key)) throw Invalid(); Inspect(dictionary.Elements[key], depth + 1); }
+                else if (item is PdfArray array)
+                    foreach (var value in array.Elements) Inspect(value, depth + 1);
+            }
+            foreach (var item in pdf.Internals.GetAllObjects()) Inspect(item, 0);
         }
         catch (RegexMatchTimeoutException) { throw Invalid(); }
+        catch (PdfReaderException) { throw Invalid(); }
     }
     private static PlantillasApiException Invalid() => PlantillasApiException.BadRequest("El PDF no tiene la estructura o dimensiones esperadas para esta preparación.");
 }
