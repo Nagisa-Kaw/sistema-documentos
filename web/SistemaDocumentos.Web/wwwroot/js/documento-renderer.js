@@ -43,6 +43,8 @@
         }
 
         const snapshot = structuredClone(prepared.disenoResuelto);
+        window.DocumentoLayout?.validate(snapshot);
+        window.DocumentoLayout?.install(window.fabric);
         updateQrSources(snapshot.canvas?.objects, prepared.urlValidacion);
         const width = Number(snapshot.pageWidth || prepared.anchoPt);
         const height = Number(snapshot.pageHeight || prepared.altoPt);
@@ -50,6 +52,13 @@
         const output = new window.fabric.StaticCanvas(document.createElement("canvas"), { width, height });
         try {
             await output.loadFromJSON(snapshot.canvas);
+            window.DocumentoLayout?.applyCanvas(output);
+            const checkFonts = objects => { for (const o of objects) {
+                if (typeof o.text === "string" && !o.data?.textLayout && window.DocumentoLayout && !window.DocumentoLayout.hasFont(o.fontFamily))
+                    throw new Error("Falta una fuente de la plantilla histórica. Revísala en una versión nueva antes de emitir.");
+                if (o.getObjects) checkFonts(o.getObjects());
+            }};
+            checkFonts(output.getObjects());
             // Evitar imágenes enormes/truncadas antes de exportar la página.
             const inspect = objects => { for (const o of objects) {
                 if (o.getElement) { const image = o.getElement(); if (image?.naturalWidth && (image.naturalWidth > 8192 || image.naturalHeight > 8192 || image.naturalWidth * image.naturalHeight > 16000000)) throw new Error('Imagen demasiado grande para render oficial.'); }

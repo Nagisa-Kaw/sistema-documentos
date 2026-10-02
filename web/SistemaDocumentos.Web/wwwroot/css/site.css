@@ -2563,3 +2563,7 @@ body {
 .export-menu-links a:hover { text-decoration:underline; }
 .export-menu-links a[hidden] { display:none; }
 .batch-actions > .btn { align-self:flex-start; }
+/* Controles de cierre del editor: secciones plegables, sin alterar el lienzo. */
+.template-text-details, .template-page-settings { margin-top: .65rem; font-size: .8rem; }
+.template-text-details summary, .template-page-settings summary { cursor: pointer; color: #183653; margin-bottom: .5rem; }
+.template-layout-warning { padding: .5rem; background: #fff4da; color: #795814; font-size: .78rem; border-radius: .4rem; }

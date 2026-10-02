@@ -20,9 +20,9 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
     private int active, waiting, peak;
     private long completed, failed, totalTicks, maximumTicks;
     private DateTime checkedAt;
-    private readonly string[] scripts = [Asset("fabric.js"), Asset("qrcode.js"), Asset("jspdf.js"), Asset("documento-renderer.js")];
+    private readonly string[] scripts = [Asset("fabric.js"), Asset("qrcode.js"), Asset("jspdf.js"), Asset("documento-layout.js"), Asset("documento-renderer.js")];
     public const string Engine = "Chromium/Fabric 7.4.0/jsPDF";
-    private const string RendererVersion = "server-v1 / Playwright 1.63.0";
+    private const string RendererVersion = "server-v2 / layout-v1 / Playwright 1.63.0";
 
     private static string Asset(string name)
     {
@@ -67,14 +67,14 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
         catch { try { await context.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); } catch (Exception e) when (e is PlaywrightException or System.TimeoutException) { } throw; }
     }
 
-    private async Task<IPage> PageAsync(IBrowserContext context, CancellationToken ct)
+    private async Task<IPage> PageAsync(IBrowserContext context, CancellationToken ct, string[]? requiredFonts = null)
     {
         var page = await context.NewPageAsync().WaitAsync(ct);
         page.SetDefaultTimeout(options.TimeoutSeconds * 1000);
         await page.SetContentAsync("<!doctype html><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'\"><title>Internal document renderer</title>").WaitAsync(ct);
         foreach (var script in scripts) await page.AddScriptTagAsync(new() { Content = script }).WaitAsync(ct);
-        var fontsAvailable = await page.EvaluateAsync<bool>("fonts => { const c=document.createElement('canvas').getContext('2d'); const s='WWmMiIlL0123456789 áéñ'; return fonts.every(f=>['monospace','serif','sans-serif'].some(base=>{c.font='32px '+base;const w=c.measureText(s).width;c.font='32px \"'+f+'\",'+base;return Math.abs(c.measureText(s).width-w)>.01;})); }", options.AllowedFonts).WaitAsync(ct);
-        if (!fontsAvailable) throw PlantillasApiException.Conflict("El servidor no tiene todas las fuentes configuradas. No se sustituirán silenciosamente.");
+        var fontsAvailable = await page.EvaluateAsync<bool>("fonts => fonts.every(f=>window.DocumentoLayout.hasFont(f))", requiredFonts ?? options.AllowedFonts).WaitAsync(ct);
+        if (!fontsAvailable) throw PlantillasApiException.Conflict("Falta una fuente de la plantilla histórica. Revísala en una nueva versión; no se sustituirá silenciosamente.");
         return page;
     }
 
@@ -97,7 +97,19 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
         {
             var engine = await BrowserAsync(timeout.Token);
             context = await ContextAsync(engine, timeout.Token);
-            var page = await PageAsync(context, timeout.Token);
+            // Los textos opt-in poseen fallback explícito compartido. Los históricos se revisan por objeto sin sustituirlos.
+            var fonts = new HashSet<string>(StringComparer.Ordinal);
+            void RequiredFonts(System.Text.Json.JsonElement node)
+            {
+                if (node.ValueKind == System.Text.Json.JsonValueKind.Array) { foreach (var child in node.EnumerateArray()) RequiredFonts(child); return; }
+                if (node.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+                if (node.TryGetProperty("type", out _) && node.TryGetProperty("fontFamily", out var font) &&
+                    !(node.TryGetProperty("data", out var data) && data.ValueKind == System.Text.Json.JsonValueKind.Object && data.TryGetProperty("textLayout", out _)))
+                    fonts.Add(font.GetString()!);
+                foreach (var child in node.EnumerateObject()) RequiredFonts(child.Value);
+            }
+            RequiredFonts(input.Design);
+            var page = await PageAsync(context, timeout.Token, [.. fonts]);
             var payload = System.Text.Json.JsonSerializer.Serialize(new {
                 folio = input.Folio, urlValidacion = input.ValidationUrl, anchoPt = input.Width, altoPt = input.Height, disenoResuelto = input.Design
             });
@@ -145,7 +157,9 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
                         var engine = await BrowserAsync(timeout.Token);
                         var context = await ContextAsync(engine, timeout.Token);
                         try {
-                            var page = await PageAsync(context, timeout.Token);
+                            // Readiness comprueba el motor; fuentes históricas se verifican por documento.
+                            // No declarar el motor caído cuando un texto opt-in puede usar su fallback explícito.
+                            var page = await PageAsync(context, timeout.Token, []);
                             available = await page.EvaluateAsync<bool>("()=>{ const c=new fabric.StaticCanvas(document.createElement('canvas'),{width:1,height:1}); c.renderAll(); const result=c.toDataURL().startsWith('data:image/png'); c.dispose(); return result; }").WaitAsync(timeout.Token);
                         } finally { await context.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
                     }

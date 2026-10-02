@@ -364,7 +364,8 @@
         }
 
         function currentSnapshot() {
-            return JSON.parse(editor.createSnapshot());
+            if (document.querySelector("#templateEditor input:invalid")) throw Error("Corrige los valores inválidos antes de guardar.");
+            return window.DocumentoLayout.validate(JSON.parse(editor.createSnapshot()));
         }
 
         function getNextVersionNumber() {

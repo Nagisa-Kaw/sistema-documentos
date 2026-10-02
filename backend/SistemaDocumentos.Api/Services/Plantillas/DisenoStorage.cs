@@ -70,11 +70,12 @@ public sealed class DisenoStorage
             throw PlantillasApiException.BadRequest("El JSON no corresponde a una instantánea completa del editor.");
         }
 
-        if (!design.TryGetProperty("pageWidth", out var width) || !width.TryGetDecimal(out var widthValue) || widthValue <= 0 ||
-            !design.TryGetProperty("pageHeight", out var height) || !height.TryGetDecimal(out var heightValue) || heightValue <= 0)
+        if (!design.TryGetProperty("pageWidth", out var width) || width.ValueKind != JsonValueKind.Number || !width.TryGetDecimal(out var widthValue) || widthValue <= 0 ||
+            !design.TryGetProperty("pageHeight", out var height) || height.ValueKind != JsonValueKind.Number || !height.TryGetDecimal(out var heightValue) || heightValue <= 0)
         {
             throw PlantillasApiException.BadRequest("El diseño debe incluir dimensiones de hoja válidas.");
         }
+        EditorLayoutValidation.Validate(design);
     }
 
     private string Resolve(string uri) => storage.Resolve(uri);

@@ -75,23 +75,27 @@
             rotation: document.getElementById("propertyRotation"),
             text: document.getElementById("propertyText"),
             fontSize: document.getElementById("propertyFontSize"),
-            color: document.getElementById("propertyColor")
+            color: document.getElementById("propertyColor"),
+            fontFamily: document.getElementById("propertyFontFamily"),
+            textAlign: document.getElementById("propertyTextAlign"),
+            bold: document.getElementById("propertyBold"),
+            italic: document.getElementById("propertyItalic"),
+            underline: document.getElementById("propertyUnderline"),
+            opacity: document.getElementById("propertyOpacity"),
+            lineHeight: document.getElementById("propertyLineHeight"),
+            charSpacing: document.getElementById("propertyCharSpacing"),
+            textTransform: document.getElementById("propertyTextTransform"),
+            autoFit: document.getElementById("propertyAutoFit"),
+            autoCenter: document.getElementById("propertyAutoCenter"),
+            minFontSize: document.getElementById("propertyMinFontSize")
         };
-
-        const paperFormats = {
-            letter: {
-                label: "Carta",
-                width: 612,
-                height: 792,
-                dimensions: "8.5 × 11 pulg."
-            },
-            a4: {
-                label: "A4",
-                width: 595.28,
-                height: 841.89,
-                dimensions: "210 × 297 mm"
-            }
-        };
+        const layout = window.DocumentoLayout;
+        layout.install(fabric);
+        const paperFormats = layout.formats;
+        const pageWidthInput = document.getElementById("paperWidthMm");
+        const pageHeightInput = document.getElementById("paperHeightMm");
+        const gridSpacingInput = document.getElementById("gridSpacing");
+        const snapGridInput = document.getElementById("snapToGrid");
 
         const storageKey = root.dataset.storageKey || "sistema-documentos.editor-plantillas.v1";
         const maximumHistoryEntries = 25;
@@ -116,6 +120,7 @@
             showGrid: false,
             snappingEnabled: true,
             gridSize: 24,
+            snapToGrid: false,
             activeGuides: []
         };
 
@@ -173,7 +178,29 @@
         const updatePaperSummary = () => {
             const paper = paperFormats[state.format];
             const orientationLabel = state.orientation === "portrait" ? "Vertical" : "Horizontal";
-            paperSummary.textContent = `${paper.label} · ${orientationLabel} · ${paper.dimensions}`;
+            paperSummary.textContent = `${paper?.label || "Personalizado"} · ${orientationLabel} · ${layout.ptToMm(state.pageWidth).toFixed(1)} × ${layout.ptToMm(state.pageHeight).toFixed(1)} mm`;
+            pageWidthInput.value = layout.ptToMm(state.pageWidth).toFixed(3);
+            pageHeightInput.value = layout.ptToMm(state.pageHeight).toFixed(3);
+        };
+
+        const updateOverflowWarning = () => {
+            const outside = canvas.getObjects().filter(o => !o.isBackground && !isObjectHidden(o)).filter(o => {
+                const b = o.getBoundingRect();
+                return b.left < -.1 || b.top < -.1 || b.left + b.width > state.pageWidth + .1 || b.top + b.height > state.pageHeight + .1;
+            });
+            const warning = document.getElementById("pageOverflowWarning");
+            let overflowingText = 0;
+            const inspect = objects => objects.forEach(o => {
+                if (isObjectHidden(o)) return;
+                if (o.__textOverflow) overflowingText++;
+                if (o.getObjects) inspect(o.getObjects());
+            });
+            inspect(canvas.getObjects());
+            warning.hidden = !outside.length && !overflowingText;
+            warning.textContent = [
+                outside.length ? `${outside.length} elemento(s) fuera de la hoja. No se movieron ni escalaron: ajusta la página o sus posiciones.` : "",
+                overflowingText ? `${overflowingText} texto(s) exceden su área al tamaño mínimo. Amplía la caja o revisa el contenido; no se ocultó.` : ""
+            ].filter(Boolean).join(" ");
         };
 
         const resizeBackground = () => {
@@ -226,7 +253,9 @@
 
             canvasOverlay.replaceChildren();
             canvasOverlay.classList.toggle("is-grid-visible", state.showGrid);
-            canvasOverlay.style.setProperty("--template-grid-size", `${Math.max(8, state.gridSize * state.zoom)}px`);
+            canvasOverlay.style.setProperty("--template-grid-size", `${state.gridSize * state.zoom}px`);
+            gridSpacingInput.value = state.gridSize;
+            snapGridInput.checked = state.snapToGrid;
             addOverlayGuide("vertical", state.pageWidth / 2, true);
             addOverlayGuide("horizontal", state.pageHeight / 2, true);
 
@@ -265,12 +294,13 @@
         const applyPageSize = () => {
             const paper = paperFormats[state.format];
             const isPortrait = state.orientation === "portrait";
-
-            state.pageWidth = isPortrait ? paper.width : paper.height;
-            state.pageHeight = isPortrait ? paper.height : paper.width;
+            if (paper) {
+                state.pageWidth = isPortrait ? paper.width : paper.height;
+                state.pageHeight = isPortrait ? paper.height : paper.width;
+            }
             updatePaperSummary();
-            resizeBackground();
             applyCanvasViewport();
+            updateOverflowWarning();
         };
 
         const fitCanvas = () => {
@@ -419,6 +449,8 @@
             pageHeight: state.pageHeight,
             showGrid: state.showGrid,
             snappingEnabled: state.snappingEnabled,
+            gridSize: state.gridSize,
+            snapToGrid: state.snapToGrid,
             canvas: canvas.toObject(["id", "data", "isBackground"]),
             objectMetadata: canvas.getObjects().map((object) => ({
                 id: object.id,
@@ -742,15 +774,30 @@
             propertyFields.rotation.value = roundValue(selected.angle);
 
             if (selectedIsText) {
-                propertyFields.text.value = selected.text || "";
-                propertyFields.fontSize.value = roundValue(selected.fontSize || 16);
+                const p = selected.data?.textLayout;
+                propertyFields.text.value = p?.sourceText ?? selected.text ?? "";
+                propertyFields.fontSize.value = p?.baseFontSize ?? roundValue(selected.fontSize || 16);
                 propertyFields.color.value = normalizeColor(selected.fill, "#1f2937");
+                propertyFields.fontFamily.value = p?.fontFamily ?? selected.fontFamily;
+                propertyFields.textAlign.value = p?.textAlign ?? selected.textAlign;
+                propertyFields.bold.checked = ["bold", "700", 700].includes(selected.fontWeight);
+                propertyFields.italic.checked = selected.fontStyle === "italic";
+                propertyFields.underline.checked = Boolean(selected.underline);
+                propertyFields.opacity.value = selected.opacity;
+                propertyFields.lineHeight.value = selected.lineHeight;
+                propertyFields.charSpacing.value = selected.charSpacing;
+                propertyFields.textTransform.value = p?.textTransform ?? "normal";
+                propertyFields.autoFit.checked = Boolean(p?.autoFit);
+                propertyFields.autoCenter.checked = Boolean(p?.autoCenter);
+                propertyFields.minFontSize.max = String(p?.baseFontSize ?? selected.fontSize);
+                propertyFields.minFontSize.value = p?.minFontSize ?? Math.min(10, selected.fontSize);
             }
         };
 
         const refreshEditorUi = () => {
             updateProperties();
             renderLayers();
+            updateOverflowWarning();
             root.dispatchEvent(new CustomEvent("editor:selection"));
         };
 
@@ -773,10 +820,10 @@
             return fallback;
         };
 
-        const renderSelectedObject = () => {
+        const renderSelectedObject = (constrain = true) => {
             const selected = getSelectedObject();
 
-            if (selected && !isActiveSelection(selected)) {
+            if (constrain && selected && !isActiveSelection(selected)) {
                 fitObjectInsidePage(selected, 0);
                 keepObjectsInsidePage([selected]);
             }
@@ -972,8 +1019,16 @@
                 return;
             }
 
-            const horizontalMatch = findSnapOffset(bounds, selectedObjects, "x");
-            const verticalMatch = findSnapOffset(bounds, selectedObjects, "y");
+            // Hoja/centros/bordes de elementos tienen prioridad; grid completa los ejes sin guía.
+            const gridMatch = (axis) => {
+                if (!state.snapToGrid) return null;
+                const position = axis === "x" ? bounds.left : bounds.top;
+                const snapped = Math.round(position / state.gridSize) * state.gridSize;
+                return Math.abs(snapped - position) <= 8 / state.zoom
+                    ? { offset: snapped - position, orientation: axis === "x" ? "vertical" : "horizontal", position: snapped } : null;
+            };
+            const horizontalMatch = findSnapOffset(bounds, selectedObjects, "x") || gridMatch("x");
+            const verticalMatch = findSnapOffset(bounds, selectedObjects, "y") || gridMatch("y");
             const offsetX = horizontalMatch?.offset || 0;
             const offsetY = verticalMatch?.offset || 0;
 
@@ -1402,7 +1457,8 @@
         };
 
         const addText = (content, kind = "text") => {
-            const text = assignObjectMetadata(new fabric.IText(content, {
+            const text = assignObjectMetadata(new fabric.Textbox(content, {
+                width: 280,
                 left: state.pageWidth / 2,
                 top: state.pageHeight * 0.32,
                 originX: "center",
@@ -1617,17 +1673,26 @@
 
         const restoreSnapshot = async (snapshotText) => {
             const snapshot = JSON.parse(snapshotText);
+            layout.validate(snapshot);
             state.isRestoring = true;
 
             try {
-                state.format = paperFormats[snapshot.format] ? snapshot.format : "letter";
-                state.orientation = snapshot.orientation === "landscape" ? "landscape" : "portrait";
+                // Dimensiones del JSON son autoridad. No recalcular presets históricos/importados.
+                const format = snapshot.format || snapshot.pageFormat;
+                state.format = paperFormats[format] ? format : "custom";
+                state.orientation = snapshot.pageWidth > snapshot.pageHeight ? "landscape" : "portrait";
+                state.pageWidth = snapshot.pageWidth;
+                state.pageHeight = snapshot.pageHeight;
                 state.showGrid = Boolean(snapshot.showGrid);
                 state.snappingEnabled = snapshot.snappingEnabled !== false;
+                state.gridSize = snapshot.gridSize ?? 24;
+                state.snapToGrid = Boolean(snapshot.snapToGrid);
                 formatSelect.value = state.format;
                 orientationSelect.value = state.orientation;
-                applyPageSize();
+                updatePaperSummary();
+                applyCanvasViewport();
                 await canvas.loadFromJSON(normalizeSerializedCanvas(snapshot.canvas));
+                layout.applyCanvas(canvas);
 
                 const objectMetadata = Array.isArray(snapshot.objectMetadata) ? snapshot.objectMetadata : [];
 
@@ -1668,7 +1733,6 @@
 
                 if (state.backgroundObject) {
                     lockBackground(state.backgroundObject);
-                    resizeBackground();
                     sendObjectToBack(state.backgroundObject);
                 }
 
@@ -1719,16 +1783,19 @@
 
         const saveTemplate = () => {
             try {
+                if (root.querySelector("input:invalid")) throw Error("Revisa los campos numéricos antes de guardar.");
                 const payload = {
                     schemaVersion: 4,
                     savedAt: new Date().toISOString(),
-                    snapshot: JSON.parse(createSnapshot())
+                    snapshot: layout.validate(JSON.parse(createSnapshot()))
                 };
 
                 window.localStorage.setItem(storageKey, JSON.stringify(payload));
                 showStatus("Plantilla guardada temporalmente en este navegador.", "success");
             } catch (error) {
-                showStatus("No fue posible guardar. Las imágenes muy pesadas pueden exceder el espacio local del navegador.", "error");
+                showStatus(error.name === "QuotaExceededError"
+                    ? "No fue posible guardar: las imágenes exceden el espacio local del navegador."
+                    : error.message || "No fue posible guardar la plantilla.", "error");
             }
         };
 
@@ -1747,6 +1814,8 @@
             blank.pageHeight = paperFormats.letter.height;
             blank.showGrid = false;
             blank.snappingEnabled = true;
+            blank.gridSize = 24;
+            blank.snapToGrid = false;
             blank.canvas.objects = [];
             blank.objectMetadata = [];
             await replaceDocument(blank);
@@ -1778,24 +1847,87 @@
                 const selected = getSelectedObject();
                 const value = Number(field.value);
 
-                if (!selected || selected.isBackground || isObjectLocked(selected) || isActiveSelection(selected) || Number.isNaN(value)) {
+                if (!selected || selected.isBackground || isObjectLocked(selected) || isActiveSelection(selected) || !Number.isFinite(value) || !field.value || !field.checkValidity()) {
                     return;
                 }
 
                 updateObject(selected, value);
-                renderSelectedObject();
+                renderSelectedObject(field !== propertyFields.fontSize);
             });
         };
+
+        const typographyChange = (field, action) => field.addEventListener("change", () => {
+            let o = getSelectedObject();
+            if (!isTextObject(o) || isObjectLocked(o)) return;
+            if (!field.checkValidity() || (field.type === "number" && !field.value)) {
+                showStatus("Valor de texto inválido. Revisa los límites del control.", "error"); return;
+            }
+            if (field === propertyFields.minFontSize && Number(field.value) > (o.data?.textLayout?.baseFontSize ?? o.fontSize)) {
+                showStatus("El mínimo no puede superar el tamaño base.", "error"); return;
+            }
+            flushPendingHistory();
+            if (!(o instanceof fabric.Textbox)) {
+                const old = o, index = canvas.getObjects().indexOf(old);
+                o = new fabric.Textbox(old.text, { ...old.toObject(["id", "data", "isBackground"]), type: "Textbox" });
+                canvas.remove(old); canvas.add(o); moveObjectTo(o, index); canvas.setActiveObject(o);
+            }
+            const p = layout.enableText(o);
+            action(o, p);
+            layout.applyText(o);
+            canvas.requestRenderAll(); refreshEditorUi(); scheduleHistory();
+            if (o.__textOverflow) showStatus("El texto no cabe al tamaño mínimo. Amplía su área: el contenido no se ocultó.", "error");
+            else if (!layout.hasFont(p.fontFamily)) showStatus(`Fuente ${p.fontFamily} no instalada: se usa el fallback ${layout.resolveFont(p.fontFamily)}. Revisa la vista previa.`, "info");
+        });
+        typographyChange(propertyFields.fontFamily, (o, p) => { p.fontFamily = propertyFields.fontFamily.value; });
+        typographyChange(propertyFields.textAlign, (o, p) => { p.textAlign = propertyFields.textAlign.value; });
+        typographyChange(propertyFields.bold, o => o.set("fontWeight", propertyFields.bold.checked ? "bold" : "normal"));
+        typographyChange(propertyFields.italic, o => o.set("fontStyle", propertyFields.italic.checked ? "italic" : "normal"));
+        typographyChange(propertyFields.underline, o => o.set("underline", propertyFields.underline.checked));
+        typographyChange(propertyFields.opacity, o => o.set("opacity", Number(propertyFields.opacity.value)));
+        typographyChange(propertyFields.lineHeight, o => o.set("lineHeight", Number(propertyFields.lineHeight.value)));
+        typographyChange(propertyFields.charSpacing, o => o.set("charSpacing", Number(propertyFields.charSpacing.value)));
+        typographyChange(propertyFields.textTransform, (o, p) => { p.textTransform = propertyFields.textTransform.value; });
+        typographyChange(propertyFields.autoFit, (o, p) => { p.autoFit = propertyFields.autoFit.checked; });
+        typographyChange(propertyFields.autoCenter, (o, p) => { p.autoCenter = propertyFields.autoCenter.checked; });
+        typographyChange(propertyFields.minFontSize, (o, p) => { p.minFontSize = Number(propertyFields.minFontSize.value); });
+
+        [pageWidthInput, pageHeightInput].forEach(field => field.addEventListener("change", () => {
+            try {
+                const width = layout.mmToPt(layout.finite(Number(pageWidthInput.value), 25.4, 705.55, "Ancho (mm)"));
+                const height = layout.mmToPt(layout.finite(Number(pageHeightInput.value), 25.4, 705.55, "Alto (mm)"));
+                flushPendingHistory();
+                state.format = "custom"; state.pageWidth = width; state.pageHeight = height;
+                state.orientation = width > height ? "landscape" : "portrait";
+                formatSelect.value = "custom"; orientationSelect.value = state.orientation;
+                applyPageSize(); scheduleHistory();
+                showStatus("Tamaño personalizado aplicado sin mover el contenido.", "success");
+            } catch (error) { showStatus(error.message, "error"); }
+        }));
+        gridSpacingInput.addEventListener("change", () => {
+            try {
+                const value = layout.finite(Number(gridSpacingInput.value), 5, 100, "Cuadrícula (pt)");
+                flushPendingHistory(); state.gridSize = value; updateCanvasOverlay(); scheduleHistory();
+            } catch (error) { showStatus(error.message, "error"); }
+        });
+        snapGridInput.addEventListener("change", () => {
+            flushPendingHistory(); state.snapToGrid = snapGridInput.checked; scheduleHistory();
+        });
 
         bindNumericProperty(propertyFields.x, (object, value) => object.set("left", value));
         bindNumericProperty(propertyFields.y, (object, value) => object.set("top", value));
         bindNumericProperty(propertyFields.width, (object, value) => {
+            if (object.data?.textLayout) {
+                object.data.textLayout.boxWidth = value / Math.abs(object.scaleX || 1); layout.applyText(object); return;
+            }
             if (object.width) {
                 object.set("scaleX", Math.max(1, value) / object.width);
                 if (object.data?.kind === "firmante") object.set("scaleY", object.scaleX);
             }
         });
         bindNumericProperty(propertyFields.height, (object, value) => {
+            if (object.data?.textLayout) {
+                object.data.textLayout.boxHeight = value / Math.abs(object.scaleY || 1); layout.applyText(object); return;
+            }
             if (object.height) {
                 object.set("scaleY", Math.max(1, value) / object.height);
                 if (object.data?.kind === "firmante") object.set("scaleX", object.scaleY);
@@ -1804,7 +1936,11 @@
         bindNumericProperty(propertyFields.rotation, (object, value) => object.set("angle", value));
         bindNumericProperty(propertyFields.fontSize, (object, value) => {
             if (isTextObject(object)) {
-                object.set("fontSize", clamp(value, 8, 160));
+                object.set("fontSize", clamp(value, 1, 160));
+                if (object.data?.textLayout) {
+                    const p = object.data.textLayout;
+                    p.baseFontSize = value; p.minFontSize = Math.min(p.minFontSize, value); layout.applyText(object);
+                }
             }
         });
 
@@ -1816,7 +1952,8 @@
             }
 
             selected.set("text", propertyFields.text.value);
-            renderSelectedObject();
+            if (selected.data?.textLayout) { selected.data.textLayout.sourceText = propertyFields.text.value; layout.applyText(selected); }
+            renderSelectedObject(false);
         });
 
         propertyFields.color.addEventListener("input", () => {
@@ -1827,7 +1964,7 @@
             }
 
             selected.set("fill", propertyFields.color.value);
-            renderSelectedObject();
+            renderSelectedObject(false);
         });
 
         canvas.on({
@@ -1880,7 +2017,8 @@
                 refreshEditorUi();
                 scheduleHistory();
             },
-            "text:changed": () => {
+            "text:changed": ({ target }) => {
+                if (target?.data?.textLayout) { target.data.textLayout.sourceText = target.text; layout.applyText(target); }
                 refreshEditorUi();
                 scheduleHistory();
             }
@@ -1923,6 +2061,7 @@
         });
 
         formatSelect.addEventListener("change", () => {
+            flushPendingHistory();
             state.format = formatSelect.value;
             applyPageSize();
             scheduleHistory();
@@ -1930,6 +2069,9 @@
         });
 
         orientationSelect.addEventListener("change", () => {
+            flushPendingHistory();
+            if (state.format === "custom" && state.orientation !== orientationSelect.value)
+                [state.pageWidth, state.pageHeight] = [state.pageHeight, state.pageWidth];
             state.orientation = orientationSelect.value;
             applyPageSize();
             scheduleHistory();
@@ -1966,14 +2108,18 @@
         layerActionButtons.sendToBack.addEventListener("click", () => changeLayerOrder("back"));
         layerActionButtons.toggleLock.addEventListener("click", toggleSelectedObjectLock);
         toggleGridButton.addEventListener("click", () => {
+            flushPendingHistory();
             state.showGrid = !state.showGrid;
             updateCanvasOverlay();
+            scheduleHistory();
             showStatus(state.showGrid ? "Cuadrícula activada." : "Cuadrícula ocultada.", "success");
         });
         toggleSnappingButton.addEventListener("click", () => {
+            flushPendingHistory();
             state.snappingEnabled = !state.snappingEnabled;
             clearTemporaryGuides();
             updateCanvasOverlay();
+            scheduleHistory();
             showStatus(state.snappingEnabled ? "Alineación automática activada." : "Alineación automática desactivada.", "success");
         });
         selectionActionButtons.alignLeft.addEventListener("click", () => alignSelection("left"));

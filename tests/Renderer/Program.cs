@@ -49,7 +49,8 @@ foreach (var fault in new[] { "missing", "timeout", "font" }) {
         AllowedFonts = fault == "font" ? ["QA uninstalled font"] : ["Arial","Times New Roman"] };
     using var failedRenderer = new ChromiumDocumentPdfRenderer(Options.Create(failureOptions),new HttpContextAccessor(),NullLogger<ChromiumDocumentPdfRenderer>.Instance);
     try {
-        try { await failedRenderer.RenderAsync(Input(Design([])),CancellationToken.None);throw new Exception("Expected failure "+fault); }
+        var faultDesign = fault == "font" ? Design([new { type = "Textbox", text = "QA missing font", fontFamily = "QA uninstalled font", fontSize = 12, width = 100 }]) : Design([]);
+        try { await failedRenderer.RenderAsync(Input(faultDesign),CancellationToken.None);throw new Exception("Expected failure "+fault); }
         catch(PlantillasApiException e) { Check(e.StatusCode == (fault == "missing" ? 503 : fault == "timeout" ? 504 : 409)); }
     } finally { await failedRenderer.StopAsync(CancellationToken.None); }
 }

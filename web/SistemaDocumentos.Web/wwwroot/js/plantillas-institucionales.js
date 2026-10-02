@@ -275,6 +275,7 @@ window.initializeInstitutionalEditor = (editor) => {
         if (!file) return;
         if (file.size > 15 * 1024 * 1024) throw new Error("El JSON supera 15 MB.");
         const parsed = JSON.parse(await file.text()), snapshot = parsed.snapshot || parsed;
+        window.DocumentoLayout.validate(snapshot);
         if (!snapshot.canvas || !Array.isArray(snapshot.canvas.objects)) throw new Error("El archivo no es una plantilla válida.");
         let count = 0;
         const validate = (objects) => objects.forEach((object) => {
@@ -298,6 +299,7 @@ window.initializeInstitutionalEditor = (editor) => {
         const output = new fabric.StaticCanvas(document.createElement("canvas"), { width: state.pageWidth, height: state.pageHeight });
         try {
             await output.loadFromJSON(JSON.parse(createSnapshot()).canvas);
+            window.DocumentoLayout.applyCanvas(output);
             output.renderAll();
             const pdf = new window.jspdf.jsPDF({ unit: "pt", format: [state.pageWidth, state.pageHeight],
                 orientation: state.orientation === "landscape" ? "landscape" : "portrait" });

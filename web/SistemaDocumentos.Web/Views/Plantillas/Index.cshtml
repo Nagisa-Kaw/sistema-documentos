@@ -73,6 +73,8 @@
             <select class="form-select form-select-sm" id="paperFormat">
                 <option value="letter" selected>Carta</option>
                 <option value="a4">A4</option>
+                <option value="oficio">Oficio (216 × 340 mm)</option>
+                <option value="custom">Personalizado</option>
             </select>
 
             <label for="paperOrientation">Orientación</label>
@@ -256,6 +258,17 @@
                 <p id="selectedElementLabel">Selecciona un elemento del lienzo.</p>
             </div>
 
+            <details class="template-property-group template-page-settings">
+                <summary>Página y ayudas de diseño</summary>
+                <div class="template-property-grid">
+                    <label for="paperWidthMm">Ancho (mm)<input class="form-control form-control-sm" id="paperWidthMm" type="number" min="25.4" max="705.55" step="0.1" /></label>
+                    <label for="paperHeightMm">Alto (mm)<input class="form-control form-control-sm" id="paperHeightMm" type="number" min="25.4" max="705.55" step="0.1" /></label>
+                    <label for="gridSpacing">Cuadrícula (pt)<input class="form-control form-control-sm" id="gridSpacing" type="number" min="5" max="100" step="1" value="24" /></label>
+                    <label for="snapToGrid"><input id="snapToGrid" type="checkbox" /> Ajustar a cuadrícula</label>
+                </div>
+                <small>Mostrar cuadrícula y ajustar son independientes. Guías de hoja/elementos tienen prioridad.</small>
+            </details>
+            <p class="template-layout-warning" id="pageOverflowWarning" role="status" hidden></p>
             <fieldset class="template-property-group">
                 <legend>Posición y tamaño</legend>
                 <div class="template-property-grid">
@@ -284,12 +297,35 @@
                 </label>
                 <div class="template-property-grid">
                     <label for="propertyFontSize">Tamaño
-                        <input class="form-control form-control-sm" id="propertyFontSize" type="number" min="8" max="160" step="1" disabled />
+                        <input class="form-control form-control-sm" id="propertyFontSize" type="number" min="1" max="160" step="1" disabled />
                     </label>
                     <label for="propertyColor">Color
                         <input class="form-control form-control-color" id="propertyColor" type="color" value="#1f2937" disabled />
                     </label>
                 </div>
+                <details class="template-text-details">
+                    <summary>Tipografía y espaciado</summary>
+                    <div class="template-property-grid">
+                        <label for="propertyFontFamily">Fuente<select class="form-select form-select-sm" id="propertyFontFamily"><option>Arial</option><option>Times New Roman</option></select></label>
+                        <label for="propertyTextAlign">Alineación<select class="form-select form-select-sm" id="propertyTextAlign"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option><option value="justify">Justificar</option></select></label>
+                        <label for="propertyBold"><input id="propertyBold" type="checkbox" /> Negrita</label>
+                        <label for="propertyItalic"><input id="propertyItalic" type="checkbox" /> Cursiva</label>
+                        <label for="propertyUnderline"><input id="propertyUnderline" type="checkbox" /> Subrayado</label>
+                        <label for="propertyOpacity">Opacidad<input class="form-control form-control-sm" id="propertyOpacity" type="number" min="0" max="1" step="0.05" /></label>
+                        <label for="propertyLineHeight">Interlineado<input class="form-control form-control-sm" id="propertyLineHeight" type="number" min="0.5" max="3" step="0.05" /></label>
+                        <label for="propertyCharSpacing" title="Milésimas del tamaño de fuente">Espaciado (‰ em)<input class="form-control form-control-sm" id="propertyCharSpacing" type="number" min="-100" max="1000" step="10" /></label>
+                        <label class="template-property-full" for="propertyTextTransform">Transformación<select class="form-select form-select-sm" id="propertyTextTransform"><option value="normal">Normal</option><option value="uppercase">MAYÚSCULAS</option><option value="lowercase">minúsculas</option></select></label>
+                    </div>
+                </details>
+                <details class="template-text-details">
+                    <summary>Ajuste dentro del área de texto</summary>
+                    <div class="template-property-grid">
+                        <label for="propertyAutoFit"><input id="propertyAutoFit" type="checkbox" /> Ajustar texto (AutoFit)</label>
+                        <label for="propertyAutoCenter"><input id="propertyAutoCenter" type="checkbox" /> Centrar en su área</label>
+                        <label for="propertyMinFontSize">Tamaño mínimo<input class="form-control form-control-sm" id="propertyMinFontSize" type="number" min="1" max="160" step="1" /></label>
+                    </div>
+                    <small>El tamaño diseñado es el máximo. Si no cabe al mínimo, se conserva el texto y se avisa.</small>
+                </details>
             </fieldset>
 
             <div class="template-properties-empty" id="propertiesEmpty">
@@ -414,6 +450,7 @@
 
 @section Scripts {
     <script src="~/lib/fabric/fabric.min.js" asp-append-version="true"></script>
+    <script src="~/js/documento-layout.js" asp-append-version="true"></script>
     <script src="~/lib/qrcode/qrcode.js" asp-append-version="true"></script>
     <script src="~/lib/jspdf/jspdf.umd.min.js" asp-append-version="true"></script>
     <script src="~/js/plantillas-institucionales.js" asp-append-version="true"></script>
