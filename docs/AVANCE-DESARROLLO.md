@@ -4,12 +4,46 @@ Este documento registra los pasos realizados durante la configuración inicial d
 
 > Rama de integración utilizada: `develop`.
 
-## Fase local actual — exportaciones y descargas (1 de octubre de 2026)
+## Fase local actual — cierre del editor visual (2 de octubre de 2026)
+
+Base inicial local/remota verificada `2ed61f70c59051eaafe0133fb7303b6392bb0609`;
+exportaciones ya publicadas por autorización anterior. Esta nueva fase queda
+**solo local en develop**, sin push, PR, nuevas ramas ni modificaciones a main.
+
+Se conservó el editor avanzado: no reescritura de capas, selección, grupos,
+firmantes, QR ni historial. Se añadieron Oficio **216 × 340 mm** (no Legal),
+personalizado en mm, orientación no destructiva, aviso fuera de hoja, grid
+configurable/snap independiente y controles tipográficos agrupados. AutoFit
+con mínimo/base, wrap y centro dentro de caja comparte módulo entre editor,
+preview y el Chromium oficial. JSON opt-in, sin migración ni cambios masivos
+a diseños anteriores. Variables y PDF siguen siendo canónicos del servidor.
+
+QA aislada: siete papeles/orientaciones con MediaBox/QR y cinco nombres en
+lote background. Guardado/reapertura API y 73 checks tras reinicio; cinco
+cajas de nombre coinciden pixel a pixel con sus PDF oficiales. Tres diseños
+antiguos rasterizados idénticos; baseline principal **65 documentos/99
+recursos** y baseline QA **1199/1201** preservados. Regresión: 65 checks/14
+pantallas/editor, roles, exports, PDF, QR/manual, health/diagnóstico. Renderer:
+concurrencia, caída/recuperación y errores controlados. Build 0 errores/0
+advertencias, JS correcto y EF sin diferencias. Fallos TCP MySQL 10013 se
+repitieron hasta obtener resultado capturado; no se alteró seguridad local.
+
+Se corrigieron redondeo metadata decimal(10,2)/JSON físico y un falso
+positivo `/JS` en PNG comprimido: PDFsharp existente inspecciona objetos
+reales y conserva rechazo de contenido activo. Nuevos textos tienen fallback
+de fuentes explícito; históricos no se sustituyen silenciosamente. No se
+añadieron librerías ni fuentes. Chrome local sigue en User Secrets; Linux y
+browser reproducible permanecen pendientes, instalación reproducible pausada.
+Matriz inicial/final, rangos, mediciones, evidencias y límites:
+`docs/editor-plantillas.md`. No editor Word/Oficios, móvil ni despliegue.
+
+## Registro de fase — exportaciones y descargas (1 de octubre de 2026)
 
 Base inicial y origin/develop verificados:
 `ea7eb52802fbd5a2e0ebce7369efcc1e9c61b014` (Buscador/Dashboard ya publicados
-por autorización anterior). Esta fase nueva permanece **solo local**, sin
-push, PR, ramas nuevas ni cambios a main.
+por autorización anterior). Esta fase fue publicada posteriormente hasta
+`2ed61f70c59051eaafe0133fb7303b6392bb0609`; el cierre del editor descrito arriba
+es la fase local actual. Sin cambios a main.
 
 PDF individual oficial conservado; ZIP incremental de PDFs, combinado desde
 páginas históricas, listado CSV UTF-8, reporte XLSX ClosedXML y PNG/JPG a 150
