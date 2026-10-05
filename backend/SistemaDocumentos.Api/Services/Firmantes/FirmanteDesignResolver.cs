@@ -12,7 +12,7 @@ namespace SistemaDocumentos.Api.Services.Firmantes;
 public sealed record FirmaPreparada(string Marcador, long FirmaId, int Orden);
 public sealed record FirmantesResueltos(JsonElement Diseno, IReadOnlyList<FirmaPreparada> Firmas);
 
-public sealed class FirmanteDesignResolver(ApplicationDbContext db, FirmaStorage storage)
+public sealed class FirmanteDesignResolver(ApplicationDbContext db, FirmaStorage storage, InstitucionLogoStorage logos)
 {
     private IQueryable<Firma> Signatures() => db.Firmas.AsNoTracking().Include(x => x.Recurso).Include(x => x.SelloRecurso)
         .Include(x => x.Firmante).ThenInclude(x => x.PersonaVersion)
@@ -54,6 +54,17 @@ public sealed class FirmanteDesignResolver(ApplicationDbContext db, FirmaStorage
         var stored = await db.PlantillaFirmantes.AsNoTracking().Where(x => x.PlantillaVersionId == versionId).OrderBy(x => x.Orden).ToListAsync(ct);
         if (!bindings.SequenceEqual(stored.Select(x => new FirmaPreparada(x.Marcador, x.FirmaId, x.Orden))))
             throw PlantillasApiException.Conflict("Los espacios de firma no coinciden con la publicación. Crea y publica una nueva versión.");
+        return new(await ResolveContentAsync(design, institutionId, ct), bindings);
+    }
+
+    public async Task<JsonElement> PreviewAsync(JsonElement design, long institutionId, CancellationToken ct)
+    {
+        await ValidateAsync(design, institutionId, ct);
+        return await ResolveContentAsync(design, institutionId, ct);
+    }
+
+    private async Task<JsonElement> ResolveContentAsync(JsonElement design, long institutionId, CancellationToken ct)
+    {
         var root = JsonNode.Parse(design.GetRawText())!;
         foreach (var marker in Markers(root["canvas"]?["objects"]))
         {
@@ -61,7 +72,19 @@ public sealed class FirmanteDesignResolver(ApplicationDbContext db, FirmaStorage
             var signature = await Signatures().SingleAsync(x => x.Id == data["firmaId"]!.GetValue<long>(), ct);
             marker["objects"] = await ContentAsync(marker, signature, ct);
         }
-        return new(JsonSerializer.SerializeToElement(root), bindings);
+        if (OficioDesignValidation.IsOficio(design) && root["canvas"]?["objects"] is JsonArray objects)
+        {
+            // Reference is the published institution version; never a logo supplied by the client.
+            foreach (var previous in objects.OfType<JsonObject>().Where(o => Text(o["data"]?["kind"]) == "institutionLogo").ToArray()) objects.Remove(previous);
+            if (root["oficio"]?["showLogo"]?.GetValue<bool>() == true)
+            {
+                var institution = await db.InstitucionVersiones.AsNoTracking().Include(x => x.LogoRecurso).SingleAsync(x => x.Id == institutionId, ct);
+                if (institution.LogoRecurso is null) throw PlantillasApiException.Conflict("La versión institucional no tiene logo. Configúralo o desactiva el membrete con logo.");
+                objects.Add(JsonSerializer.SerializeToNode(new { type = "Image", data = new { kind = "institutionLogo" },
+                    src = "data:image/png;base64," + Convert.ToBase64String(await logos.ReadAsync(institution.LogoRecurso, ct)), width = 80, height = 80 }));
+            }
+        }
+        return JsonSerializer.SerializeToElement(root);
     }
 
     // Se llama dentro de la misma transacción de emisión. Bloquea el estado operativo.

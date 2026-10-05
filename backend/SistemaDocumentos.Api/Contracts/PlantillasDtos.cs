@@ -18,6 +18,7 @@ public sealed record CrearVersionPlantillaRequest(
     IReadOnlyCollection<AsociarVariableRequest>? Variables);
 
 public sealed record GuardarDisenoRequest(JsonElement Diseno);
+public sealed record PreviewOficioRequest(JsonElement Diseno, long InstitucionVersionId, IReadOnlyDictionary<string, string>? Valores);
 
 public sealed record AsociarVariableRequest(
     [param: Range(1, long.MaxValue)] long VariableId,

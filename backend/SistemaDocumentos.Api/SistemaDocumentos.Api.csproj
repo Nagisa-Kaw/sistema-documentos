@@ -13,6 +13,7 @@
     <EmbeddedResource Include="../../web/SistemaDocumentos.Web/wwwroot/lib/jspdf/jspdf.umd.min.js" LogicalName="Rendering.jspdf.js" />
     <EmbeddedResource Include="../../web/SistemaDocumentos.Web/wwwroot/js/documento-renderer.js" LogicalName="Rendering.documento-renderer.js" />
     <EmbeddedResource Include="../../web/SistemaDocumentos.Web/wwwroot/js/documento-layout.js" LogicalName="Rendering.documento-layout.js" />
+    <EmbeddedResource Include="../../web/SistemaDocumentos.Web/wwwroot/js/oficio-layout.js" LogicalName="Rendering.oficio-layout.js" />
     <Compile Include="../../shared/Hosting/*.cs" Link="Hosting/%(Filename)%(Extension)" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="ExcelDataReader" Version="3.9.0" />

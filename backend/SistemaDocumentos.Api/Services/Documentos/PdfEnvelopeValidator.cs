@@ -12,7 +12,7 @@ namespace SistemaDocumentos.Api.Services.Documentos;
 // criptográfica de firmas ni prueba de correspondencia visual con la plantilla.
 public static class PdfEnvelopeValidator
 {
-    public static void Validate(byte[] bytes, decimal width, decimal height)
+    public static void Validate(byte[] bytes, decimal width, decimal height, int maxPages = 1)
     {
         var text = Encoding.Latin1.GetString(bytes);
         Match Match(string pattern) => Regex.Match(text, pattern, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -23,7 +23,7 @@ public static class PdfEnvelopeValidator
                 !int.TryParse(end.Groups[1].Value, out var offset) || offset < 9 || offset >= bytes.Length - 4 ||
                 !text.AsSpan(offset, 4).SequenceEqual("xref")) throw Invalid();
             if (!Match(@"/Type\s*/Catalog\b").Success || !Match(@"/Type\s*/Page\b").Success ||
-                !Match(@"/Count\s+1\b").Success || !Match(@"/Root\s+\d+\s+0\s+R").Success) throw Invalid();
+                !Match(@"/Root\s+\d+\s+0\s+R").Success) throw Invalid();
             var box = Match(@"/MediaBox\s*\[\s*0(?:\.0*)?\s+0(?:\.0*)?\s+([0-9.]+)\s+([0-9.]+)\s*\]");
             if (!box.Success || !decimal.TryParse(box.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var actualWidth) ||
                 !decimal.TryParse(box.Groups[2].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var actualHeight) ||
@@ -32,8 +32,9 @@ public static class PdfEnvelopeValidator
             // Un PNG/QR puede contener por coincidencia "/JS" dentro de un stream Flate.
             using var stream = new MemoryStream(bytes, false);
             using var pdf = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
-            if (pdf.PageCount != 1 || Math.Abs(pdf.Pages[0].Width.Point - (double)width) > 1 ||
-                Math.Abs(pdf.Pages[0].Height.Point - (double)height) > 1) throw Invalid();
+            if (maxPages is < 1 or > OficioDesignValidation.MaxPages || pdf.PageCount < 1 || pdf.PageCount > maxPages) throw Invalid();
+            foreach (var page in pdf.Pages)
+                if (Math.Abs(page.Width.Point - (double)width) > 1 || Math.Abs(page.Height.Point - (double)height) > 1) throw Invalid();
             var forbidden = new HashSet<string>(StringComparer.Ordinal) { "/JavaScript", "/JS", "/Launch", "/EmbeddedFile", "/Encrypt", "/AcroForm" };
             var visited = new HashSet<PdfItem>(ReferenceEqualityComparer.Instance);
             var count = 0;

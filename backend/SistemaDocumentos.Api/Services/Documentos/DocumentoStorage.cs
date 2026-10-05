@@ -30,7 +30,7 @@ public sealed class DocumentoStorage
         Directory.CreateDirectory(Path.Combine(rootPath, "documentos", ".pending"));
     }
 
-    public async Task<PdfPendiente> SavePendingAsync(string folio, byte[] bytes, decimal width, decimal height, CancellationToken cancellationToken)
+    public async Task<PdfPendiente> SavePendingAsync(string folio, byte[] bytes, decimal width, decimal height, CancellationToken cancellationToken, int maxPages = 1)
     {
         if (bytes.Length < 5 || !bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8))
         {
@@ -41,7 +41,7 @@ public sealed class DocumentoStorage
         {
             throw PlantillasApiException.BadRequest($"El PDF supera el límite de {options.MaxPdfBytes / 1024 / 1024} MB.");
         }
-        PdfEnvelopeValidator.Validate(bytes, width, height);
+        PdfEnvelopeValidator.Validate(bytes, width, height, maxPages);
 
         var storedName = $"{Guid.NewGuid():N}.pdf";
         var uri = $"documentos/{storedName}";

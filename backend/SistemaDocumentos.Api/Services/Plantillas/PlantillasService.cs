@@ -31,6 +31,27 @@ public sealed class PlantillasService(
         return items.Select(x => new PlantillaResumenDto(x.Id, x.Nombre, x.Descripcion, x.CreadoEn, x.TotalVersiones, x.UltimaVersion)).ToArray();
     }
 
+    public async Task<JsonElement> PreviewOficioAsync(PreviewOficioRequest request, CancellationToken ct)
+    {
+        DisenoStorage.Validate(request.Diseno);
+        if (!OficioDesignValidation.IsOficio(request.Diseno) || System.Text.Encoding.UTF8.GetByteCount(request.Diseno.GetRawText()) > 1024 * 1024)
+            throw PlantillasApiException.BadRequest("La vista previa requiere un oficio válido (máximo 1 MB). No se emite un documento.");
+        if (request.Valores is { } examples && (examples.Count > 200 || examples.Any(x =>
+            x.Key.Length > 80 || x.Value is null || x.Value.Length > 2000)))
+            throw PlantillasApiException.BadRequest("La vista previa admite hasta 200 valores de ejemplo, de máximo 2000 caracteres.");
+        var institution = await dbContext.InstitucionVersiones.AsNoTracking().SingleOrDefaultAsync(x => x.Id == request.InstitucionVersionId, ct)
+            ?? throw PlantillasApiException.BadRequest("Selecciona una versión institucional para la vista previa.");
+        var resolved = await signers.PreviewAsync(request.Diseno, institution.Id, ct);
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in OficioDesignValidation.VariableKeys(request.Diseno)) values[key] = request.Valores?.GetValueOrDefault(key) ?? "Ejemplo " + key;
+        values["FOLIO"] = values["NUMERO_DOCUMENTO"] = "VISTA PREVIA";
+        values["INSTITUCION"] = institution.Nombre; values["SIGLAS_INSTITUCION"] = institution.Siglas ?? "";
+        values["QR"] = "https://example.invalid/vista-previa";
+        var preview = new Documentos.DocumentoDesignResolver().Resolve(resolved, values, values["QR"]);
+        DisenoStorage.Validate(preview);
+        return preview;
+    }
+
     public async Task<PlantillaDto> GetAsync(long id, CancellationToken cancellationToken)
     {
         var template = await dbContext.Plantillas.AsNoTracking()
@@ -94,6 +115,7 @@ public sealed class PlantillasService(
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            variables = await IncludeOficioVariablesAsync(request.Diseno, variables, cancellationToken);
             saved = await storage.SaveAsync(templateId, request.Numero, request.Diseno, cancellationToken);
             var resource = CreateResource(saved);
             dbContext.Recursos.Add(resource);
@@ -188,8 +210,11 @@ public sealed class PlantillasService(
             throw PlantillasApiException.Conflict("No se pueden cambiar variables de una versión publicada.");
         }
 
+        using var design = await storage.ReadAsync(version.DisenoRecurso.Uri, cancellationToken);
         var variables = NormalizeVariables(request.Variables);
         await EnsureVariablesExistAsync(variables.Select(x => x.VariableId), cancellationToken);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        variables = await IncludeOficioVariablesAsync(design.RootElement, variables, cancellationToken);
         dbContext.PlantillaVariables.RemoveRange(version.Variables);
         version.Variables = variables.Select(x => new PlantillaVariable
         {
@@ -199,6 +224,7 @@ public sealed class PlantillasService(
             ValorPredeterminado = Clean(x.ValorPredeterminado)
         }).ToList();
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return await ListVariablesAsync(templateId, number, cancellationToken);
     }
 
@@ -216,7 +242,7 @@ public sealed class PlantillasService(
         using var document = await storage.ReadAsync(version.DisenoRecurso.Uri, cancellationToken);
         DisenoStorage.Validate(document.RootElement);
         var objects = document.RootElement.GetProperty("canvas").GetProperty("objects");
-        if (objects.GetArrayLength() == 0)
+        if (objects.GetArrayLength() == 0 && !OficioDesignValidation.IsOficio(document.RootElement))
         {
             throw PlantillasApiException.BadRequest("No se puede publicar una versión sin elementos en el lienzo.");
         }
@@ -227,6 +253,14 @@ public sealed class PlantillasService(
         }
 
         var bindings = await signers.ValidateAsync(document.RootElement, version.InstitucionVersionId, cancellationToken);
+        if (OficioDesignValidation.IsOficio(document.RootElement))
+        {
+            var associated = version.Variables.Select(v => v.Variable.Clave).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (OficioDesignValidation.VariableKeys(document.RootElement).Any(key => !associated.Contains(key)))
+                throw PlantillasApiException.BadRequest("Asocia las variables del oficio antes de publicar esta versión.");
+            // Resolve controlled resources before publication too: a missing logo/signature must not be deferred to emission.
+            await signers.PreviewAsync(document.RootElement, version.InstitucionVersionId, cancellationToken);
+        }
         var userId = await currentUser.GetRequiredUserIdAsync(cancellationToken);
         var publication = new PublicacionPlantilla
         {
@@ -298,6 +332,24 @@ public sealed class PlantillasService(
         if (result.GroupBy(x => x.VariableId).Any(x => x.Count() > 1))
             throw PlantillasApiException.BadRequest("No se puede asociar la misma variable más de una vez.");
         return result;
+    }
+
+    // Free textual variables use the same catalog and PlantillaVariable, not a second resolver.
+    private async Task<IReadOnlyCollection<AsociarVariableRequest>> IncludeOficioVariablesAsync(JsonElement design, IReadOnlyCollection<AsociarVariableRequest> supplied, CancellationToken ct)
+    {
+        var keys = OficioDesignValidation.VariableKeys(design);
+        if (keys.Length == 0) return supplied;
+        var catalog = await dbContext.Variables.ToListAsync(ct);
+        foreach (var key in keys.Where(k => !catalog.Any(v => v.Clave.Equals(k, StringComparison.OrdinalIgnoreCase))))
+        {
+            var variable = new Variable { Clave = key, Tipo = TipoVariable.Texto, Descripcion = "Variable textual de plantilla de oficio" };
+            catalog.Add(variable); dbContext.Variables.Add(variable);
+        }
+        await dbContext.SaveChangesAsync(ct);
+        var bindings = supplied.ToDictionary(v => v.VariableId);
+        foreach (var variable in catalog.Where(v => keys.Contains(v.Clave, StringComparer.OrdinalIgnoreCase)))
+            bindings.TryAdd(variable.Id, new(variable.Id, true));
+        return bindings.Values.ToArray();
     }
 
     private static Recurso CreateResource(DisenoGuardado value) => new()

@@ -12,6 +12,11 @@ namespace SistemaDocumentos.Api.Controllers;
 [Authorize(Policy = DocumentAuthorization.CanViewTemplates)]
 public sealed class PlantillasController(PlantillasService service) : ControllerBase
 {
+    [HttpPost("preview-oficio")]
+    [Authorize(Policy = DocumentAuthorization.CanManageTemplates)]
+    public async Task<ActionResult<JsonElement>> PreviewOficio(PreviewOficioRequest request, CancellationToken ct) =>
+        Ok(await service.PreviewOficioAsync(request, ct));
+
     [HttpGet]
     [ProducesResponseType<IReadOnlyCollection<PlantillaResumenDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyCollection<PlantillaResumenDto>>> List(CancellationToken cancellationToken) =>

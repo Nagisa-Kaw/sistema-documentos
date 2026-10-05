@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Reflection;
 using Microsoft.Extensions.Options;
 using Microsoft.Playwright;
@@ -20,9 +21,9 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
     private int active, waiting, peak;
     private long completed, failed, totalTicks, maximumTicks;
     private DateTime checkedAt;
-    private readonly string[] scripts = [Asset("fabric.js"), Asset("qrcode.js"), Asset("jspdf.js"), Asset("documento-layout.js"), Asset("documento-renderer.js")];
+    private readonly string[] scripts = [Asset("fabric.js"), Asset("qrcode.js"), Asset("jspdf.js"), Asset("documento-layout.js"), Asset("oficio-layout.js"), Asset("documento-renderer.js")];
     public const string Engine = "Chromium/Fabric 7.4.0/jsPDF";
-    private const string RendererVersion = "server-v2 / layout-v1 / Playwright 1.63.0";
+    private const string RendererVersion = "server-v3 / oficio-v1 / layout-v1 / Playwright 1.63.0";
 
     private static string Asset(string name)
     {
@@ -109,19 +110,54 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
                 foreach (var child in node.EnumerateObject()) RequiredFonts(child.Value);
             }
             RequiredFonts(input.Design);
+            if (OficioDesignValidation.IsOficio(input.Design))
+                fonts.Add(input.Design.GetProperty("oficio").GetProperty("fontFamily").GetString()!);
             var page = await PageAsync(context, timeout.Token, [.. fonts]);
             var payload = System.Text.Json.JsonSerializer.Serialize(new {
                 folio = input.Folio, urlValidacion = input.ValidationUrl, anchoPt = input.Width, altoPt = input.Height, disenoResuelto = input.Design
             });
             // JSON es argumento de datos, nunca se interpola en código ni HTML.
-            var base64 = await page.EvaluateAsync<string>("async json => window.DocumentoRenderer.renderPdf(JSON.parse(json))", payload).WaitAsync(timeout.Token);
-            var bytes = Convert.FromBase64String(base64);
-            Services.Documentos.PdfEnvelopeValidator.Validate(bytes, input.Width, input.Height);
+            var oficio = OficioDesignValidation.IsOficio(input.Design);
+            byte[] bytes;
+            if (oficio)
+            {
+                var layout = await page.EvaluateAsync<JsonElement>("""
+                    async json => {
+                        try { return { Pages: await window.OficioLayout.render(JSON.parse(json), document.body), Error: null }; }
+                        catch (e) {
+                            const safe = ["El oficio supera 60 páginas.", "Membrete, pie y márgenes no dejan espacio suficiente para el cuerpo.",
+                              "El campo documental excede una página.", "No hay espacio para una línea de texto.", "No hay espacio para el texto.",
+                              "No fue posible paginar el párrafo sin recortarlo.", "El bloque de cierre/firma excede una página. Reduce sus dimensiones."];
+                            if (safe.includes(e.message)) return { Pages: 0, Error: e.message };
+                            throw e;
+                        }
+                    }
+                    """, payload).WaitAsync(timeout.Token);
+                var layoutError = layout.GetProperty("Error");
+                if (layoutError.ValueKind == JsonValueKind.String)
+                    throw PlantillasApiException.BadRequest(layoutError.GetString()!);
+                var pages = layout.GetProperty("Pages").GetInt32();
+                if (pages is < 1 or > OficioDesignValidation.MaxPages) throw PlantillasApiException.BadRequest("El oficio supera el límite de páginas.");
+                var printing = page.PdfAsync(new() { Width = (input.Width / 72).ToString(System.Globalization.CultureInfo.InvariantCulture) + "in",
+                    Height = (input.Height / 72).ToString(System.Globalization.CultureInfo.InvariantCulture) + "in", PrintBackground = true,
+                    PreferCSSPageSize = true, Margin = new() { Top = "0", Bottom = "0", Left = "0", Right = "0" } });
+                bytes = await printing.WaitAsync(timeout.Token);
+                Services.Documentos.PdfEnvelopeValidator.Validate(bytes, input.Width, input.Height, pages);
+                using var pdfStream = new MemoryStream(bytes, false);
+                using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(pdfStream, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+                if (pdf.PageCount != pages) throw PlantillasApiException.BadRequest("El PDF no coincide con la paginación calculada.");
+            }
+            else
+            {
+                var base64 = await page.EvaluateAsync<string>("async json => window.DocumentoRenderer.renderPdf(JSON.parse(json))", payload).WaitAsync(timeout.Token);
+                bytes = Convert.FromBase64String(base64);
+                Services.Documentos.PdfEnvelopeValidator.Validate(bytes, input.Width, input.Height);
+            }
             var ticks = Stopwatch.GetTimestamp() - started;
             Interlocked.Add(ref totalTicks, ticks); UpdateMax(ref maximumTicks, ticks); Interlocked.Increment(ref completed);
             available = true;
             logger.LogInformation("Render success operation {Operation} elapsedMs {ElapsedMs} correlation {CorrelationId}", input.Operation, Stopwatch.GetElapsedTime(started).TotalMilliseconds, correlation);
-            return new(bytes, Engine, version, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            return new(bytes, oficio ? "Chromium/OficioDOM" : Engine, version, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         }
         catch (Exception e) when (e is PlaywrightException or OperationCanceledException or System.TimeoutException or FormatException or PlantillasApiException)
         {
@@ -160,7 +196,7 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
                             // Readiness comprueba el motor; fuentes históricas se verifican por documento.
                             // No declarar el motor caído cuando un texto opt-in puede usar su fallback explícito.
                             var page = await PageAsync(context, timeout.Token, []);
-                            available = await page.EvaluateAsync<bool>("()=>{ const c=new fabric.StaticCanvas(document.createElement('canvas'),{width:1,height:1}); c.renderAll(); const result=c.toDataURL().startsWith('data:image/png'); c.dispose(); return result; }").WaitAsync(timeout.Token);
+                            available = await page.EvaluateAsync<bool>("()=>{ if(typeof window.OficioLayout?.render!=='function')return false; const c=new fabric.StaticCanvas(document.createElement('canvas'),{width:1,height:1}); c.renderAll(); const result=c.toDataURL().startsWith('data:image/png'); c.dispose(); return result; }").WaitAsync(timeout.Token);
                         } finally { await context.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
                     }
                     finally { slots.Release(); }

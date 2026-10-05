@@ -218,7 +218,8 @@ public sealed class DocumentosService(
             // Revalidar expiración al terminar: esperar capacidad no extiende una preparación.
             if (preparation.ExpiraEn <= DateTime.UtcNow) throw PlantillasApiException.Conflict("La preparación expiró durante el render.");
             pending = await documentoStorage.SavePendingAsync(preparation.Folio, rendered.Bytes,
-                publication.PlantillaVersion.AnchoPt, publication.PlantillaVersion.AltoPt, cancellationToken);
+                publication.PlantillaVersion.AnchoPt, publication.PlantillaVersion.AltoPt, cancellationToken,
+                OficioDesignValidation.IsOficio(resolved) ? OficioDesignValidation.MaxPages : 1);
 
             var resource = new Recurso
             {

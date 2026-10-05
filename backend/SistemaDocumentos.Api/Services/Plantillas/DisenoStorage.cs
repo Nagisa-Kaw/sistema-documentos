@@ -76,6 +76,7 @@ public sealed class DisenoStorage
             throw PlantillasApiException.BadRequest("El diseño debe incluir dimensiones de hoja válidas.");
         }
         EditorLayoutValidation.Validate(design);
+        OficioDesignValidation.Validate(design);
     }
 
     private string Resolve(string uri) => storage.Resolve(uri);
