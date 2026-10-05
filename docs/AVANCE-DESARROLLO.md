@@ -4,6 +4,52 @@ Este documento registra los pasos realizados durante la configuración inicial d
 
 > Rama de integración utilizada: `develop`.
 
+## Fase local actual — backups e instalación Windows (5 de octubre de 2026)
+
+Base inicial local/remota: `e4c6c9a46e49852f8e3615bfc759f82770a7ed16`; clonado,
+versiones y firmantes ya publicados al comenzar. Esta nueva fase queda **solo local**
+en develop: sin push, PR, ramas ni cambios a main. El apartado anterior es histórico.
+
+Scripts de backup conjunto MySQL/Storage/Data Protection, manifiesto UTC/versión/bytes/
+SHA, verificación, retención 7 diarios/4 semanales/3 mensuales **separada por BD**,
+Task Scheduler SYSTEM y restore QA de destino nuevo. Ventana sin escrituras mediante
+pausa de API/Web; MySQL80 nunca detenido. Trigger programado real terminado con código0.
+Tarea diaria QA de02:00 registrada deshabilitada, no se afirma protección diaria real
+activada del proyecto habitual. QA corrigió mezcla de BD/orden de retención; el backup
+nuevo de esta fase eliminado por el primer algoritmo fue reconstruido desde principal
+intacta. Backups anteriores no afectados. Fixtures negativas/path safeguards verificadas.
+
+Publish self-contained API/Web win-x64, App_Data excluida, configuración externa DPAPI/
+ACL, usuarios MySQL runtime DML/migración separados, migración y bootstrap one-shot
+desde artefacto, primer Administrador idempotente con cambio obligatorio. WindowsServices
+nativo, cuentas virtuales, restart y logs JSONL externos. Key ring DpapiMachine compartido
+para servicios; restore CurrentUser original probado aparte bajo Jorge, sin recifrar XML.
+
+Alternativa de browser explícita y reproducible: Chrome for Testing153.0.8010.12 fijado
+por Microsoft.Playwright1.63.0, descarga oficial limpia/manifest SHA, sandbox activo.
+Managed Chromium de caché aún reproduce spawn UNKNOWN sin causa demostrada; no dependencia
+del Chrome Development ni fallback. PowerShell portable7.6.5 con SHA oficial para tareas.
+No fuentes comerciales ni browser binarios versionados. Quill advisory sigue pendiente.
+
+Restore QA:65 documentos/99 recursos/9 plantillas/9 usuarios/4 roles; migraciones/Identity/
+PDFSHA/QR/firmantes/keys. Instalación limpia desde publish y17 checks; servicios QA91 checks,
+siete documentos solo en base aislada (visual,Oficio,lote5), PNG/JPG/ZIP/XLSX/folios,
+editores/UI. Siete QR nuevos y uno histórico físicamente decodificados y páginas visuales
+inspeccionadas. Restart de servicios real conserva cookies,key XML y siete SHA PDF.
+Principal: baseline completo16 tablas y99 archivos permanece idéntico.
+
+HTTPS QA temporal y firewall únicamente dos puertos/LocalSubnet/Wi-Fi, sin abrir3306 ni
+alterar perfil de red. Prueba física en otra PC confirmada por el usuario: login/cambio
+de contraseña/Dashboard, HTTPS, PDF/descarga, QR público, código manual, buscador y emisión.
+Folio LAN `CQAN-2026-000097` registrado solo en restoreQA, con datos y firma institucional.
+No se probó escaneo físico con teléfono. Sin reboot
+de máquina ni ensayo completo de upgrade/rollback: procedimiento documentado. Build0/0,
+EF sin diferencias y sin migración nueva; NuGet sin vulnerabilidades reportadas.
+
+Detalles y comandos: `docs/backups-restauracion.md`, `docs/instalacion-windows.md` y
+`docs/despliegue-checklist.md`. Linux/dominio/certificado real/cifrado off-site y operación
+definitiva siguen pendientes. No se inicia móvil ni deployment público.
+
 ## Fase local actual — clonado, restauración y cambio masivo de firmantes (5 de octubre de 2026)
 
 Base inicial local/remota verificada: `ec5880c7e4e4415f9cf96da364257b70b8596093`.
