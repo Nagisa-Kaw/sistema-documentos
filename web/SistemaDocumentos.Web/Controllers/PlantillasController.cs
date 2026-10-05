@@ -10,4 +10,10 @@ public class PlantillasController(IOptions<ApiEndpointOptions> apiOptions) : Con
         ViewData["ApiBaseUrl"] = apiOptions.Value.BaseUrl.TrimEnd('/');
         return View();
     }
+    public IActionResult Oficios()
+    {
+        ViewData["ApiBaseUrl"] = apiOptions.Value.BaseUrl.TrimEnd('/');
+        ViewData["OficioEditor"] = true;
+        return View("Index");
+    }
 }

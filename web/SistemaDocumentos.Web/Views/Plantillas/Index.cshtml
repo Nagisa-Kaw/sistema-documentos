@@ -1,18 +1,20 @@
 @{
-    ViewData["Title"] = "Editor de plantillas";
+    var oficioEditor = ViewData["OficioEditor"] is true;
+    ViewData["Title"] = oficioEditor ? "Editor de Oficios" : "Editor de plantillas";
 }
 
 <div class="template-editor" id="templateEditor"
      data-storage-key="sistema-documentos.editor-plantillas.v1"
-     data-api-base-url="@ViewData["ApiBaseUrl"]">
+     data-api-base-url="@ViewData["ApiBaseUrl"]" data-editor-mode="@(oficioEditor ? "oficio-v1" : "visual")">
 
     <section class="content-card template-editor-heading">
         <div>
             <div class="template-editor-kicker">
                 <i class="fa-solid fa-pen-ruler"></i>
-                Editor visual
+                @(oficioEditor ? "Oficios / texto enriquecido" : "Editor visual")
             </div>
-            <h2>Diseña una plantilla institucional</h2>
+            <h2>@(oficioEditor ? "Redacta un oficio institucional" : "Diseña una plantilla institucional")</h2>
+            <a href="@(oficioEditor ? "/Plantillas" : "/Plantillas/Oficios")">@(oficioEditor ? "Ir al editor visual" : "Ir al editor de Oficios")</a>
             <p>Crea versiones reales y recupera el diseño completo desde la API. Vista previa y exportación de diseño no son una emisión oficial; los documentos oficiales se generan en el servidor.</p>
         </div>
 
@@ -67,6 +69,12 @@
         </div>
     </section>
 
+    @if (oficioEditor)
+    {
+        <partial name="_OficioWorkspace" />
+    }
+    else
+    {
     <section class="template-editor-toolbar" aria-label="Herramientas del editor">
         <div class="template-toolbar-group template-paper-controls">
             <label for="paperFormat">Formato</label>
@@ -365,6 +373,7 @@
             </section>
         </aside>
     </div>
+    }
 </div>
 
 <div class="modal fade" id="newTemplateModal" tabindex="-1" aria-labelledby="newTemplateModalLabel" aria-hidden="true">
@@ -380,6 +389,11 @@
             <div class="modal-body">
                 <label class="form-label" for="newTemplateName">Nombre</label>
                 <input class="form-control" id="newTemplateName" maxlength="150" required />
+                <label class="form-label mt-3" for="newTemplateMode">Tipo de editor</label>
+                <select class="form-select" id="newTemplateMode">
+                    @if (oficioEditor) { <option value="oficio-v1" selected>Oficio / texto enriquecido</option><option value="visual">Diseño visual</option> }
+                    else { <option value="visual" selected>Diseño visual</option><option value="oficio-v1">Oficio / texto enriquecido</option> }
+                </select>
                 <label class="form-label mt-3" for="newTemplateDescription">Descripción</label>
                 <textarea class="form-control" id="newTemplateDescription" maxlength="500" rows="3"></textarea>
                 <div class="alert alert-danger mt-3 mb-0" id="newTemplateError" hidden></div>
@@ -442,19 +456,31 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body template-preview-body">
-                <img id="templatePreviewImage" alt="Vista previa de la plantilla diseñada" />
+                @if (oficioEditor) { <div id="oficioPreviewPages" aria-label="Páginas de vista previa"></div> }
+                else { <img id="templatePreviewImage" alt="Vista previa de la plantilla diseñada" /> }
             </div>
         </div>
     </div>
 </div>
 
 @section Scripts {
+    @if (oficioEditor) { <link rel="stylesheet" href="~/lib/quill/quill.snow.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/oficios.css" asp-append-version="true" /> }
     <script src="~/lib/fabric/fabric.min.js" asp-append-version="true"></script>
     <script src="~/js/documento-layout.js" asp-append-version="true"></script>
     <script src="~/lib/qrcode/qrcode.js" asp-append-version="true"></script>
     <script src="~/lib/jspdf/jspdf.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/oficio-layout.js" asp-append-version="true"></script>
+    @if (oficioEditor)
+    {
+        <script src="~/lib/quill/quill.js" asp-append-version="true"></script>
+        <script src="~/js/plantillas-api.js" asp-append-version="true"></script>
+        <script src="~/js/oficio-editor.js" asp-append-version="true"></script>
+    }
+    else
+    {
     <script src="~/js/plantillas-institucionales.js" asp-append-version="true"></script>
     <script src="~/js/plantillas-firmantes.js" asp-append-version="true"></script>
     <script src="~/js/plantillas-api.js" asp-append-version="true"></script>
     <script src="~/js/plantillas-editor.js" asp-append-version="true"></script>
+    }
 }

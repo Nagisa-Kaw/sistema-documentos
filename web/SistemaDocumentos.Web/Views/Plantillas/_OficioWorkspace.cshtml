@@ -1,0 +1,66 @@
+<div class="oficio-workspace">
+    <aside class="content-card oficio-settings" aria-label="Estructura del oficio">
+        <h3>Estructura documental</h3>
+        <details open><summary>Página</summary>
+            <label for="oficioFormat">Formato<select id="oficioFormat" class="form-select"><option value="letter">Carta</option><option value="a4">A4</option><option value="oficio">Oficio</option><option value="custom">Personalizado</option></select></label>
+            <label for="oficioOrientation">Orientación<select id="oficioOrientation" class="form-select"><option value="portrait">Vertical</option><option value="landscape">Horizontal</option></select></label>
+            <div class="oficio-input-grid"><label>Ancho (mm)<input id="oficioWidth" type="number" min="25.4" max="705.556" step="0.001" class="form-control" /></label><label>Alto (mm)<input id="oficioHeight" type="number" min="25.4" max="705.556" step="0.001" class="form-control" /></label></div>
+            <div class="oficio-input-grid"><label>Superior (pt)<input data-margin="top" type="number" min="18" max="144" class="form-control" /></label><label>Inferior (pt)<input data-margin="bottom" type="number" min="18" max="144" class="form-control" /></label><label>Izquierdo (pt)<input data-margin="left" type="number" min="18" max="144" class="form-control" /></label><label>Derecho (pt)<input data-margin="right" type="number" min="18" max="144" class="form-control" /></label></div>
+            <label>Fuente<select id="oficioFont" class="form-select"><option>Arial</option><option>Times New Roman</option></select></label>
+            <label>Tamaño (pt)<input id="oficioFontSize" type="number" min="8" max="24" class="form-control" /></label>
+        </details>
+        <details open><summary>Membrete y destinatario</summary>
+            <label>Membrete<textarea data-oficio-field="membrete" maxlength="2000" rows="2" class="form-control"></textarea></label>
+            <label>Número de oficio<input data-oficio-field="numero" maxlength="2000" class="form-control" /></label>
+            <label>Lugar y fecha<input data-oficio-field="lugarFecha" maxlength="2000" class="form-control" /></label>
+            <label>Destinatario<input data-oficio-field="destinatario" maxlength="2000" class="form-control" /></label>
+            <label>Cargo / título<input data-oficio-field="cargoDestinatario" maxlength="2000" class="form-control" /></label>
+            <label>Institución destinataria<input data-oficio-field="institucionDestinatario" maxlength="2000" class="form-control" /></label>
+            <label>Asunto<textarea data-oficio-field="asunto" maxlength="2000" rows="2" class="form-control"></textarea></label>
+            <label>Encabezado<select id="oficioHeaderMode" class="form-select"><option value="all">Repetir en todas las páginas</option><option value="first">Solo primera página</option></select></label>
+            <label><input id="oficioShowLogo" type="checkbox" /> Usar logo de la versión institucional</label>
+        </details>
+        <details><summary>Cierre, firma y pie</summary>
+            <label>Cierre<textarea data-oficio-field="cierre" maxlength="2000" rows="2" class="form-control"></textarea></label>
+            <label>Firma institucional<select id="oficioSigner" class="form-select"><option value="">Sin firmante</option></select></label>
+            <label><input id="oficioShowSeal" type="checkbox" /> Incluir sello de la firma seleccionada</label>
+            <small>Se utiliza una versión institucional registrada, no una imagen cargada en el cuerpo.</small>
+            <label>Pie<textarea data-oficio-field="pie" maxlength="2000" rows="2" class="form-control"></textarea></label>
+            <label>Repetición del pie<select id="oficioFooterMode" class="form-select"><option value="all">Todas las páginas</option><option value="first">Primera</option><option value="last">Última</option></select></label>
+            <label><input id="oficioShowQr" type="checkbox" /> QR canónico de validación en el pie</label>
+        </details>
+        <details><summary>Borrador local / JSON</summary>
+            <button type="button" id="oficioLocalSave" class="btn btn-light btn-sm">Guardar borrador local</button>
+            <button type="button" id="oficioExportJson" class="btn btn-light btn-sm">Descargar JSON</button>
+            <label>Importar JSON<input id="oficioImportJson" type="file" accept=".json,application/json" class="form-control" /></label>
+        </details>
+    </aside>
+    <section class="content-card oficio-writing" aria-label="Cuerpo de texto enriquecido">
+        <div class="d-flex justify-content-between gap-2 flex-wrap"><h3>Cuerpo del oficio</h3><span id="templatePersistenceBadge" class="template-persistence-badge">Sin guardar en API</span></div>
+        <p>Redacta párrafos y listas. La vista previa muestra la paginación real; no emite un documento.</p>
+        <div id="oficioToolbar" aria-label="Formato de texto">
+            <span class="ql-formats"><button class="ql-bold" aria-label="Negrita" title="Negrita"></button><button class="ql-italic" aria-label="Cursiva" title="Cursiva"></button><button class="ql-underline" aria-label="Subrayado" title="Subrayado"></button></span>
+            <span class="ql-formats"><select class="ql-align" aria-label="Alineación"><option selected></option><option value="center"></option><option value="right"></option><option value="justify"></option></select></span>
+            <span class="ql-formats"><button class="ql-list" value="bullet" aria-label="Lista con viñetas"></button><button class="ql-list" value="ordered" aria-label="Lista numerada"></button></span>
+            <span class="ql-formats"><button class="ql-clean" aria-label="Quitar formato"></button></span>
+        </div>
+        <div class="oficio-extra-toolbar">
+            <label>Interlineado<select id="oficioLineHeight" class="form-select form-select-sm"><option>1</option><option>1.15</option><option selected>1.5</option><option>2</option></select></label>
+            <label>Antes (pt)<input id="oficioSpaceBefore" type="number" min="0" max="36" value="0" class="form-control form-control-sm" /></label>
+            <label>Después (pt)<input id="oficioSpaceAfter" type="number" min="0" max="36" value="8" class="form-control form-control-sm" /></label>
+            <button id="oficioUndo" type="button" class="btn btn-light btn-sm">Deshacer</button><button id="oficioRedo" type="button" class="btn btn-light btn-sm">Rehacer</button>
+            <button id="oficioPageBreak" type="button" class="btn btn-light btn-sm">Salto de página</button>
+        </div>
+        <div class="oficio-extra-toolbar">
+            <label>Variable libre<input id="oficioVariable" maxlength="80" placeholder="NOMBRE / CARGO_DESTINATARIO" class="form-control form-control-sm" /></label><button id="oficioInsertVariable" type="button" class="btn btn-outline-primary btn-sm">Insertar variable</button>
+            <label>Enlace HTTP/HTTPS<input id="oficioLink" type="url" maxlength="2000" placeholder="https://…" class="form-control form-control-sm" /></label><button id="oficioInsertLink" type="button" class="btn btn-light btn-sm">Aplicar enlace</button>
+        </div>
+        <div class="oficio-quick-variables" aria-label="Variables del sistema">
+            @foreach (var key in new[] { "NOMBRE", "FECHA", "NUMERO_DOCUMENTO", "FOLIO", "INSTITUCION", "TIPO_DOCUMENTO" }) { <button type="button" data-oficio-variable="@key" class="btn btn-light btn-sm">{{@key}}</button> }
+        </div>
+        <div class="oficio-body-scroll"><div id="oficioBody" aria-label="Texto del cuerpo" role="textbox" aria-multiline="true"></div></div>
+        <p id="templateEditorStatus" class="template-editor-status" role="status" aria-live="polite">Preparando editor…</p>
+        <details><summary>Datos de ejemplo para vista previa</summary><label for="oficioPreviewValues">Valores (JSON; no se guardan en la plantilla)</label><textarea id="oficioPreviewValues" class="form-control" rows="3">{"NOMBRE":"María López","CURSO":"Actividad institucional","FECHA":"2026-10-02"}</textarea></details>
+        <small>No es Word completo: sin tablas ni imágenes inline en el cuerpo; disponibles en el editor visual.</small>
+    </section>
+</div>

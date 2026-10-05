@@ -41,6 +41,8 @@
         };
 
         integration.saveCurrent = saveCurrent;
+        integration.previewDesign = (diseno, valores) => request("/api/plantillas/preview-oficio", { method: "POST", body: JSON.stringify({ diseno, valores,
+            institucionVersionId: state.currentVersion?.institucionVersionId || Number(elements.institution.value) }) });
         bindEvents();
         updateActions();
         loadInitialData();
@@ -86,6 +88,12 @@
                 integration.isReady = true;
                 setApiState("API y MySQL disponibles", "success");
                 updateActions();
+                const query = new URLSearchParams(location.search);
+                if (query.has("plantilla")) {
+                    const id = Number(query.get("plantilla")); elements.templateSelect.value = String(id);
+                    await loadVersions(id);
+                    if (query.has("version")) { elements.versionSelect.value = query.get("version"); await openSelectedVersion(); }
+                }
             } catch (error) {
                 integration.isReady = false;
                 setApiState("API no disponible; continúa el guardado local", "error");
@@ -132,6 +140,11 @@
                     method: "POST",
                     body: JSON.stringify({ nombre: name, descripcion: elements.templateDescription.value.trim() || null })
                 });
+                const chosenMode = document.getElementById("newTemplateMode").value;
+                if (chosenMode !== (editor.root.dataset.editorMode || "visual")) {
+                    location.assign((chosenMode === "oficio-v1" ? "/Plantillas/Oficios" : "/Plantillas") + "?plantilla=" + created.id);
+                    return;
+                }
                 await editor.newDocument();
                 await refreshTemplates(created.id);
                 state.currentTemplateId = created.id;
@@ -269,6 +282,11 @@
                     request(`/api/plantillas/${templateId}/versiones/${number}`),
                     request(`/api/plantillas/${templateId}/versiones/${number}/diseno`)
                 ]);
+                const mode = design.editorMode || "visual";
+                if (mode !== (editor.root.dataset.editorMode || "visual")) {
+                    location.assign((mode === "oficio-v1" ? "/Plantillas/Oficios" : "/Plantillas") + `?plantilla=${templateId}&version=${number}`);
+                    return;
+                }
                 await editor.replaceDocument(design);
                 state.currentTemplateId = templateId;
                 state.currentVersion = version;
@@ -348,6 +366,9 @@
 
         function associatedVariables(snapshot) {
             const keys = new Set();
+            if (snapshot.editorMode === "oficio-v1") {
+                for (const match of JSON.stringify(snapshot.oficio).matchAll(/\{\{\s*([A-Z0-9_]+)\s*\}\}/gi)) keys.add(match[1].toUpperCase());
+            }
             const inspect = value => {
                 if (!value || typeof value !== "object") return;
                 if (typeof value.text === "string") {
@@ -365,7 +386,8 @@
 
         function currentSnapshot() {
             if (document.querySelector("#templateEditor input:invalid")) throw Error("Corrige los valores inválidos antes de guardar.");
-            return window.DocumentoLayout.validate(JSON.parse(editor.createSnapshot()));
+            const snapshot = JSON.parse(editor.createSnapshot());
+            return snapshot.editorMode === "oficio-v1" ? window.OficioLayout.validate(snapshot) : window.DocumentoLayout.validate(snapshot);
         }
 
         function getNextVersionNumber() {

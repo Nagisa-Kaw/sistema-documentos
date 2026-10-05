@@ -139,6 +139,10 @@
         return guarded(async () => {
             try {
                 const prepared = await request(`${path}/preview-documento?fila=${Number($("batchVisualRow").value)}`, "POST", configuration());
+                if (prepared.disenoResuelto.editorMode === "oficio-v1") {
+                    await window.OficioLayout.previewWindow(prepared, target);
+                    notice("Vista previa paginada de muestra. No reserva folio ni genera documento oficial."); return;
+                }
                 const base64 = await window.DocumentoRenderer.renderPdf(prepared);
                 const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
                 const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
