@@ -20,6 +20,8 @@
     let publications = [];
     let documents = [];
     let reissue = null;
+    let documentBase = null;
+    const canIssue = root.dataset.canIssue === 'true';
     let reasons = [];
     let stateAction = null;
     const canManageStatus = root.dataset.manageStatus === "true";
@@ -153,6 +155,11 @@
                 if (previous) { if (input.type === 'checkbox') input.checked = previous.valor === 'true'; else input.value = previous.valor ?? ''; }
             }
         }
+        if (documentBase) fields.querySelectorAll('[data-variable-key]').forEach(input => {
+            const value = documentBase.valores[input.dataset.variableKey];
+            if (value == null) return;
+            if (input.type === 'checkbox') input.checked = value.toLowerCase() === 'true'; else input.value = value;
+        });
     };
 
     const loadPublications = async () => {
@@ -244,6 +251,7 @@
         if (reissue && !pending) byId('reissueCancelOriginal').disabled = reissue.source.documento.estado !== 'Vigente';
     };
     const resetReissue = () => {
+        documentBase = null;
         reissue = null; byId('reissueOptions').hidden = true;
         byId('nuevoDocumentoModalLabel').textContent = 'Generar documento';
         setReissuePending();
@@ -308,6 +316,23 @@
                 ${escapeHtml([e.estadoAnterior && `${e.estadoAnterior} → ${e.estadoNuevo}`, e.motivo, e.detalle, e.usuario].filter(Boolean).join(' · '))}
                 ${e.observacion ? `<p class="mb-0 text-muted">${escapeHtml(e.observacion)}</p>` : ''}</li>`).join('')}</ol>
             ${h.relaciones.map(r => `<p><a href="/Documentos?documento=${r.documentoOrigenId}">${escapeHtml(r.folioOrigen)}</a> → <a href="/Documentos?documento=${r.documentoDestinoId}">${escapeHtml(r.folioDestino)}</a> (${escapeHtml(r.tipo)})</p>`).join('')}`;
+        if (canIssue) {
+            const clone = document.createElement('button'); clone.className = 'btn btn-outline-primary mt-2'; clone.type = 'button';
+            clone.textContent = 'Duplicar / Usar como base';
+            clone.addEventListener('click', async () => {
+                clone.disabled = true;
+                try {
+                    const source = await request(`/api/documentos/${id}/usar-como-base`, { method: 'POST' });
+                    resetReissue(); documentBase = source; form.reset();
+                    publicationSelect.value = String(source.publicacionPlantillaId); renderVariableFields();
+                    byId('nuevoDocumentoModalLabel').textContent = 'Nueva emisión desde documento base';
+                    showStatus(source.aviso); bootstrap.Modal.getInstance(byId('documentHistoryModal')).hide();
+                    bootstrap.Modal.getOrCreateInstance(byId('nuevoDocumentoModal')).show();
+                } catch (e) { showNotice(e.message, 'error'); }
+                finally { clone.disabled = false; }
+            });
+            byId('documentHistoryContent').append(clone);
+        }
         bootstrap.Modal.getOrCreateInstance(byId('documentHistoryModal')).show();
     };
     const showState = async (id, action) => {

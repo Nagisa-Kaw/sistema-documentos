@@ -47,6 +47,7 @@
     </section>
 
     <section class="content-card template-library-bar" aria-label="Plantillas guardadas">
+        <button class="btn btn-outline-secondary btn-sm" id="templateHistory" type="button" disabled>Historial / Duplicar / Restaurar</button>
         <div class="template-library-field">
             <label for="storedTemplateSelect">Plantilla</label>
             <select class="form-select form-select-sm" id="storedTemplateSelect">
@@ -376,6 +377,20 @@
     }
 </div>
 
+<div class="modal fade" id="templateHistoryModal" tabindex="-1" aria-labelledby="templateHistoryTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="templateHistoryTitle">Historial de versiones</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body"><p class="text-muted">Duplicar crea otra plantilla. Restaurar crea una versión nueva sin borrar las posteriores. Ninguna acción publica ni modifica documentos emitidos. Los cambios sin guardar del editor no se incluyen.</p>
+            <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Versión / fecha</th><th>Autor</th><th>Estado</th><th>Notas</th><th>Acciones</th></tr></thead><tbody id="templateHistoryRows"></tbody></table></div>
+            <form id="templateEvolutionForm" class="border-top pt-3" hidden>
+                <h6 id="templateEvolutionTitle"></h6><label for="templateEvolutionValue" class="form-label" id="templateEvolutionLabel">Nombre</label>
+                <input class="form-control" id="templateEvolutionValue" required maxlength="1000" />
+                <p class="form-text">Se creará un borrador independiente. Ábrelo, revisa su vista previa y publica explícitamente si corresponde.</p>
+                <button class="btn btn-primary" id="templateEvolutionSubmit" type="submit">Confirmar</button>
+            </form><div class="text-danger mt-3" id="templateHistoryError" role="alert"></div>
+        </div>
+    </div></div>
+</div>
 <div class="modal fade" id="newTemplateModal" tabindex="-1" aria-labelledby="newTemplateModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form class="modal-content" id="newTemplateForm">

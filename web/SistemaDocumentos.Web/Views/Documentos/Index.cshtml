@@ -2,7 +2,7 @@
     ViewData["Title"] = "Documentos";
 }
 
-<div id="documentosApp" data-api-base-url="@ViewData["ApiBaseUrl"]" data-manage-status="@User.IsInRole("Administrador").ToString().ToLowerInvariant()">
+<div id="documentosApp" data-api-base-url="@ViewData["ApiBaseUrl"]" data-manage-status="@User.IsInRole("Administrador").ToString().ToLowerInvariant()" data-can-issue="@((User.IsInRole("Administrador") || User.IsInRole("Emisor")).ToString().ToLowerInvariant())">
     <section class="content-card">
         <div class="documents-header">
             <div>

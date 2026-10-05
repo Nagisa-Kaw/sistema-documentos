@@ -41,6 +41,49 @@
         };
 
         integration.saveCurrent = saveCurrent;
+        let evolution = null;
+        const historyButton = document.getElementById('templateHistory');
+        historyButton.addEventListener('click', async () => {
+            try {
+                document.getElementById('templateHistoryError').textContent = '';
+                document.getElementById('templateEvolutionForm').hidden = true;
+                const versions = await request(`/api/plantillas/${state.currentTemplateId}/versiones`);
+                state.versions = versions;
+                document.getElementById('templateHistoryRows').innerHTML = versions.map(v => `<tr><td>v${v.numero}<br>${escapeHtml(new Date(v.creadoEn + (v.creadoEn.endsWith('Z') ? '' : 'Z')).toLocaleString('es-MX'))}</td><td>${escapeHtml(v.autor || v.creadoPorUsuarioId || 'Autor histórico')}</td><td>${v.publicada ? (v.activa ? 'Publicada · activa' : 'Publicada · inactiva') : 'Borrador'}</td><td>${escapeHtml(v.notasCambio || '')}</td><td><div class="d-flex flex-wrap gap-1"><button class="btn btn-light btn-sm" type="button" data-evolution="abrir" data-number="${v.numero}">Abrir</button><button class="btn btn-outline-primary btn-sm" type="button" data-evolution="clonar" data-number="${v.numero}">Duplicar</button><button class="btn btn-outline-secondary btn-sm" type="button" data-evolution="restaurar" data-number="${v.numero}">Restaurar</button></div></td></tr>`).join('');
+                showModal('templateHistoryModal');
+            } catch (e) { editor.showStatus(e.message, 'error'); }
+        });
+        document.getElementById('templateHistoryRows').addEventListener('click', async event => {
+            const button = event.target.closest('[data-evolution]'); if (!button || state.busy) return;
+            try {
+                const number = Number(button.dataset.number), id = state.currentTemplateId;
+                if (button.dataset.evolution === 'abrir') {
+                    elements.versionSelect.value = String(number); hideModal('templateHistoryModal'); await openSelectedVersion(); return;
+                }
+                const source = await request(`/api/plantillas/${id}/versiones/${number}`);
+                evolution = { id, source, action: button.dataset.evolution, latest: Math.max(...state.versions.map(v => v.numero)) };
+                const clone = evolution.action === 'clonar';
+                document.getElementById('templateEvolutionTitle').textContent = `${clone ? 'Duplicar' : 'Restaurar'} versión ${number}`;
+                document.getElementById('templateEvolutionLabel').textContent = clone ? 'Nombre de la nueva plantilla' : 'Motivo de restauración';
+                const input = document.getElementById('templateEvolutionValue'); input.maxLength = clone ? 150 : 1000; input.minLength = clone ? 1 : 3;
+                input.value = clone ? ('Copia de ' + (state.templates.find(t => t.id === id)?.nombre || 'plantilla').replace(/^(?:Copia de\s+)+/i, '')).slice(0,150) : '';
+                document.getElementById('templateEvolutionForm').hidden = false; input.focus();
+            } catch (e) { document.getElementById('templateHistoryError').textContent = e.message; }
+        });
+        document.getElementById('templateEvolutionForm').addEventListener('submit', async event => {
+            event.preventDefault(); if (!evolution || state.busy) return;
+            const button = document.getElementById('templateEvolutionSubmit'); setBusy(true, button);
+            try {
+                const value = document.getElementById('templateEvolutionValue').value.trim();
+                const payload = evolution.action === 'clonar' ? { nombre: value, disenoRecursoEsperadoId: evolution.source.disenoRecursoId } :
+                    { motivo: value, ultimaVersionEsperada: evolution.latest, disenoRecursoEsperadoId: evolution.source.disenoRecursoId };
+                const result = await request(`/api/plantillas/${evolution.id}/versiones/${evolution.source.numero}/${evolution.action}`, { method: 'POST', body: JSON.stringify(payload) });
+                hideModal('templateHistoryModal'); await refreshTemplates(result.plantillaId);
+                elements.versionSelect.value = String(result.numero); await openSelectedVersion();
+                editor.showStatus(`Borrador v${result.numero} creado; revisa antes de publicar.`, 'success');
+            } catch (e) { document.getElementById('templateHistoryError').textContent = e.message; }
+            finally { setBusy(false, button); }
+        });
         integration.previewDesign = (diseno, valores) => request("/api/plantillas/preview-oficio", { method: "POST", body: JSON.stringify({ diseno, valores,
             institucionVersionId: state.currentVersion?.institucionVersionId || Number(elements.institution.value) }) });
         bindEvents();
@@ -397,6 +440,7 @@
         function updateActions() {
             const online = integration.isReady && !state.busy;
             const selectedNumber = Number(elements.versionSelect.value);
+            historyButton.disabled = !online || !state.currentTemplateId || !state.versions.length;
             elements.newButton.disabled = !online;
             elements.openButton.disabled = !online || !state.currentTemplateId || !selectedNumber;
             elements.newVersionButton.disabled = !online || !state.currentTemplateId;

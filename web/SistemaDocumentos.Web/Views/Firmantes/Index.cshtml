@@ -3,7 +3,7 @@
     <section class="content-card">
         <div class="d-flex flex-wrap justify-content-between gap-3 align-items-center mb-3">
             <div><h2>Firmantes institucionales</h2><p class="text-muted mb-0">Personas, nombramientos y firmas visuales con historial.</p></div>
-            <button class="btn btn-primary" id="newSigner" type="button">Nuevo firmante</button>
+            <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" asp-action="CambioMasivo">Cambio masivo en plantillas</a><button class="btn btn-primary" id="newSigner" type="button">Nuevo firmante</button></div>
         </div>
         <p class="small text-muted">Una firma visual controlada no es firma electrónica avanzada ni criptográfica. Cambiar una publicación requiere una nueva versión de plantilla.</p>
         <div id="signerNotice" class="document-notice" role="status" hidden></div>
