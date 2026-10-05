@@ -4,10 +4,57 @@ Este documento registra los pasos realizados durante la configuración inicial d
 
 > Rama de integración utilizada: `develop`.
 
-## Fase local actual — Oficios y texto enriquecido (5 de octubre de 2026)
+## Fase local actual — clonado, restauración y cambio masivo de firmantes (5 de octubre de 2026)
+
+Base inicial local/remota verificada: `ec5880c7e4e4415f9cf96da364257b70b8596093`.
+Trabajo exclusivamente local en `develop`: sin push, PR, nuevas ramas ni cambios
+a `main`. No se inicia instalación, backups periódicos, despliegue ni móvil.
+
+Historial de plantillas con número, autor, fecha, estado y observaciones; duplicación
+de una versión específica hacia una plantilla independiente y v1 en borrador;
+restauración histórica como nueva versión, sin borrar ni sobrescribir versiones
+posteriores y sin publicación automática. Se conserva el DesignJson completo y las
+variables tanto del editor visual como de Oficios, con JSON privado independiente,
+verificación de bytes/SHA y referencias institucionales canónicas.
+
+Documentos añade **Duplicar / Usar como base**: precarga datos editables y vuelve a
+la generación oficial existente, con nueva identidad, folio, QR y código. No copia
+el PDF ni crea una relación de reemisión/sustitución. Administrador/Emisor pueden
+usarlo conforme a los permisos de consulta; Administrador/Diseñador gestionan
+plantillas. `/Firmantes/CambioMasivo` es exclusivamente administrativo: filtros,
+impacto, selección, motivo y confirmación de cantidad; crea nuevos borradores por
+plantilla, con resultados individuales, idempotencia persistida y conflictos
+controlados ante trabajo concurrente. Publicar sigue siendo una acción adicional.
+
+QA en BD/Storage separados: diez plantillas visuales/Oficio, restauración v1 a v4
+con v2/v3 intactas, dos solicitudes concurrentes de cambio sobre diez plantillas,
+reintento idempotente, edición independiente, permisos, UI/XSS, recurso ausente y
+firma vencida. Once emisiones QA en total, incluidas cinco de lote y dos de
+lifecycle; nueve QR físicos del conjunto principal comprobados. Snapshot real de
+Plantilla avanzada leído sin modificar la base principal, copiado y comparado
+íntegramente en QA (nueve elementos de primer nivel; solo referencias canónicas
+adaptadas al cruzar bases). Persistencia comprobada después de reiniciar API/Web.
+
+Principal: **65 documentos y 99 recursos** intactos; comparación completa de las
+16 tablas documentales/institucionales revisadas y de los bytes/SHA de todos los
+recursos. Regresión de 65 comprobaciones/14 pantallas/editor; Oficios, renderer,
+exportaciones, búsqueda, Dashboard, validación y lifecycle conservados. Build
+0 errores/0 advertencias; EF sin cambios ni migración nueva. NuGet no reporta
+vulnerabilidades en las fuentes consultadas; el advisory Quill y los pendientes
+de browser reproducible/Linux permanecen documentados, no resueltos por esta fase.
+
+**Pendiente explícito:** firmante dinámico por cargo. `Cargo` es texto libre y
+`PlantillaFirmante` fija `FirmaId`; no hay identidad de cargo/titularidad única que
+permita resolver sin ambigüedad. Se conserva el modo fijo, sin inventar un modelo
+paralelo ni activar titulares arbitrariamente. Cambio masivo acotado a 100
+objetivos por confirmación; se probó diez, no cien. Matriz inicial/final, contratos,
+pruebas, mediciones y límites: `docs/clonado-versiones-firmantes.md`.
+
+## Registro de fase — Oficios y texto enriquecido (5 de octubre de 2026)
 
 Base local/remota verificada `fd3b13fd046717003a5510c08935facf0df347a4`.
-Trabajo solamente local sobre develop, sin push, PR, nuevas ramas ni cambios a main.
+Trabajo inicialmente local sobre develop; publicado posteriormente por autorización
+hasta `ec5880c7e4e4415f9cf96da364257b70b8596093`, sin cambios a main.
 
 Se añadió `/Plantillas/Oficios`, modalidad explícita `editorMode: oficio-v1` del
 DesignJson, sin migración. Quill 2.0.3 local (BSD-3-Clause), párrafos/formatos,
