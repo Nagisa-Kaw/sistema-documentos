@@ -27,6 +27,9 @@ public sealed record PrepararDocumentoRequest(
     Dictionary<string, JsonElement>? Valores,
     DateTime? VenceEl);
 
+public sealed record DocumentoBaseDto(long DocumentoOrigenId, string FolioOrigen, long PublicacionPlantillaId,
+    IReadOnlyDictionary<string, string?> Valores, string Aviso);
+
 public sealed record DocumentoPreparadoDto(
     Guid PreparacionId,
     string Folio,

@@ -88,7 +88,9 @@ public sealed class PlantillasService(
             .Where(x => x.PlantillaId == templateId)
             .OrderByDescending(x => x.Numero)
             .ToListAsync(cancellationToken);
-        return versions.Select(MapSummary).ToArray();
+        var authors = await dbContext.Users.AsNoTracking().Where(u => versions.Select(v => v.CreadoPorUsuarioId).Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.UserName, cancellationToken);
+        return versions.Select(v => MapSummary(v) with { Autor = authors.GetValueOrDefault(v.CreadoPorUsuarioId) }).ToArray();
     }
 
     public async Task<PlantillaVersionDto> GetVersionAsync(long templateId, int number, CancellationToken cancellationToken)
@@ -99,6 +101,8 @@ public sealed class PlantillasService(
 
     public async Task<PlantillaVersionDto> CreateVersionAsync(long templateId, CrearVersionPlantillaRequest request, CancellationToken cancellationToken)
     {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await PlantillaWriteLock.AcquireAsync(dbContext, templateId, cancellationToken);
         DisenoStorage.Validate(request.Diseno);
         await EnsureTemplateExistsAsync(templateId, cancellationToken);
         await EnsureCatalogsExistAsync(request.TipoDocumentoId, request.InstitucionVersionId, cancellationToken);
@@ -112,7 +116,6 @@ public sealed class PlantillasService(
 
         var userId = await currentUser.GetRequiredUserIdAsync(cancellationToken);
         DisenoGuardado? saved = null;
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             variables = await IncludeOficioVariablesAsync(request.Diseno, variables, cancellationToken);
@@ -162,6 +165,8 @@ public sealed class PlantillasService(
 
     public async Task<PlantillaVersionDto> SaveDesignAsync(long templateId, int number, JsonElement design, CancellationToken cancellationToken)
     {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await PlantillaWriteLock.AcquireAsync(dbContext, templateId, cancellationToken);
         DisenoStorage.Validate(design);
         var version = await FindVersionAsync(templateId, number, cancellationToken, tracking: true);
         if (version.Publicacion is not null)
@@ -171,7 +176,6 @@ public sealed class PlantillasService(
 
         DisenoGuardado? saved = null;
         var oldResource = version.DisenoRecurso;
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             saved = await storage.SaveAsync(templateId, number, design, cancellationToken);
@@ -204,6 +208,8 @@ public sealed class PlantillasService(
 
     public async Task<IReadOnlyCollection<VariablePlantillaDto>> AssociateVariablesAsync(long templateId, int number, AsociarVariablesRequest request, CancellationToken cancellationToken)
     {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await PlantillaWriteLock.AcquireAsync(dbContext, templateId, cancellationToken);
         var version = await FindVersionAsync(templateId, number, cancellationToken, tracking: true);
         if (version.Publicacion is not null)
         {
@@ -213,7 +219,6 @@ public sealed class PlantillasService(
         using var design = await storage.ReadAsync(version.DisenoRecurso.Uri, cancellationToken);
         var variables = NormalizeVariables(request.Variables);
         await EnsureVariablesExistAsync(variables.Select(x => x.VariableId), cancellationToken);
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         variables = await IncludeOficioVariablesAsync(design.RootElement, variables, cancellationToken);
         dbContext.PlantillaVariables.RemoveRange(version.Variables);
         version.Variables = variables.Select(x => new PlantillaVariable
@@ -231,6 +236,7 @@ public sealed class PlantillasService(
     public async Task<PublicacionPlantillaDto> PublishAsync(long templateId, int number, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await PlantillaWriteLock.AcquireAsync(dbContext, templateId, cancellationToken);
         var version = await FindVersionAsync(templateId, number, cancellationToken, tracking: true);
         if (version.Publicacion is not null)
         {
@@ -364,7 +370,7 @@ public sealed class PlantillasService(
 
     private static PlantillaDto Map(Plantilla value) => new(value.Id, value.Nombre, value.Descripcion, value.CreadoPorUsuarioId, value.CreadoEn, value.Versiones.OrderByDescending(x => x.Numero).Select(MapSummary).ToArray());
 
-    private static PlantillaVersionResumenDto MapSummary(PlantillaVersion value) => new(value.Id, value.Numero, value.CreadoEn, value.NotasCambio, value.AnchoPt, value.AltoPt, value.Publicacion is not null, value.Publicacion?.Activa == true);
+    private static PlantillaVersionResumenDto MapSummary(PlantillaVersion value) => new(value.Id, value.Numero, value.CreadoEn, value.NotasCambio, value.AnchoPt, value.AltoPt, value.Publicacion is not null, value.Publicacion?.Activa == true, value.CreadoPorUsuarioId);
 
     private static PlantillaVersionDto Map(PlantillaVersion value) => new(
         value.Id, value.PlantillaId, value.Numero, value.TipoDocumentoId, value.Publicacion?.TipoDocumentoVersion.Nombre ?? value.TipoDocumento.Configuraciones.MaxBy(x => x.Numero)!.Nombre,

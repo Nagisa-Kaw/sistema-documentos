@@ -103,8 +103,19 @@ public sealed class AuditoriaService(ApplicationDbContext db)
                 using var json = JsonDocument.Parse(stored.DatosNuevos);
                 var root = json.RootElement; if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("Datos", out var nested) && nested.ValueKind == JsonValueKind.Object) root = nested;
                 if (root.ValueKind == JsonValueKind.Object) foreach (var p in root.EnumerateObject())
+                {
                     if (new[] { "Version", "Activo", "Activa", "EstadoAnterior", "EstadoNuevo", "Http", "Numero" }.Contains(p.Name) && p.Value.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
                         data[p.Name] = p.Value.ToString()[..Math.Min(120, p.Value.ToString().Length)];
+                    // Only the new typed evolution events expose these explicit administrative scalars.
+                    // Never return design JSON, signature bytes, hashes, credentials or emission tokens.
+                    if (stored.Accion is "PlantillaClonada" or "PlantillaVersionRestaurada" or "CambioMasivoFirmante" or "CambioMasivoFirmanteIniciado" or "CambioMasivoFirmanteResultados")
+                    {
+                        if (p.Name == "Motivo" && p.Value.ValueKind == JsonValueKind.String)
+                            data["Motivo"] = p.Value.GetString()![..Math.Min(1000, p.Value.GetString()!.Length)];
+                        else if (new[] { "PlantillaOrigenId", "VersionOrigen", "VersionOrigenId", "NuevaVersionId", "Cantidad", "Actualizadas", "Errores", "Marcadores" }.Contains(p.Name) && p.Value.ValueKind == JsonValueKind.Number)
+                            data[p.Name] = p.Value.ToString();
+                    }
+                }
             }
         }
         return new(item, data);

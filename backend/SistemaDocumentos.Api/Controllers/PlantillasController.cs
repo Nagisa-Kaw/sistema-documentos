@@ -10,8 +10,23 @@ namespace SistemaDocumentos.Api.Controllers;
 [ApiController]
 [Route("api/plantillas")]
 [Authorize(Policy = DocumentAuthorization.CanViewTemplates)]
-public sealed class PlantillasController(PlantillasService service) : ControllerBase
+public sealed class PlantillasController(PlantillasService service, PlantillaEvolutionService evolution) : ControllerBase
 {
+    [HttpPost("{id:long}/versiones/{numero:int}/clonar")]
+    [Authorize(Policy = DocumentAuthorization.CanManageTemplates)]
+    public async Task<ActionResult<PlantillaVersionDto>> Clone(long id, int numero, ClonarPlantillaRequest request, CancellationToken ct)
+    {
+        var created = await evolution.CloneAsync(id, numero, request, ct);
+        return CreatedAtAction(nameof(GetVersion), new { id = created.PlantillaId, numero = created.Numero }, created);
+    }
+
+    [HttpPost("{id:long}/versiones/{numero:int}/restaurar")]
+    [Authorize(Policy = DocumentAuthorization.CanManageTemplates)]
+    public async Task<ActionResult<PlantillaVersionDto>> Restore(long id, int numero, RestaurarVersionRequest request, CancellationToken ct)
+    {
+        var created = await evolution.RestoreAsync(id, numero, request, ct);
+        return CreatedAtAction(nameof(GetVersion), new { id, numero = created.Numero }, created);
+    }
     [HttpPost("preview-oficio")]
     [Authorize(Policy = DocumentAuthorization.CanManageTemplates)]
     public async Task<ActionResult<JsonElement>> PreviewOficio(PreviewOficioRequest request, CancellationToken ct) =>

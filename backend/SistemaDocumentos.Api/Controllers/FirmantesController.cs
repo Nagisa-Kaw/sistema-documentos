@@ -7,8 +7,12 @@ using SistemaDocumentos.Api.Services.Firmantes;
 namespace SistemaDocumentos.Api.Controllers;
 
 [ApiController, Route("api/firmantes"), Authorize(Policy = DocumentAuthorization.CanManageSigners)]
-public sealed class FirmantesController(FirmantesService service) : ControllerBase
+public sealed class FirmantesController(FirmantesService service, SistemaDocumentos.Api.Services.Plantillas.PlantillaEvolutionService evolution) : ControllerBase
 {
+    [HttpPost("cambio-masivo/preview"), Authorize(Policy = DocumentAuthorization.AdminOnly)]
+    public Task<CambioFirmantePreview> PreviewChanges(CambioFirmanteFiltro request, CancellationToken ct) => evolution.PreviewAsync(request, ct);
+    [HttpPost("cambio-masivo"), Authorize(Policy = DocumentAuthorization.AdminOnly)]
+    public Task<IReadOnlyList<CambioFirmanteResultado>> ChangeTemplates(CambioFirmanteRequest request, CancellationToken ct) => evolution.ReplaceAsync(request, ct);
     [HttpGet] public Task<IReadOnlyList<FirmanteDto>> List(CancellationToken ct) => service.ListAsync(ct);
     [HttpGet("{id:long}")] public Task<FirmanteDto> Get(long id, CancellationToken ct) => service.GetAsync(id, ct);
     [HttpGet("{id:long}/historial")] public Task<IReadOnlyList<FirmanteDto>> History(long id, CancellationToken ct) => service.HistoryAsync(id, ct);

@@ -50,6 +50,11 @@ public sealed class DocumentosController(DocumentosService service, ConsultaDocu
     public async Task<ActionResult<DocumentoDto>> GetById(long id, CancellationToken cancellationToken) =>
         Ok(await service.GetAsync(id, includeData: true, cancellationToken));
 
+    [HttpPost("{id:long}/usar-como-base")]
+    [Authorize(Policy = DocumentAuthorization.CanIssueDocuments)]
+    public async Task<ActionResult<DocumentoBaseDto>> UseAsBase(long id, CancellationToken ct) =>
+        Ok(await service.UseAsBaseAsync(id, ct));
+
     [HttpGet("{id:long}/datos")]
     public async Task<ActionResult<IReadOnlyList<DocumentoDatoDto>>> GetData(long id, CancellationToken cancellationToken) =>
         Ok(await service.GetDataAsync(id, cancellationToken));

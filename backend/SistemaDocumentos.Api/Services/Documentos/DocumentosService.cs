@@ -312,6 +312,27 @@ public sealed class DocumentosService(
         return MapDocument(document, document.PublicacionPlantilla, includeData);
     }
 
+    public async Task<DocumentoBaseDto> UseAsBaseAsync(long id, CancellationToken ct)
+    {
+        // Same consultation boundary as GetAsync; issuing policy is enforced on the dedicated endpoint.
+        var original = await DocumentQuery().SingleOrDefaultAsync(x => x.Id == id, ct)
+            ?? throw PlantillasApiException.NotFound("El documento no existe.");
+        var publication = await PublicationQuery().SingleAsync(x => x.Id == original.PublicacionPlantillaId, ct);
+        if (!publication.Activa) throw PlantillasApiException.Conflict("La publicación original está inactiva. Selecciona una publicación vigente y captura sus datos; no se reactivará la anterior.");
+        await catalogs.ValidatePublishedAsync(publication, false, ct);
+        using var design = await disenoStorage.ReadAsync(publication.PlantillaVersion.DisenoRecurso.Uri, ct);
+        await signers.ResolveAsync(design.RootElement, publication.PlantillaVersionId, publication.PlantillaVersion.InstitucionVersionId, ct);
+        var user = await currentUser.GetRequiredUserIdAsync(ct);
+        var values = original.Datos.Where(x => !AutomaticKeys.Contains(x.Variable.Clave) &&
+            !x.Variable.Clave.Equals("FECHA", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(x => x.Variable.Clave, x => x.Valor, StringComparer.OrdinalIgnoreCase);
+        dbContext.Bitacoras.Add(new Bitacora { UsuarioId = user, Accion = "DocumentoUsadoComoBase", Entidad = "Documento",
+            UsuarioIdentificador = http.HttpContext?.User.Identity?.Name,
+            EntidadId = id.ToString(), CreadoEn = DateTime.UtcNow, Detalle = "Captura independiente; no crea relación de reemisión/sustitución ni copia identidad documental." });
+        await dbContext.SaveChangesAsync(ct);
+        return new(id, original.Emision.Folio, publication.Id, values, "Nueva emisión independiente. Revisa los datos y la fecha; recibirá folio, QR, código y PDF nuevos.");
+    }
+
     public async Task<IReadOnlyList<DocumentoDatoDto>> GetDataAsync(long id, CancellationToken cancellationToken)
     {
         if (!await dbContext.Documentos.AnyAsync(x => x.Id == id, cancellationToken))

@@ -52,7 +52,9 @@ public sealed record PlantillaVersionResumenDto(
     decimal AnchoPt,
     decimal AltoPt,
     bool Publicada,
-    bool Activa);
+    bool Activa,
+    string? CreadoPorUsuarioId = null,
+    string? Autor = null);
 
 public sealed record PlantillaVersionDto(
     long Id,
@@ -107,3 +109,18 @@ public sealed record PublicacionPlantillaDto(
     bool Activa);
 
 public sealed record CatalogoDto(long Id, string Nombre, string? Detalle = null, long? InstitucionId = null);
+
+public sealed record ClonarPlantillaRequest([param: Required, StringLength(150)] string Nombre,
+    [param: Range(1, long.MaxValue)] long DisenoRecursoEsperadoId);
+public sealed record RestaurarVersionRequest(int UltimaVersionEsperada, long DisenoRecursoEsperadoId,
+    [param: Required, StringLength(1000, MinimumLength = 3)] string Motivo);
+public sealed record CambioFirmanteFiltro(long FirmanteAnteriorId, long FirmaNuevaId, long? InstitucionId = null,
+    long? TipoDocumentoId = null, string? Nombre = null, bool? PublicacionActiva = null, long DespuesDeId = 0);
+public sealed record CambioFirmanteObjetivo(long PlantillaId, int VersionEsperada, long DisenoRecursoEsperadoId);
+public sealed record CambioFirmanteImpacto(CambioFirmanteObjetivo Objetivo, string Plantilla, string Institucion,
+    string TipoDocumento, string Anterior, string Nuevo, int Marcadores);
+public sealed record CambioFirmantePreview(IReadOnlyList<CambioFirmanteImpacto> Elementos, long? SiguienteId);
+public sealed record CambioFirmanteRequest(Guid OperacionId, long FirmanteAnteriorId, long FirmaNuevaId,
+    [param: Required, StringLength(1000, MinimumLength = 3)] string Motivo, bool Confirmado,
+    int CantidadConfirmada, IReadOnlyList<CambioFirmanteObjetivo> Objetivos);
+public sealed record CambioFirmanteResultado(long PlantillaId, string Estado, int? NuevaVersion, int HttpEstado, string Mensaje);

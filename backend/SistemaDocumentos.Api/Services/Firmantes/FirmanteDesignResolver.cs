@@ -18,6 +18,29 @@ public sealed class FirmanteDesignResolver(ApplicationDbContext db, FirmaStorage
         .Include(x => x.Firmante).ThenInclude(x => x.PersonaVersion)
         .Include(x => x.Firmante).ThenInclude(x => x.InstitucionVersion);
 
+    // Draft restoration may reference an inactive historical signer; it never reactivates it.
+    // Publishing and issuing still call ValidateAsync, which enforces current availability.
+    public async Task ValidateSnapshotResourcesAsync(JsonElement design, long institutionId, CancellationToken ct)
+    {
+        var root = JsonNode.Parse(design.GetRawText())!;
+        foreach (var marker in Markers(root["canvas"]?["objects"]))
+        {
+            if (marker["data"]?["modo"] is not JsonValue mode || !mode.TryGetValue<string>(out var value) || value != "fijo" ||
+                marker["data"]?["firmaId"] is not JsonValue idValue || !idValue.TryGetValue<long>(out var id) || id <= 0)
+                throw PlantillasApiException.Conflict("El snapshot histórico necesita una referencia de firma fija válida antes de copiarse.");
+            var signature = await Signatures().SingleOrDefaultAsync(x => x.Id == id, ct)
+                ?? throw PlantillasApiException.Conflict("Falta un recurso histórico de firma. No se creó el borrador.");
+            await storage.ReadAsync(signature.Recurso, ct);
+            if (signature.SelloRecurso is not null) await storage.ReadAsync(signature.SelloRecurso, ct);
+        }
+        if (OficioDesignValidation.IsOficio(design) && root["oficio"]?["showLogo"]?.GetValue<bool>() == true)
+        {
+            var institution = await db.InstitucionVersiones.AsNoTracking().Include(x => x.LogoRecurso).SingleAsync(x => x.Id == institutionId, ct);
+            if (institution.LogoRecurso is null) throw PlantillasApiException.Conflict("Falta el logo histórico de la institución.");
+            await logos.ReadAsync(institution.LogoRecurso, ct);
+        }
+    }
+
     public async Task<IReadOnlyList<FirmaPreparada>> ValidateAsync(JsonElement design, long institutionId, CancellationToken ct)
     {
         var root = JsonNode.Parse(design.GetRawText())!;
