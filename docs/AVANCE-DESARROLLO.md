@@ -4,11 +4,47 @@ Este documento registra los pasos realizados durante la configuración inicial d
 
 > Rama de integración utilizada: `develop`.
 
-## Fase local actual — cierre del editor visual (2 de octubre de 2026)
+## Fase local actual — Oficios y texto enriquecido (5 de octubre de 2026)
+
+Base local/remota verificada `fd3b13fd046717003a5510c08935facf0df347a4`.
+Trabajo solamente local sobre develop, sin push, PR, nuevas ramas ni cambios a main.
+
+Se añadió `/Plantillas/Oficios`, modalidad explícita `editorMode: oficio-v1` del
+DesignJson, sin migración. Quill 2.0.3 local (BSD-3-Clause), párrafos/formatos,
+listas, justificado, enlaces HTTP(S), spacing en pt, variables libres/canónicas,
+borrador/JSON, versiones/publicación y preview sin emisión. Membrete/logo privado,
+destinatario/asunto/cierre, firma/sello institucional, pie/QR, papel/orientación y
+márgenes reutilizan servicios existentes. Sin modificar el editor visual histórico.
+
+DOM/paginación compartidos con el mismo Chromium/IDocumentPdfRenderer server-side;
+PDF textual nativo multipágina y links clicables, datos/folio/QR/firma canónicos,
+SHA/inmutabilidad/idempotencia/worker/lifecycle conservados. Validación Delta cerrada
+server-side, sin HTML canónico/embeds arbitrarios; requests red/file bloqueados,
+sandbox, fuentes verificadas, concurrencia/timeout existentes. Hasta 60 páginas,
+100000 caracteres de cuerpo; tablas e imágenes libres siguen en el editor visual.
+
+QA aislado: tres emisiones de 1/2/5 páginas, lote background de cinco y dos sucesores;
+10 QR físicos/firmas/SHA tras reinicio. Once casos sintéticos incluyen 20 páginas y
+500/2000/5000 palabras. 41 checks de renderer Oficios, 33 de integración repetida,
+156 de persistencia, renderer compartido 29 y regresión principal 65/14 pantallas.
+17 páginas preview/PDF revisadas sin OCR; tres muestras visuales históricas idénticas.
+Principal 65 documentos/99 recursos y QA previa 1211/1220 intactos. Build 0/0, EF sin
+diferencias, ninguna migración nueva; emisiones y evidencias fuera de la base/repo principal.
+
+Importante: auditoría frontend encontró un aviso Quill de HTML export y tres en el
+mínimo declarado de lodash-es. Formats afectados excluidos, serializer clipboard
+propio, Delta estricto y alcance inspeccionado; **no se declara cero vulnerabilidades
+ni un parche upstream**. Bundle transitivo sin SBOM resuelto, browser reproducible,
+Linux/fuentes y viudas/huérfanas completos siguen pendientes. NuGet no reporta
+vulnerabilidades. QA usa Chrome vía User Secrets, sin hardcodear path ni distribuirlo.
+Detalles, matriz inicial/final, métricas/limitaciones: `docs/editor-oficios.md`.
+
+## Registro de fase — cierre del editor visual (2 de octubre de 2026)
 
 Base inicial local/remota verificada `2ed61f70c59051eaafe0133fb7303b6392bb0609`;
 exportaciones ya publicadas por autorización anterior. Esta nueva fase queda
-**solo local en develop**, sin push, PR, nuevas ramas ni modificaciones a main.
+fue publicada posteriormente por autorización hasta
+`fd3b13fd046717003a5510c08935facf0df347a4`, sin cambios a main.
 
 Se conservó el editor avanzado: no reescritura de capas, selección, grupos,
 firmantes, QR ni historial. Se añadieron Oficio **216 × 340 mm** (no Legal),
@@ -35,15 +71,16 @@ de fuentes explícito; históricos no se sustituyen silenciosamente. No se
 añadieron librerías ni fuentes. Chrome local sigue en User Secrets; Linux y
 browser reproducible permanecen pendientes, instalación reproducible pausada.
 Matriz inicial/final, rangos, mediciones, evidencias y límites:
-`docs/editor-plantillas.md`. No editor Word/Oficios, móvil ni despliegue.
+`docs/editor-plantillas.md`. En esa fase no se implementó editor Word/Oficios;
+la modalidad Oficios se incorpora en la nueva fase local descrita arriba. Sin móvil/despliegue.
 
 ## Registro de fase — exportaciones y descargas (1 de octubre de 2026)
 
 Base inicial y origin/develop verificados:
 `ea7eb52802fbd5a2e0ebce7369efcc1e9c61b014` (Buscador/Dashboard ya publicados
 por autorización anterior). Esta fase fue publicada posteriormente hasta
-`2ed61f70c59051eaafe0133fb7303b6392bb0609`; el cierre del editor descrito arriba
-es la fase local actual. Sin cambios a main.
+`2ed61f70c59051eaafe0133fb7303b6392bb0609`; el cierre del editor y la fase Oficios
+se registran arriba. Sin cambios a main.
 
 PDF individual oficial conservado; ZIP incremental de PDFs, combinado desde
 páginas históricas, listado CSV UTF-8, reporte XLSX ClosedXML y PNG/JPG a 150
