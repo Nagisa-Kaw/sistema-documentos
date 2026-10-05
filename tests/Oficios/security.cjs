@@ -1,6 +1,8 @@
 // Local pre-commit audit. Output contains counts only, never secret values.
 const h=require('./helpers.cjs');
-const files=[...new Set([...h.execFileSync('git',['diff','--name-only','HEAD'],{cwd:h.repo,encoding:'utf8'}).trim().split(/\r?\n/),...h.execFileSync('git',['ls-files','--others','--exclude-standard'],{cwd:h.repo,encoding:'utf8'}).trim().split(/\r?\n/)].filter(Boolean))];
+// Also inspect the completed local commits, not only unstaged files after committing.
+const phaseBase='fd3b13fd046717003a5510c08935facf0df347a4';
+const files=[...new Set([...h.execFileSync('git',['diff','--name-only',phaseBase],{cwd:h.repo,encoding:'utf8'}).trim().split(/\r?\n/),...h.execFileSync('git',['ls-files','--others','--exclude-standard'],{cwd:h.repo,encoding:'utf8'}).trim().split(/\r?\n/)].filter(Boolean))];
 const privateValues=Object.entries(h.secrets).filter(([key,value])=>value.length>=6&&/Password|ConnectionStrings|ExecutablePath|KeysPath/i.test(key)).map(([,value])=>value);
 if(h.config.password?.length>=6)privateValues.push(h.config.password);
 let forbiddenFiles=0,sensitiveMatches=0;
