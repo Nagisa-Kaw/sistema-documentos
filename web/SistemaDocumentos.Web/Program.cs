@@ -6,6 +6,7 @@ using SistemaDocumentos.Web.Security;
 using SistemaDocumentos.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
+ExternalHosting.Configure(builder, "SistemaDocumentos.Web");
 // El HttpClient interno usa tokens en URL; no registrarlos a nivel Information.
 builder.Logging.AddFilter("System.Net.Http.HttpClient.ValidacionPublica", LogLevel.Warning);
 

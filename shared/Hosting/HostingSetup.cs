@@ -74,8 +74,9 @@ public static class HostingSetup
             ExternalDirectory(keys.KeysPath, builder.Environment, "DataProtection:KeysPath");
             protection.PersistKeysToFileSystem(new DirectoryInfo(keys.KeysPath));
             if (keys.ProtectionMode == "Dpapi" && OperatingSystem.IsWindows()) protection.ProtectKeysWithDpapi();
+            else if (keys.ProtectionMode == "DpapiMachine" && OperatingSystem.IsWindows()) protection.ProtectKeysWithDpapi(protectToLocalMachine: true);
             else if (keys.ProtectionMode == "Certificate" && !string.IsNullOrWhiteSpace(keys.CertificateThumbprint)) protection.ProtectKeysWithCertificate(keys.CertificateThumbprint);
-            else Require(false, "DataProtection:ProtectionMode (Dpapi Windows o Certificate)");
+            else Require(false, "DataProtection:ProtectionMode (Dpapi/DpapiMachine Windows o Certificate)");
         }
         builder.Services.Configure<ForwardedHeadersOptions>(o =>
         {
@@ -126,6 +127,7 @@ public static class HostingSetup
             // La correlación se añade como propiedad explícita de nuestros eventos sanitizados.
             builder.Logging.ClearProviders(); builder.Logging.AddJsonConsole(o => { o.IncludeScopes = false; o.TimestampFormat = "O"; o.UseUtcTimestamp = true; });
         }
+        ExternalHosting.AddFileLogging(builder);
     }
 
     public static void UseOperationalHosting(this WebApplication app, bool api)

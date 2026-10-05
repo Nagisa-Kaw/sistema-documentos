@@ -12,6 +12,10 @@ dist/
 web/SistemaDocumentos.Web/wwwroot/lib/jquery-validation/dist/*
 !web/SistemaDocumentos.Web/wwwroot/lib/jquery-validation/dist/jquery.validate.min.js
 build/
+artifacts/
+publish/
+*.sdc
+**/installation-runtime/
 coverage/
 
 # Logs

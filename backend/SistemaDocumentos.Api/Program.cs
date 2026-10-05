@@ -14,7 +14,8 @@ using SistemaDocumentos.Api.Services.Usuarios;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args.Where(x => x is not "--sd-migrate" and not "--sd-bootstrap-admin").ToArray());
+ExternalHosting.Configure(builder, "SistemaDocumentos.Api");
 SistemaDocumentos.Api.Services.Rendering.RenderingSetup.AddDocumentRendering(builder);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 // Las rutas de validación contienen tokens: no registrarlas en el log HTTP de Information.
@@ -162,6 +163,7 @@ builder.Services.AddCors(options => options.AddPolicy("SistemaDocumentosWeb", po
 
 builder.AddOperationalHosting(api: true);
 var app = builder.Build();
+if (await InstallationCommands.TryRunAsync(args, app.Services, app.Configuration)) return;
 _ = app.Services.GetRequiredService<ResourceStorage>();
 app.UseOperationalHosting(api: true);
 app.UseExceptionHandler();
