@@ -30,7 +30,7 @@
             for (const key of ['porTipo', 'porAnio', 'porFirmante', 'porCurso', 'porEvento']) chart(key, r[key]);
             document.getElementById('dashboardDocuments').innerHTML = r.ultimosDocumentos.map(x => `<tr><td><a href="/Documentos?documento=${x.id}">${e(x.folio)}</a></td><td>${e(x.nombre || 'Sin dato de persona')}</td><td>${e(x.tipo)}<small class="d-block text-muted">${e(x.institucion)}</small></td><td>${date(x.fechaUtc)}</td><td>${state(x.estado)}</td></tr>`).join('') || '<tr><td colspan="5" class="document-empty-state">Sin emisiones en este periodo.</td></tr>';
             document.getElementById('dashboardActivity').innerHTML = r.actividad.map(x => `<div class="dashboard-activity-item"><div><strong>${e(x.accion)}</strong><span>${e(x.modulo)} · ${e(x.resultado)}</span></div><time>${date(x.fechaUtc)}</time></div>`).join('') || '<p class="query-empty">Sin actividad en este periodo.</p>';
-        } catch (error) { if (error.name !== 'AbortError') { notice('dashboardNotice', error.message); document.getElementById('dashboardUpdated').textContent = 'Resumen no disponible; no se muestran cifras simuladas.'; } }
+        } catch (error) { if (error.name !== 'AbortError') { notice('dashboardNotice', error.message); document.getElementById('dashboardUpdated').textContent = 'Resumen no disponible. Intenta actualizar cuando se restablezca la conexión.'; } }
         finally { if (active === controller) root.setAttribute('aria-busy', 'false'); }
     };
     form.periodo.addEventListener('change', () => { const range = form.periodo.value === 'rango'; form.desde.disabled = form.hasta.disabled = !range; });

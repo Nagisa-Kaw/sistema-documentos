@@ -16,6 +16,7 @@ namespace SistemaDocumentos.Web.Controllers
                 if (response.IsSuccessStatusCode) model = await response.Content.ReadFromJsonAsync<Models.OperationalViewModel>(ct);
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
+            ViewData["DiagnosticAvailable"] = model is not null;
             return View("Index", model ?? new Models.OperationalViewModel());
         }
         public Task<IActionResult> Diagnostico(CancellationToken ct) => Index(ct);

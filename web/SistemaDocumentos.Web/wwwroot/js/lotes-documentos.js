@@ -12,7 +12,7 @@
 
     async function request(url, method = "GET", body) {
         const form = body instanceof FormData;
-        const response = await fetch(base + url, {
+        const response = await SistemaDocsUI.fetch(base + url, {
             method, credentials: "include",
             headers: { ...(method !== "GET" ? { "X-SistemaDocs-Request": "1" } : {}), ...(body && !form ? { "Content-Type": "application/json" } : {}) },
             body: body ? (form ? body : JSON.stringify(body)) : undefined
@@ -69,11 +69,12 @@
         activeLot = lot;
         $("batchRecent").value = lot.id;
         $("batchResult").hidden = false;
+        $("batchStateBadge").innerHTML = SistemaDocsUI.badge(lot.estado);
         $("batchSetup").disabled = true;
         $("batchProgress").value = lot.porcentaje;
         $("batchProgressText").textContent = `${lot.exitosas} / ${lot.total} generados · ${lot.pendientes} pendientes · ${lot.procesando} en proceso · ${lot.fallidas} con error · ${lot.canceladas} canceladas · ${lot.estado}`;
         $("batchMetadata").textContent = `Lote ${lot.id} · ${lot.plantilla} v${lot.version} · ${lot.usuario} · ${new Date(lot.creadoEn + (lot.creadoEn.endsWith("Z") ? "" : "Z")).toLocaleString("es-MX")}`;
-        $("batchResultRows").innerHTML = lot.filas.map(row => `<tr><td>${row.fila}</td><td>${esc(row.nombre)}</td><td><span class="status-badge ${row.estado === "Exitoso" ? "status-active" : ""}">${esc(row.estado)}</span>${row.error ? `<small class="d-block text-danger">${esc(row.error)}</small>` : ""}</td><td>${esc(row.folio || "—")}</td><td>${row.documentoId ? `<a href="${base}/api/documentos/${row.documentoId}/pdf" target="_blank" rel="noopener">Ver PDF</a> · <a href="/Documentos?documento=${row.documentoId}">Ver documento</a>` : "—"}</td></tr>`).join("");
+        $("batchResultRows").innerHTML = lot.filas.map(row => `<tr><td>${row.fila}</td><td>${esc(row.nombre)}</td><td>${SistemaDocsUI.badge(row.estado)}${row.error ? `<small class="d-block text-danger">${esc(row.error)}</small>` : ""}</td><td>${esc(row.folio || "—")}</td><td>${row.documentoId ? `<a href="${base}/api/documentos/${row.documentoId}/pdf" target="_blank" rel="noopener">Ver PDF</a> · <a href="/Documentos?documento=${row.documentoId}">Ver documento</a>` : "—"}</td></tr>`).join("");
         $("batchResume").hidden = !["Preparado", "Pausado"].includes(lot.estado);
         $("batchPause").hidden = lot.estado !== "Procesando";
         $("batchRetry").hidden = !lot.reintentables || lot.estado === "Cancelado";

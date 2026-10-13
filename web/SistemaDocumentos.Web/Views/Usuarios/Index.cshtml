@@ -9,11 +9,11 @@
             <div class="col-md-2 d-flex align-items-end"><button class="btn btn-outline-primary w-100" type="submit">Buscar</button></div>
         </form>
         <div id="usersNotice" class="alert alert-info" role="status" hidden></div>
-        <div class="table-responsive"><table class="table align-middle documents-table"><thead><tr><th>Correo / cuenta</th><th>Rol</th><th>Estado</th><th>Último acceso UTC</th><th>Acciones</th></tr></thead><tbody id="usersRows"></tbody></table></div>
+        <div class="table-responsive"><table class="table align-middle documents-table"><caption class="visually-hidden">Cuentas y permisos de acceso</caption><thead><tr><th scope="col">Correo / cuenta</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Último acceso UTC</th><th scope="col">Acciones</th></tr></thead><tbody id="usersRows"><tr><td colspan="5">Consultando cuentas…</td></tr></tbody></table></div>
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2"><span id="usersPage" role="status"></span><div><button id="usersPrevious" type="button" class="btn btn-light">Anterior</button> <button id="usersNext" type="button" class="btn btn-light">Siguiente</button></div></div>
     </section>
 </div>
-<div class="modal fade" id="userCreateModal" tabindex="-1" aria-labelledby="userCreateTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="userCreateForm">
+<div class="modal fade" id="userCreateModal" tabindex="-1" aria-labelledby="userCreateTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" id="userCreateForm">
     <div class="modal-header"><h5 id="userCreateTitle">Crear cuenta</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
     <div class="modal-body"><p>El servidor generará una contraseña temporal. Se mostrará una sola vez y deberá cambiarse al iniciar sesión.</p>
         <div class="mb-3"><label for="userEmail" class="form-label">Correo</label><input id="userEmail" class="form-control" type="email" maxlength="254" autocomplete="off" required></div>

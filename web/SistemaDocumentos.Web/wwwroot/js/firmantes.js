@@ -7,10 +7,10 @@
     const imageUrls = [];
     const request = async (path, method = 'GET', body) => {
         const form = body instanceof FormData;
-        const r = await fetch(api + path, { method, credentials: 'include', headers: {
+        const r = await SistemaDocsUI.fetch(api + path, { method, credentials: 'include', headers: {
             ...(method !== 'GET' ? {'X-SistemaDocs-Request':'1'} : {}), ...(body && !form ? {'Content-Type':'application/json'} : {})
         }, body: body ? form ? body : JSON.stringify(body) : undefined });
-        if (!r.ok) { const p = await r.json().catch(() => ({})); throw new Error(p.detail || p.title || `Error ${r.status()}`); }
+        if (!r.ok) { const p = await r.json().catch(() => ({})); throw new Error(p.detail || p.title || `Error ${r.status}`); }
         return r.status === 204 ? null : r.json();
     };
     const notice = (message, error = false) => { $('signerNotice').hidden = false; $('signerNotice').textContent = message; $('signerNotice').className = `document-notice ${error ? 'document-notice-error' : ''}`; };
@@ -20,9 +20,9 @@
     const load = async () => {
         signers = await request('/api/firmantes');
         imageUrls.forEach(URL.revokeObjectURL); imageUrls.length = 0;
-        $('signerRows').innerHTML = signers.map(s => `<tr><td>${esc(s.nombreCompleto)}<small class="d-block text-muted">Persona v${s.personaVersion} · nombramiento ${s.id}</small></td><td>${esc(s.cargo)}<small class="d-block text-muted">${esc(s.institucion)}</small></td><td><span class="status-badge ${s.vigente ? 'status-active' : ''}">${s.activo ? s.vigente ? 'Vigente' : 'Fuera de vigencia' : 'Inactivo'}</span></td><td>${esc(s.inicio)}<br>${esc(s.fin || 'Sin fecha final')}</td><td>${s.firmas.length ? `<img class="signer-thumbnail" data-signature="${s.firmas[0].id}" alt="Firma visual de ${esc(s.nombreCompleto)}"><small class="d-block">Imagen v${s.firmas[0].numero}</small>` : 'Pendiente'}</td><td><div class="d-flex flex-wrap gap-1"><button class="btn btn-light btn-sm" data-view="${s.id}">Ver / Historial</button><button class="btn btn-light btn-sm" data-edit="${s.id}">Editar (nueva versión)</button><button class="btn btn-outline-secondary btn-sm" data-state="${s.id}">${s.activo ? 'Desactivar' : 'Activar'}</button></div></td></tr>`).join('') || '<tr><td colspan="6">No hay firmantes registrados.</td></tr>';
+        $('signerRows').innerHTML = signers.map(s => `<tr><td>${esc(s.nombreCompleto)}<small class="d-block text-muted">Persona v${s.personaVersion} · nombramiento ${s.id}</small></td><td>${esc(s.cargo)}<small class="d-block text-muted">${esc(s.institucion)}</small></td><td>${SistemaDocsUI.badge(s.activo ? s.vigente ? 'Vigente' : 'Fuera de vigencia' : 'Inactivo')}</td><td>${esc(s.inicio)}<br>${esc(s.fin || 'Sin fecha final')}</td><td>${s.firmas.length ? `<img class="signer-thumbnail" data-signature="${s.firmas[0].id}" alt="Firma visual de ${esc(s.nombreCompleto)}"><small class="d-block">Imagen v${s.firmas[0].numero}</small>` : 'Pendiente'}</td><td><div class="d-flex flex-wrap gap-1"><button class="btn btn-light btn-sm" data-view="${s.id}">Ver / Historial</button><button class="btn btn-light btn-sm" data-edit="${s.id}">Editar (nueva versión)</button><button class="btn btn-outline-secondary btn-sm" data-state="${s.id}">${s.activo ? 'Desactivar' : 'Activar'}</button></div></td></tr>`).join('') || '<tr><td colspan="6">No hay firmantes registrados.</td></tr>';
         for (const image of root.querySelectorAll('[data-signature]')) {
-            const response = await fetch(`${api}/api/firmantes/firmas/${image.dataset.signature}/imagen`, {credentials:'include'});
+            const response = await SistemaDocsUI.fetch(`${api}/api/firmantes/firmas/${image.dataset.signature}/imagen`, {credentials:'include'});
             if (response.ok) { const url=URL.createObjectURL(await response.blob()); imageUrls.push(url); image.src=url; }
             else image.alt='Recurso no disponible';
         }
@@ -35,7 +35,7 @@
         $('signerDetailTitle').textContent = s.nombreCompleto;
         $('signerDetailText').textContent = `${s.cargo} · ${s.institucion} · nombramiento ${s.id}. ${s.activo ? 'Activo' : 'Inactivo'}.`;
         const history = await request(`/api/firmantes/${id}/historial`);
-        $('signerHistory').innerHTML = `<table class="table"><thead><tr><th>Versión personal</th><th>Nombre / cargo</th><th>Vigencia</th><th>Imágenes históricas</th></tr></thead><tbody>${history.map(h=>`<tr><td>v${h.personaVersion}</td><td>${esc(h.nombreCompleto)}<br>${esc(h.cargo)}</td><td>${esc(h.inicio)} → ${esc(h.fin || 'abierta')}</td><td>${h.firmas.map(f=>`v${f.numero}${f.tieneSello?' + sello':''} (${esc(f.creadoEn.slice(0,10))})`).join('<br>') || 'Sin firma'}</td></tr>`).join('')}</tbody></table>`;
+        $('signerHistory').innerHTML = `<table class="table"><thead><tr><th>Versión personal</th><th>Nombre / cargo</th><th>Vigencia</th><th>Imágenes históricas</th></tr></thead><tbody>${history.map(h=>`<tr><td>v${h.personaVersion}</td><td>${esc(h.nombreCompleto)}<br>${esc(h.cargo)}</td><td>${esc(h.inicio)} a ${esc(h.fin || 'abierta')}</td><td>${h.firmas.map(f=>`v${f.numero}${f.tieneSello?' + sello':''} (${esc(f.creadoEn.slice(0,10))})`).join('<br>') || 'Sin firma'}</td></tr>`).join('')}</tbody></table>`;
         $('replacementSigner').innerHTML='<option value="">Selecciona nuevo nombramiento</option>'+signers.filter(x=>x.id!==id && x.activo).map(x=>`<option value="${x.id}">${esc(x.nombreCompleto)} · ${esc(x.cargo)} · ${esc(x.inicio)}</option>`).join('');
         $('signerDetail').hidden = false;
     };
@@ -68,5 +68,15 @@
         await request(`/api/firmantes/${selected}/reemplazar`,'POST',{nuevoFirmanteId:Number($('replacementSigner').value),fecha:$('replacementDate').value});
         await load();await detail(selected);notice('Reemplazo registrado. Publica una nueva versión de plantilla con el nuevo firmante.');
     });});
-    run(async()=>{const institutions=await request('/api/catalogos/instituciones-versiones');$('signerInstitution').innerHTML=institutions.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('');await load();});
+    $('newSigner').disabled = true;
+    run(async()=>{
+        try {
+            const institutions=await request('/api/catalogos/instituciones-versiones');
+            $('signerInstitution').innerHTML=institutions.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('');
+            await load(); $('newSigner').disabled = false;
+        } catch (error) {
+            $('signerRows').innerHTML='<tr><td colspan="6">No se pudo consultar el catálogo de firmantes. Recarga la página para reintentar.</td></tr>';
+            throw error;
+        }
+    });
 })();

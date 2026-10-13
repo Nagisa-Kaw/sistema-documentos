@@ -6,7 +6,7 @@
     let rows = [], next = null, operation = null, busy = false, committedRequest = null, previewBinding = null;
     const notice = (text, error = false) => { $('bulkSignerNotice').hidden = false; $('bulkSignerNotice').textContent = text; $('bulkSignerNotice').className = `document-notice document-notice-${error ? 'error' : 'info'}`; };
     const request = async (url, body) => {
-        const response = await fetch(api + url, { credentials: 'include', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SistemaDocs-Request': '1' }, body: JSON.stringify(body) } : {}) });
+        const response = await SistemaDocsUI.fetch(api + url, { credentials: 'include', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SistemaDocs-Request': '1' }, body: JSON.stringify(body) } : {}) });
         const value = await response.json(); if (!response.ok) throw new Error(value.detail || value.title || `HTTP ${response.status}`); return value;
     };
     const setBusy = value => { busy = value; root.querySelectorAll('button,input,select,textarea').forEach(b => b.disabled = value); };

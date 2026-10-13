@@ -1,7 +1,7 @@
 @{ ViewData["Title"] = "Firmantes institucionales"; }
 <div id="firmantesApp" data-api-base-url="@ViewData["ApiBaseUrl"]">
     <section class="content-card">
-        <div class="d-flex flex-wrap justify-content-between gap-3 align-items-center mb-3">
+        <div class="documents-header mb-3">
             <div><h2>Firmantes institucionales</h2><p class="text-muted mb-0">Personas, nombramientos y firmas visuales con historial.</p></div>
             <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" asp-action="CambioMasivo">Cambio masivo en plantillas</a><button class="btn btn-primary" id="newSigner" type="button">Nuevo firmante</button></div>
         </div>
@@ -33,7 +33,7 @@
     </section>
 </div>
 <div class="modal fade" id="signerModal" tabindex="-1" aria-labelledby="signerModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered"><form class="modal-content" id="signerForm">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" id="signerForm">
         <div class="modal-header"><h5 class="modal-title" id="signerModalTitle">Nuevo firmante</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
         <div class="modal-body"><div class="row g-3">
             <div class="col-md-2"><label class="form-label" for="signerTitle">Tratamiento</label><input class="form-control" id="signerTitle" maxlength="50" placeholder="Dr."></div>

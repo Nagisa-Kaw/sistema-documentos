@@ -1,7 +1,7 @@
 @{ ViewData["Title"] = "Cambio masivo de firmante"; }
 <div id="bulkSignersApp" data-api-base-url="@ViewData["ApiBaseUrl"]">
     <section class="content-card">
-        <div class="d-flex flex-wrap justify-content-between gap-3"><div><h2>Cambio masivo de firmante</h2><p class="text-muted">Solo para futuras emisiones. Se crean versiones nuevas en borrador: nunca se reemplazan firmas de documentos emitidos ni se publica automáticamente.</p></div><a class="btn btn-light align-self-start" asp-action="Index">Volver a firmantes</a></div>
+        <div class="documents-header"><div><h2>Cambio masivo de firmante</h2><p class="text-muted">Solo para futuras emisiones. Se crean versiones nuevas en borrador: nunca se reemplazan firmas de documentos emitidos ni se publica automáticamente.</p></div><a class="btn btn-light align-self-start" asp-action="Index">Volver a firmantes</a></div>
         <form id="bulkSignerFilter" class="row g-3">
             <div class="col-md-6"><label class="form-label" for="bulkOldSigner">Firmante anterior (incluye historial)</label><select class="form-select" id="bulkOldSigner" required></select></div>
             <div class="col-md-6"><label class="form-label" for="bulkNewSignature">Firmante nuevo y versión de firma vigente</label><select class="form-select" id="bulkNewSignature" required></select></div>

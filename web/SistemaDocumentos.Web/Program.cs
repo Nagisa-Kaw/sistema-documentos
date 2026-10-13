@@ -79,7 +79,19 @@ app.UseAuthentication();
 app.Use(async (context, next) =>
 {
     var isPublic = context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() != null;
-    if (!isPublic && context.Items["AuthUnavailable"] is true) { context.Response.StatusCode = 503; await context.Response.WriteAsync("No se puede comprobar la sesión. Intenta nuevamente."); return; }
+    if (!isPublic && context.Items["AuthUnavailable"] is true)
+    {
+        // Solo presentación: conservar el bloqueo de acceso y HTTP 503 si la sesión no se puede comprobar.
+        context.Response.Headers.CacheControl = "no-store";
+        var result = new Microsoft.AspNetCore.Mvc.ViewResult
+        {
+            ViewName = "~/Views/Shared/ServicioNoDisponible.cshtml",
+            StatusCode = StatusCodes.Status503ServiceUnavailable
+        };
+        await result.ExecuteResultAsync(new Microsoft.AspNetCore.Mvc.ActionContext(context,
+            new Microsoft.AspNetCore.Routing.RouteData(), new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor()));
+        return;
+    }
     var accountAction = context.Request.Path.Value?.ToLowerInvariant() is "/cuenta/cambiarpassword" or "/cuenta/logout";
     if (context.User.Identity?.IsAuthenticated == true && context.Items["DebeCambiarPassword"] is true && !accountAction && !isPublic)
     { context.Response.Redirect("/Cuenta/CambiarPassword"); return; }

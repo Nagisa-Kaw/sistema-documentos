@@ -7,7 +7,7 @@
     const esc = x => String(x ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
     const current = item => item.versiones[0], active = item => institutionMode ? item.activa : item.activo;
     async function request(url, options = {}) {
-        const response = await fetch(base + url, {credentials:'include', ...options, headers:{...(options.body instanceof FormData ? {} : {'Content-Type':'application/json'}), ...(options.method ? {'X-SistemaDocs-Request':'1'} : {})}});
+        const response = await SistemaDocsUI.fetch(base + url, {credentials:'include', ...options, headers:{...(options.body instanceof FormData ? {} : {'Content-Type':'application/json'}), ...(options.method ? {'X-SistemaDocs-Request':'1'} : {})}});
         const body = response.status === 204 ? null : await response.json().catch(() => null);
         if (!response.ok) throw new Error(body?.detail || (response.status === 401 ? 'Inicia sesión de nuevo.' : body?.title || `No se pudo completar la operación (${response.status}).`));
         return body;
@@ -21,7 +21,10 @@
     }
     async function load() {
         root.setAttribute('aria-busy','true');
+        $('catalogRows').innerHTML='<tr><td colspan="5">Consultando catálogo…</td></tr>';
+        $('catalogNotice').hidden=true;
         try { [institutions,types] = await Promise.all([request('/api/instituciones'),request('/api/tipos-documento')]); records = institutionMode ? institutions : types; render(); }
+        catch(error){records=[];$('catalogRows').innerHTML='<tr><td colspan="5">El catálogo no está disponible. Recarga la página para reintentar.</td></tr>';throw error;}
         finally { root.setAttribute('aria-busy','false'); }
     }
     function formatPreview() {

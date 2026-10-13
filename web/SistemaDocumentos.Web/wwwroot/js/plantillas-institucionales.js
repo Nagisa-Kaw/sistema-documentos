@@ -14,9 +14,9 @@ window.initializeInstitutionalEditor = (editor) => {
     panel.className = "institutional-elements";
     panel.innerHTML = `
         <details open><summary>Institucional</summary><div class="institutional-buttons">
-            <button type="button" data-institution="signature">✍ Imagen de firma</button>
-            <button type="button" data-institution="stamp">◉ Imagen de sello</button>
-            <button type="button" data-institution="qr">▦ QR real</button>
+            <button type="button" data-institution="signature"><i class="fa-solid fa-signature" aria-hidden="true"></i> Imagen de firma</button>
+            <button type="button" data-institution="stamp"><i class="fa-solid fa-stamp" aria-hidden="true"></i> Imagen de sello</button>
+            <button type="button" data-institution="qr"><i class="fa-solid fa-qrcode" aria-hidden="true"></i> QR de ejemplo</button>
             <button type="button" data-institution="header">Encabezado</button>
             <button type="button" data-institution="footer">Pie de página</button>
         </div><small>Encabezado y pie son grupos: desagrupa para editar texto o incorporar imágenes y líneas.</small></details>
@@ -44,7 +44,7 @@ window.initializeInstitutionalEditor = (editor) => {
         <div id="institutionQrFields" hidden>
             <label>Contenido del QR<textarea id="institutionQrContent" maxlength="1000" rows="3" class="form-control form-control-sm"></textarea></label>
             <button type="button" id="updateInstitutionQr" class="btn btn-light btn-sm">Actualizar QR</button>
-            <small>Se guarda como variable {{QR}} con un valor de prueba editable.</small>
+            <small>Ejemplo para el diseño. En la emisión oficial el servidor reemplaza {{QR}} por el código real.</small>
         </div>
         <div id="institutionShapeFields" hidden>
             <label>Relleno<input id="institutionFill" type="color" class="form-control form-control-color" value="#dbeafe"></label>

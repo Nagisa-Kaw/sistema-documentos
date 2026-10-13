@@ -38,7 +38,7 @@ window.initializeSignerEditor = editor => {
         $('signerTextSize').value=data.firmanteFontSize || 13; $('signerTextColor').value=data.firmanteColor || '#1f2937';
         panel.querySelectorAll('input,select,button').forEach(x=>x.disabled=isObjectLocked(object));
     };
-    const load=async()=>{const response=await fetch(api+'/api/firmantes/opciones',{credentials:'include'});
+    const load=async()=>{const response=await SistemaDocsUI.fetch(api+'/api/firmantes/opciones',{credentials:'include'});
         if(!response.ok)throw new Error('Tu sesión no puede consultar firmantes o la API no está disponible.');options=await response.json();refresh();};
     $('addSignerMarker').addEventListener('click',async()=>{
         if(busy || state.isRestoring)return;busy=true;

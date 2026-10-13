@@ -30,7 +30,7 @@
     const quill = new Quill("#oficioBody", { theme: "snow", formats, modules: { toolbar: "#oficioToolbar", history: { delay: 500, maxStack: 100, userOnly: true } } });
     quill.root.setAttribute("aria-label", "Cuerpo del oficio");
     let design = OficioLayout.defaults(), range = { index: 0, length: 0 };
-    const status = message => { $("templateEditorStatus").textContent = message; };
+    const status = message => { $("templateEditorStatus").textContent = SistemaDocsUI.message(message); };
     const normalizeDelta = delta => ({ ops: delta.ops.map(op => {
         const result = { insert: op.insert }; const attributes = {};
         for (const [k,v] of Object.entries(op.attributes || {})) {
@@ -113,7 +113,7 @@
             mostrarFirma: true, mostrarNombre: true, mostrarCargo: true, mostrarInstitucion: false, mostrarSello: $("oficioShowSeal").checked, firmanteFontSize: 13, firmanteColor: "#1f2937" } });
     };
     $("oficioSigner").addEventListener("change", updateSigner); $("oficioShowSeal").addEventListener("change", updateSigner);
-    fetch(root.dataset.apiBaseUrl + "/api/firmantes/opciones", { credentials: "include" }).then(r => r.ok ? r.json() : []).then(items => { for (const i of items) $("oficioSigner").add(new Option(`${i.nombre} · ${i.cargo} · firma v${i.firmaVersion} · ${i.institucion}`, i.firmaId)); }).catch(() => status("No se pudieron consultar los firmantes; revisa la API."));
+    SistemaDocsUI.fetch(root.dataset.apiBaseUrl + "/api/firmantes/opciones", { credentials: "include" }).then(r => r.ok ? r.json() : []).then(items => { for (const i of items) $("oficioSigner").add(new Option(`${i.nombre} · ${i.cargo} · firma v${i.firmaVersion} · ${i.institucion}`, i.firmaId)); }).catch(() => status("No se pudieron consultar los firmantes; revisa la API."));
     $("previewTemplate").addEventListener("click", async () => {
         try {
             const values = JSON.parse($("oficioPreviewValues").value); if (!values || Array.isArray(values) || typeof values !== "object") throw Error("Los valores de ejemplo deben ser un objeto JSON.");

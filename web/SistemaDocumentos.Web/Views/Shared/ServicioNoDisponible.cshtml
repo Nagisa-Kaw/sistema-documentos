@@ -1,0 +1,11 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Servicio no disponible";
+}
+<section class="auth-card text-center" role="alert">
+    <div class="auth-denied-icon"><i class="fa-solid fa-plug-circle-exclamation" aria-hidden="true"></i></div>
+    <h1>Servicio temporalmente no disponible</h1>
+    <p>No pudimos comprobar tu sesión. No se ha permitido acceder a la información del sistema.</p>
+    <p class="text-muted">Intenta nuevamente cuando se restablezca la conexión.</p>
+    <a class="btn btn-primary" asp-controller="Home" asp-action="Index">Reintentar acceso</a>
+</section>

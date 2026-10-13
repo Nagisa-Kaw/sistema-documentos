@@ -4,6 +4,23 @@ Este documento registra los pasos realizados durante la configuración inicial d
 
 > Rama de integración utilizada: `develop`.
 
+## Fase local actual — auditoría y unificación de interfaz Web (12–13 de octubre de 2026)
+
+Base publicada `26cfcd8805f092ea5d6f78e5071a425aea3b2ca8`. Se unificaron tablas,
+formularios, modales, encabezados, estados, foco y menú móvil conservando el diseño
+SistemaDocs. Botones del editor con contraste corregido; acciones de gestión de
+plantillas visibles solo para Administrador/Diseñador conforme a las políticas
+existentes. Mensajes de red comprensibles y listas sin resultados obsoletos al fallar.
+Configuración no presenta límites/defaults como reales si no se pudo consultar la API.
+Iconografía de acciones sin emojis; ejemplos del editor explícitamente identificados.
+
+Navegación real HTTPS, 19 pantallas, escritorio/móvil y smoke de laptop; detalles,
+historiales, modales, vista previa, lote existente, filtros vacíos, fallos de red y
+cuatro roles. Sin emisiones ni cambios de datos documentales. Build completo 0/0;
+sin migración ni cambios en API/BD/renderer. Cambios previos Android/API conservados
+y excluidos de los commits Web. Solo commits locales: sin push ni cambios en main.
+Alcance, resultados y límites: [auditoria-interfaz.md](auditoria-interfaz.md).
+
 ## Fase local actual — backups e instalación Windows (5 de octubre de 2026)
 
 Base inicial local/remota: `e4c6c9a46e49852f8e3615bfc759f82770a7ed16`; clonado,

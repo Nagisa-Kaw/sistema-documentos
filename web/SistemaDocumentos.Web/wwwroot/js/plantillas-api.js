@@ -6,6 +6,7 @@
     window.SistemaDocumentosPlantillasApi = integration;
 
     function initialize(editor) {
+        const canManage = editor.root.dataset.canManage === 'true';
         const apiBaseUrl = String(editor.root.dataset.apiBaseUrl || "").replace(/\/$/, "");
         const elements = {
             newButton: document.getElementById("newTemplate"),
@@ -50,6 +51,7 @@
                 const versions = await request(`/api/plantillas/${state.currentTemplateId}/versiones`);
                 state.versions = versions;
                 document.getElementById('templateHistoryRows').innerHTML = versions.map(v => `<tr><td>v${v.numero}<br>${escapeHtml(new Date(v.creadoEn + (v.creadoEn.endsWith('Z') ? '' : 'Z')).toLocaleString('es-MX'))}</td><td>${escapeHtml(v.autor || v.creadoPorUsuarioId || 'Autor histórico')}</td><td>${v.publicada ? (v.activa ? 'Publicada · activa' : 'Publicada · inactiva') : 'Borrador'}</td><td>${escapeHtml(v.notasCambio || '')}</td><td><div class="d-flex flex-wrap gap-1"><button class="btn btn-light btn-sm" type="button" data-evolution="abrir" data-number="${v.numero}">Abrir</button><button class="btn btn-outline-primary btn-sm" type="button" data-evolution="clonar" data-number="${v.numero}">Duplicar</button><button class="btn btn-outline-secondary btn-sm" type="button" data-evolution="restaurar" data-number="${v.numero}">Restaurar</button></div></td></tr>`).join('');
+                if (!canManage) document.querySelectorAll('#templateHistoryRows [data-evolution]:not([data-evolution="abrir"])').forEach(button => button.hidden = true);
                 showModal('templateHistoryModal');
             } catch (e) { editor.showStatus(e.message, 'error'); }
         });
@@ -93,7 +95,7 @@
         async function request(path, options = {}) {
             const { headers: extraHeaders, ...requestOptions } = options;
             const method = (options.method || "GET").toUpperCase();
-            const response = await fetch(`${apiBaseUrl}${path}`, {
+            const response = await SistemaDocsUI.fetch(`${apiBaseUrl}${path}`, {
                 credentials: "include",
                 headers: {
                     ...(options.body ? { "Content-Type": "application/json" } : {}),
@@ -269,6 +271,10 @@
         }
 
         async function saveCurrent() {
+            if (!canManage) {
+                editor.showStatus("Tu rol permite consultar y hacer una vista previa, pero no guardar plantillas en la API.", "info");
+                return false;
+            }
             if (!integration.isReady) {
                 editor.showStatus("La API no está disponible. El botón conserva el guardado local mientras vuelve la conexión.", "error");
                 return;
@@ -439,12 +445,13 @@
 
         function updateActions() {
             const online = integration.isReady && !state.busy;
+            historyButton.textContent = canManage ? 'Historial / Duplicar / Restaurar' : 'Historial de versiones';
             const selectedNumber = Number(elements.versionSelect.value);
             historyButton.disabled = !online || !state.currentTemplateId || !state.versions.length;
-            elements.newButton.disabled = !online;
+            elements.newButton.disabled = !online || !canManage;
             elements.openButton.disabled = !online || !state.currentTemplateId || !selectedNumber;
-            elements.newVersionButton.disabled = !online || !state.currentTemplateId;
-            elements.publishButton.disabled = !online || !state.currentVersion || state.currentVersion.publicada;
+            elements.newVersionButton.disabled = !online || !canManage || !state.currentTemplateId;
+            elements.publishButton.disabled = !online || !canManage || !state.currentVersion || state.currentVersion.publicada;
         }
 
         function updatePersistenceBadge() {
@@ -455,7 +462,7 @@
                 return;
             }
             const suffix = state.currentVersion ? ` · v${state.currentVersion.numero}${state.currentVersion.publicada ? " publicada" : ""}` : " · sin versión";
-            elements.persistenceBadge.innerHTML = `<i class="fa-solid fa-cloud-check"></i> ${escapeHtml(template.nombre)}${suffix}`;
+            elements.persistenceBadge.innerHTML = `<i class="fa-solid fa-circle-check" aria-hidden="true"></i> ${escapeHtml(template.nombre)}${suffix}`;
             elements.persistenceBadge.classList.toggle("is-published", Boolean(state.currentVersion?.publicada));
             elements.persistenceBadge.classList.toggle("is-saved", !state.currentVersion?.publicada);
         }
@@ -497,7 +504,7 @@
         }
 
         function showError(element, message) {
-            element.textContent = message;
+            element.textContent = SistemaDocsUI.message(message);
             element.hidden = false;
         }
 

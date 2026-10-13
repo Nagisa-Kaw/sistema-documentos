@@ -1,11 +1,12 @@
 @{
     var oficioEditor = ViewData["OficioEditor"] is true;
+    var canManageTemplates = User.IsInRole("Administrador") || User.IsInRole("Diseñador");
     ViewData["Title"] = oficioEditor ? "Editor de Oficios" : "Editor de plantillas";
 }
 
 <div class="template-editor" id="templateEditor"
      data-storage-key="sistema-documentos.editor-plantillas.v1"
-     data-api-base-url="@ViewData["ApiBaseUrl"]" data-editor-mode="@(oficioEditor ? "oficio-v1" : "visual")">
+     data-api-base-url="@ViewData["ApiBaseUrl"]" data-can-manage="@canManageTemplates.ToString().ToLowerInvariant()" data-editor-mode="@(oficioEditor ? "oficio-v1" : "visual")">
 
     <section class="content-card template-editor-heading">
         <div>
@@ -19,7 +20,7 @@
         </div>
 
         <div class="template-editor-heading-actions">
-            <button class="btn btn-outline-light" id="newTemplate" type="button">
+            <button class="btn btn-outline-light" id="newTemplate" type="button" hidden="@(!canManageTemplates)">
                 <i class="fa-solid fa-plus"></i>
                 Nueva plantilla
             </button>
@@ -29,22 +30,27 @@
                 Vista previa
             </button>
 
-            <button class="btn btn-primary" id="saveTemplate" type="button">
+            <button class="btn btn-primary" id="saveTemplate" type="button" hidden="@(!canManageTemplates)">
                 <i class="fa-solid fa-floppy-disk"></i>
                 Guardar
             </button>
 
-            <button class="btn btn-outline-light" id="saveNewVersion" type="button" disabled>
+            <button class="btn btn-outline-light" id="saveNewVersion" type="button" disabled hidden="@(!canManageTemplates)">
                 <i class="fa-solid fa-code-branch"></i>
                 Nueva versión
             </button>
 
-            <button class="btn btn-success" id="publishTemplateVersion" type="button" disabled>
+            <button class="btn btn-success" id="publishTemplateVersion" type="button" disabled hidden="@(!canManageTemplates)">
                 <i class="fa-solid fa-paper-plane"></i>
                 Publicar
             </button>
         </div>
     </section>
+
+    @if (!canManageTemplates)
+    {
+        <p class="alert alert-info" role="status">Tu rol permite consultar diseños y su vista previa. Guardar, duplicar, restaurar o publicar plantillas requiere Administrador o Diseñador.</p>
+    }
 
     <section class="content-card template-library-bar" aria-label="Plantillas guardadas">
         <button class="btn btn-outline-secondary btn-sm" id="templateHistory" type="button" disabled>Historial / Duplicar / Restaurar</button>

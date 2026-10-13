@@ -3,6 +3,17 @@
     ViewData["Title"] = "Configuración";
     string State(bool value) => value ? "Disponible" : "No disponible";
 }
+@if (ViewData["DiagnosticAvailable"] is false)
+{
+    <section class="content-card system-message-card" role="alert">
+        <div class="stat-card-icon"><i class="fa-solid fa-plug-circle-exclamation" aria-hidden="true"></i></div>
+        <h2>Diagnóstico no disponible</h2>
+        <p>No pudimos consultar el servidor. No se muestran límites ni estados operativos sin verificar.</p>
+        <a class="btn btn-primary" asp-action="Diagnostico">Reintentar consulta</a>
+    </section>
+}
+else
+{
 <div class="settings-grid">
     <section class="content-card">
         <div class="dashboard-section-header">
@@ -29,7 +40,7 @@
     </section>
     <aside class="content-card settings-info-card">
         <h3>Límites y administración</h3>
-        <p>Excel: @(Model.MaxExcelBytes / 1024 / 1024) MB · @Model.MaxExcelRows filas · .xlsx sin cálculo de fórmulas.</p>
+        <p>Excel: @(Model.MaxExcelBytes / 1024 / 1024) MB · @Model.MaxExcelRows filas · .xlsx y .xls, sin cálculo de fórmulas.</p>
         <p>PDF: @(Model.MaxPdfBytes / 1024 / 1024) MB. Diseño JSON: @(Model.MaxDesignBytes / 1024 / 1024) MB.</p>
         <p>Firmas / logos: @(Model.MaxImageBytes / 1024 / 1024) MB por imagen.</p>
         <p>Credenciales, rutas, cookies y claves se gestionan fuera de esta pantalla. Las migraciones nunca se aplican desde aquí.</p>
@@ -40,3 +51,4 @@
         <a asp-controller="Auditoria" asp-action="Index">Consultar auditoría</a>
     </aside>
 </div>
+}

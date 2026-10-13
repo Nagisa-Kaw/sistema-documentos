@@ -4,9 +4,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const sidebarOverlay = document.getElementById("sidebarOverlay");
 
     const closeSidebar = () => {
+        const wasOpen = sidebar?.classList.contains("is-open");
         sidebar?.classList.remove("is-open");
         document.body.classList.remove("sidebar-open");
         navToggle?.setAttribute("aria-expanded", "false");
+        if (wasOpen && sidebar?.contains(document.activeElement)) navToggle?.focus();
     };
 
     const toggleSidebar = () => {
@@ -15,6 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
         sidebar?.classList.toggle("is-open", willOpen);
         document.body.classList.toggle("sidebar-open", willOpen);
         navToggle?.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen) sidebar?.querySelector(".sidebar-link")?.focus();
     };
 
     navToggle?.addEventListener("click", toggleSidebar);
@@ -27,6 +30,12 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
             closeSidebar();
+        }
+        if (event.key === "Tab" && sidebar?.classList.contains("is-open")) {
+            const links = [...sidebar.querySelectorAll("a[href], button:not(:disabled)")];
+            const first = links[0], last = links[links.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
         }
     });
 

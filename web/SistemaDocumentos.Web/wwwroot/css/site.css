@@ -2567,3 +2567,66 @@ body {
 .template-text-details, .template-page-settings { margin-top: .65rem; font-size: .8rem; }
 .template-text-details summary, .template-page-settings summary { cursor: pointer; color: #183653; margin-bottom: .5rem; }
 .template-layout-warning { padding: .5rem; background: #fff4da; color: #795814; font-size: .78rem; border-radius: .4rem; }
+
+/* Lenguaje visual compartido: administración, consultas y estados del sistema. */
+.main-wrapper, .main-content, .content-card, .topbar-title-group { min-width: 0; }
+.template-editor-heading .btn-outline-light { color: #173b65; border-color: #b4c7de; }
+.template-editor-heading .btn-outline-light:hover { color: #173b65; background: #eaf0f7; }
+.content-card > h2, .content-card > h3, .documents-header h2, .documents-header h3 {
+    color: #17365a; font-size: 1.2rem; font-weight: 700; line-height: 1.35;
+}
+.content-card .table { margin-bottom: 1rem; font-size: .875rem; }
+.content-card .table > thead > tr > th {
+    background: #f8fafc; color: #475569; font-size: .75rem;
+    font-weight: 700; letter-spacing: .025em; padding: .85rem .75rem;
+    vertical-align: middle; border-bottom: 1px solid #dce3ed;
+}
+.content-card .table > tbody > tr > td { padding: 1rem .75rem; border-color: #edf1f6; }
+.content-card .table > tbody > tr:hover { background: #f8fafc; }
+.table-responsive { max-width: 100%; border-radius: .6rem; }
+.table td[colspan] { text-align: center; padding: 2rem 1rem !important; color: #64748b; }
+.table td .btn { margin-bottom: .2rem; }
+.form-label { color: #334155; font-size: .875rem; font-weight: 600; }
+.form-text { line-height: 1.55; }
+.form-control, .form-select { border-color: #cbd5e1; }
+.form-control:focus, .form-select:focus { border-color: #2563eb; box-shadow: 0 0 0 .2rem #2563eb20; }
+.modal-content { border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 20px 60px #0f172a25; }
+.modal-header { background: #f8fafc; padding: 1.15rem 1.4rem; border-radius: 1rem 1rem 0 0; gap: 1rem; }
+.modal-header h5 { color: #17365a; font-size: 1.1rem; margin-bottom: 0; overflow-wrap: anywhere; }
+.modal-body, .modal-footer { padding: 1.25rem 1.4rem; }
+.modal-body dl { margin-bottom: 1.25rem; }
+.modal-body dd { color: #475569; overflow-wrap: anywhere; }
+.modal-body dt { color: #334155; font-size: .875rem; }
+.modal-footer { background: #f8fafc; gap: .5rem; border-radius: 0 0 1rem 1rem; }
+.status-badge { line-height: 1.4; white-space: nowrap; }
+.status-processing { color: #1e40af; background: #dbeafe; }
+.status-warning { color: #92400e; background: #fef3c7; }
+.document-history-list { padding-left: 1.3rem; margin-top: 1.25rem; }
+.document-history-list li { border-left: 2px solid #dbeafe; padding-left: .8rem; overflow-wrap: anywhere; }
+.topbar-user, .user-mini-profile { min-width: 0; }
+.topbar-user span { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-mini-profile > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+.sidebar-logo, .user-avatar, .mobile-nav-toggle, .topbar-button { flex-shrink: 0; }
+.skip-link { position: fixed; top: -6rem; left: 1rem; z-index: 2000; background: #fff; color: #17365a; padding: .8rem 1rem; border: 2px solid #2563eb; border-radius: .5rem; }
+.skip-link:focus { top: 1rem; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+.settings-list dd { margin: 0; }
+.settings-item { align-items: start; gap: 1rem; }
+.settings-item dt { font-weight: 600; color: #334155; }
+.settings-item dd { color: #475569; }
+@media (max-width: 600px) {
+    .topbar-title-group { flex: 1; }
+    .topbar h1 { font-size: 1.05rem; overflow-wrap: anywhere; }
+    .topbar-user { display: none; }
+    .content-card { padding: 1.1rem; }
+    .documents-header, .dashboard-section-header { align-items: stretch; flex-direction: column; }
+    .documents-header > .btn, .dashboard-section-header > .btn { align-self: stretch; }
+    .modal-header, .modal-body, .modal-footer { padding: 1rem; }
+    .modal-footer > .btn { flex: 1 1 auto; }
+    .settings-item { grid-template-columns: 1fr; gap: .35rem; }
+    .export-menu, .export-menu-links { min-width: 0; max-width: 100%; }
+    .auth-card h1 { font-size: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sidebar, .sidebar-overlay, .sidebar-link { transition: none; }
+}

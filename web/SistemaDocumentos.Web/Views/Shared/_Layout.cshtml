@@ -28,6 +28,8 @@
 
 <body>
 
+    <a class="skip-link" href="#mainContent">Saltar al contenido</a>
+
     <div class="app-container">
 
         <aside class="sidebar" id="mainSidebar">
@@ -176,10 +178,6 @@
 
                 <div class="topbar-actions">
 
-                    <button class="topbar-button" type="button" aria-label="Notificaciones">
-                        <i class="fa-regular fa-bell"></i>
-                    </button>
-
                     <div class="topbar-user">
 
                         <div class="topbar-user-icon">
@@ -203,7 +201,7 @@
 
             </header>
 
-            <main class="main-content">
+            <main class="main-content" id="mainContent" tabindex="-1">
                 @RenderBody()
             </main>
 
@@ -213,6 +211,7 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/interfaz.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Scripts", required: false)
