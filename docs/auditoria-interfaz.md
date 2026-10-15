@@ -149,3 +149,54 @@ cambiaron documentos/diseños históricos ni se repitió QA destructivo o de vol
 El inventario de los 44 archivos previos Android/API/`.gitignore` y la referencia
 `main` se verifican antes y después del único commit adicional. Trabajo local,
 sin push; se detiene para revisión del usuario.
+
+## Cierre final y Validación QR integrada — 14 de octubre de 2026
+
+Base local `e40c0fb80753d768ffb52e5c4396d010e76fa5dc`; remoto de seguimiento
+`26cfcd8805f092ea5d6f78e5071a425aea3b2ca8`. La segunda pasada anterior ya estaba
+confirmada. Este cierre incluye los ajustes Web pendientes de Validación QR y
+documentación, sin mezclar los 44 archivos anteriores Android/API/`.gitignore`.
+
+- Una misma vista/formulario de validación selecciona `_Layout` únicamente con
+  sesión contrastada por `AccountCookieEvents`, sin `AuthUnavailable` ni cambio
+  obligatorio de contraseña pendiente. Visitantes anónimos/tickets vencidos
+  conservan `_ValidacionPublicaLayout`. Controller, GET/POST, antiforgery, rate
+  limiting y DTO público permanecen iguales. No se creó ruta duplicada ni SPA.
+- `/Validacion` y `/Validacion/Documento/{token}` mantienen sidebar, topbar y
+  selección activa con sesión válida, incluidas consultas posteriores. El enlace
+  QR oficial no cambia ni exige login. Ayuda informativa explícita, sin simular
+  un lector de cámara. Apariencia aprobada por el usuario conservada.
+- Único ajuste adicional de esa pantalla: «consulta manual» pasa a `#475569`
+  y peso 600, con contraste medido 7.58:1 sobre blanco. No se rellenó el espacio
+  inferior con contenido simulado.
+- La prueba de guardar encontró `stepMismatch` en el interlineado nativo `1.16`
+  de Fabric: el control HTML exigía saltos de `0.05`. Se cambió solo ese `step`
+  a `any`, manteniendo rango 0.5–3 y validadores de diseño. No se cambió Fabric,
+  su serialización, motor, modelo documental ni seguridad API.
+- Editor/Oficios: 50 comprobaciones de interacción repetidas después del arreglo;
+  68 adicionales de teclado, capas, duplicado/eliminación, persistencia y
+  preservación histórica. Enter/Espacio funcionan en todos los accordions con
+  encabezado, chevron y espaciado compartidos. Recursos, firmas/sellos, QR,
+  cuadrícula, AutoFit, propiedades, undo/redo y previews conservados.
+- Se creó únicamente el borrador «QA cierre interfaz 2026-10-14», v1, con texto,
+  variable y QR de diseño; guardado/edición/reapertura mediante Web/API comprobados.
+  La comparación usa la precisión serializada de Fabric, no doubles sin redondear.
+  Sin publicación ni emisiones; documentos/datos/emisiones/firmas/publicaciones
+  y diseños previos conservados. Los 99 archivos de recursos anteriores mantienen
+  exactamente sus SHA-256. El recurso JSON nuevo pertenece únicamente al borrador QA.
+- Capturas actuales 1920×1080, 1366×768 y 390×844 revisadas. Chrome a ancho nativo
+  1350: `scrollWidth = clientWidth = 1335`, en visual y Oficios; no se reinstaló
+  ocultación global de overflow. Zoom 100 % revisado en Chrome; 125 % conserva la
+  comprobación manual previa del usuario, sin nueva automatización ni emulación.
+  Desde esa aprobación no se rediseñaron los paneles del editor.
+- Smoke final: Dashboard con cifras coincidentes con API/MySQL, navegación,
+  validación manual interna y QR anónimo, 401 privado y 400 de antiforgery.
+  API/Web arrancadas con perfiles `https` de la configuración compartida
+  `Development HTTPS - Web + API`. Live/ready HTTP 200 Healthy; cero errores JS
+  observados, build completo 0 errores/0 advertencias y ninguna migración nueva.
+
+Capturas/scripts/fixtures y comparaciones privadas siguen fuera de Git. Los únicos
+archivos del cierre son vistas/CSS Web y estos documentos. Un commit local, sin
+push, nuevas ramas ni cambios en `main`. No se declara certificación WCAG, cobertura
+de todos los navegadores ni soporte móvil completo de edición: esos límites de
+alcance permanecen. Se detiene para revisión y autorización de publicación.

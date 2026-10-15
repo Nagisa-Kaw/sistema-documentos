@@ -33,6 +33,18 @@ y build completo 0 errores/0 advertencias. Un único commit local adicional,
 sin API/Android/BD, emisiones, push ni cambios en main; auditoría no equivalente
 a certificación WCAG ni a cobertura de todos los navegadores.
 
+Cierre final del 14 de octubre: Validación QR usa el panel con sesión válida y
+layout público sin sesión, reutilizando controller/formulario/resultados y sin
+cambiar QR históricos, permisos, antiforgery ni rate limiting. Apariencia aprobada
+conservada; contraste de «consulta manual» elevado a 7.58:1. Corregido únicamente
+el `step` del interlineado para permitir el `1.16` nativo de Fabric que bloqueaba
+guardar. 50 interacciones repetidas y 68 comprobaciones adicionales; borrador
+«QA cierre interfaz 2026-10-14», v1, guardado y reabierto por API, sin publicación
+ni emisión. Datos y 99 recursos históricos intactos. Resoluciones/overflow
+reverificados, 125 % conserva confirmación manual previa; Dashboard y QR interno/
+público comprobados, health 200 y build 0/0. Último commit exclusivamente Web/docs,
+local sin push; Android/API/`.gitignore` siguen separados. Detalle en la auditoría.
+
 ## Fase local actual — backups e instalación Windows (5 de octubre de 2026)
 
 Base inicial local/remota: `e4c6c9a46e49852f8e3615bfc759f82770a7ed16`; clonado,

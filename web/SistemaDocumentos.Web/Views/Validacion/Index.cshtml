@@ -1,7 +1,12 @@
 @model SistemaDocumentos.Web.Models.ValidacionPublicaViewModel
 @{
     ViewData["Title"] = "Validación QR";
-    Layout = "_ValidacionPublicaLayout";
+    // La cookie ya fue contrastada con la API por AccountCookieEvents.
+    // Nunca mostrar el shell privado con claims rechazados o acceso pendiente.
+    var usarPanelAdministrativo = User.Identity?.IsAuthenticated == true
+        && Context.Items["AuthUnavailable"] is not true
+        && Context.Items["DebeCambiarPassword"] is not true;
+    Layout = usarPanelAdministrativo ? "_Layout" : "_ValidacionPublicaLayout";
     var resultado = Model.Resultado;
     var estado = resultado?.Resultado ?? "";
     var estilo = estado switch
@@ -35,22 +40,37 @@
     };
 }
 
+<div class="validation-workspace">
+    @if (usarPanelAdministrativo)
+    {
+        <div class="validation-section-heading">
+            <div>
+                <h2>Consulta de documentos</h2>
+                <p>Verifica el estado de una emisión sin salir del panel. La consulta muestra únicamente información pública.</p>
+            </div>
+            <a class="btn btn-outline-primary" asp-controller="Validacion" asp-action="Index">
+                <i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i>
+                Validar otro documento
+            </a>
+        </div>
+    }
+
 <div class="validation-grid">
     <section class="content-card validation-panel">
         <div class="validation-heading">
-            <div class="stat-card-icon"><i class="fa-solid fa-qrcode"></i></div>
+            <div class="stat-card-icon"><i class="fa-solid fa-qrcode" aria-hidden="true"></i></div>
             <div>
                 <h3>Validar documento</h3>
                 <p class="text-muted mb-0">Consulta una emisión mediante su enlace QR o código de validación.</p>
             </div>
         </div>
 
-        <div class="qr-reader" aria-label="Validación mediante enlace QR">
-            <div class="qr-reader-corners"></div>
-            <div class="qr-reader-content">
-                <i class="fa-solid fa-shield-halved"></i>
-                <strong>Consulta pública</strong>
-                <span>Abre el enlace del QR del documento o escribe su código abajo.</span>
+        <div class="validation-guidance">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+            <div>
+                <strong>Validación por enlace o código</strong>
+                <p>Abre el enlace del QR del documento o pega su código completo en el formulario.</p>
+                <small>Esta pantalla no activa la cámara ni funciona como lector de QR.</small>
             </div>
         </div>
 
@@ -60,7 +80,7 @@
             <label class="form-label" for="codigoDocumento">Código de validación o enlace QR</label>
             <div class="validation-input-row">
                 <div class="search-box">
-                    <i class="fa-solid fa-keyboard"></i>
+                    <i class="fa-solid fa-keyboard" aria-hidden="true"></i>
                     <input id="codigoDocumento"
                            name="codigo"
                            type="text"
@@ -73,7 +93,7 @@
                            required />
                 </div>
                 <button type="submit" class="btn btn-primary">
-                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                     Validar documento
                 </button>
             </div>
@@ -92,7 +112,7 @@
         @if (!Model.ConsultaRealizada)
         {
             <div class="validation-empty-state">
-                <i class="fa-solid fa-file-circle-question"></i>
+                <i class="fa-solid fa-file-circle-question" aria-hidden="true"></i>
                 <strong>Sin consulta todavía</strong>
                 <span>Ingresa un código o abre el enlace QR para ver el estado real del documento.</span>
             </div>
@@ -101,7 +121,7 @@
         {
             <article class="validation-result-card validation-result-missing" role="alert">
                 <div class="validation-result-status">
-                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                     <div>
                         <strong>No se pudo completar la consulta</strong>
                         <span>Intenta de nuevo en unos momentos. No se ha determinado el estado del documento.</span>
@@ -113,7 +133,7 @@
         {
             <article class="validation-result-card @estilo" role="status">
                 <div class="validation-result-status">
-                    <i class="fa-solid @icono"></i>
+                    <i class="fa-solid @icono" aria-hidden="true"></i>
                     <div>
                         <strong>@titulo</strong>
                         <span>@descripcion</span>
@@ -138,4 +158,5 @@
             </article>
         }
     </section>
+</div>
 </div>
