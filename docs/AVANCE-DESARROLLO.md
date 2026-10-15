@@ -4,7 +4,7 @@ Este documento registra los pasos realizados durante la configuración inicial d
 
 > Rama de integración utilizada: `develop`.
 
-## Fase local actual — auditoría y unificación de interfaz Web (12–13 de octubre de 2026)
+## Fase local actual — auditoría y unificación de interfaz Web (12–14 de octubre de 2026)
 
 Base publicada `26cfcd8805f092ea5d6f78e5071a425aea3b2ca8`. Se unificaron tablas,
 formularios, modales, encabezados, estados, foco y menú móvil conservando el diseño
@@ -20,6 +20,18 @@ cuatro roles. Sin emisiones ni cambios de datos documentales. Build completo 0/0
 sin migración ni cambios en API/BD/renderer. Cambios previos Android/API conservados
 y excluidos de los commits Web. Solo commits locales: sin push ni cambios en main.
 Alcance, resultados y límites: [auditoria-interfaz.md](auditoria-interfaz.md).
+
+Segunda pasada cerrada el 14 de octubre: secciones desplegables, recursos,
+Código QR, variables, propiedades y controles de Oficios uniformados. Corregida
+la columna implícita del grid que causaba desbordamiento a 1350 px, sin ocultarlo
+con overflow global; también el vacío excesivo del selector en móvil. Capturas
+1920×1080, 1366×768 y 390×844 revisadas; 50 comprobaciones de interacción del
+editor/Oficios y regresión de navegación/roles/errores sin excepciones JS.
+Chrome al 125 % comprobado manualmente por el usuario: Plantillas y Oficios sin
+cortes, superposiciones ni scroll horizontal de página. Health HTTPS 200 Healthy
+y build completo 0 errores/0 advertencias. Un único commit local adicional,
+sin API/Android/BD, emisiones, push ni cambios en main; auditoría no equivalente
+a certificación WCAG ni a cobertura de todos los navegadores.
 
 ## Fase local actual — backups e instalación Windows (5 de octubre de 2026)
 

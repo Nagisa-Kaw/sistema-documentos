@@ -211,18 +211,22 @@
                     <i class="fa-solid fa-plus template-element-add"></i>
                 </button>
 
+            </div>
+            <details class="sd-disclosure">
+                <summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Fondo</span></summary>
+                <div class="sd-disclosure-body">
                 <button class="template-element-button" type="button" data-editor-action="set-background">
                     <span class="template-element-icon"><i class="fa-solid fa-panorama"></i></span>
                     <span><strong>Fondo</strong><small>Imagen de la hoja</small></span>
                     <i class="fa-solid fa-plus template-element-add"></i>
                 </button>
-            </div>
-
-            <div class="template-variables-section">
-                <div class="template-panel-heading template-panel-heading-compact">
-                    <h3>Variables dinámicas</h3>
-                    <p>Se reemplazarán al generar el documento.</p>
                 </div>
+            </details>
+
+            <details class="template-variables-section sd-disclosure" open>
+                <summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Variables dinámicas</span></summary>
+                <div class="sd-disclosure-body">
+                <p class="sd-help">Se reemplazarán al generar el documento.</p>
 
                 <div class="template-variable-list">
                     <button class="template-variable-button" type="button" data-variable="{{NOMBRE}}">{{NOMBRE}}</button>
@@ -235,10 +239,11 @@
                     <button class="template-variable-button" type="button" data-variable="{{SIGLAS_INSTITUCION}}">{{SIGLAS_INSTITUCION}}</button>
                     <button class="template-variable-button" type="button" data-variable="{{TIPO_DOCUMENTO}}">{{TIPO_DOCUMENTO}}</button>
                 </div>
-            </div>
+                </div>
+            </details>
 
             <div class="template-future-note">
-                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
                 <p>Usa Shift para seleccionar varios elementos. Las variables se reemplazarán al generar documentos.</p>
             </div>
 
@@ -273,15 +278,17 @@
                 <p id="selectedElementLabel">Selecciona un elemento del lienzo.</p>
             </div>
 
-            <details class="template-property-group template-page-settings">
-                <summary>Página y ayudas de diseño</summary>
+            <details class="template-property-group template-page-settings sd-disclosure">
+                <summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Página y ayudas de diseño</span></summary>
+                <div class="sd-disclosure-body">
                 <div class="template-property-grid">
                     <label for="paperWidthMm">Ancho (mm)<input class="form-control form-control-sm" id="paperWidthMm" type="number" min="25.4" max="705.55" step="0.1" /></label>
                     <label for="paperHeightMm">Alto (mm)<input class="form-control form-control-sm" id="paperHeightMm" type="number" min="25.4" max="705.55" step="0.1" /></label>
                     <label for="gridSpacing">Cuadrícula (pt)<input class="form-control form-control-sm" id="gridSpacing" type="number" min="5" max="100" step="1" value="24" /></label>
-                    <label for="snapToGrid"><input id="snapToGrid" type="checkbox" /> Ajustar a cuadrícula</label>
+                    <label for="snapToGrid" class="editor-check template-property-full"><input id="snapToGrid" class="form-check-input" type="checkbox" /> Ajustar a cuadrícula</label>
                 </div>
                 <small>Mostrar cuadrícula y ajustar son independientes. Guías de hoja/elementos tienen prioridad.</small>
+                </div>
             </details>
             <p class="template-layout-warning" id="pageOverflowWarning" role="status" hidden></p>
             <fieldset class="template-property-group">
@@ -318,28 +325,32 @@
                         <input class="form-control form-control-color" id="propertyColor" type="color" value="#1f2937" disabled />
                     </label>
                 </div>
-                <details class="template-text-details">
-                    <summary>Tipografía y espaciado</summary>
+                <details class="template-text-details sd-disclosure">
+                    <summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Tipografía y espaciado</span></summary>
+                    <div class="sd-disclosure-body">
                     <div class="template-property-grid">
                         <label for="propertyFontFamily">Fuente<select class="form-select form-select-sm" id="propertyFontFamily"><option>Arial</option><option>Times New Roman</option></select></label>
                         <label for="propertyTextAlign">Alineación<select class="form-select form-select-sm" id="propertyTextAlign"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option><option value="justify">Justificar</option></select></label>
-                        <label for="propertyBold"><input id="propertyBold" type="checkbox" /> Negrita</label>
-                        <label for="propertyItalic"><input id="propertyItalic" type="checkbox" /> Cursiva</label>
-                        <label for="propertyUnderline"><input id="propertyUnderline" type="checkbox" /> Subrayado</label>
+                        <label for="propertyBold" class="editor-check"><input id="propertyBold" class="form-check-input" type="checkbox" /> Negrita</label>
+                        <label for="propertyItalic" class="editor-check"><input id="propertyItalic" class="form-check-input" type="checkbox" /> Cursiva</label>
+                        <label for="propertyUnderline" class="editor-check"><input id="propertyUnderline" class="form-check-input" type="checkbox" /> Subrayado</label>
                         <label for="propertyOpacity">Opacidad<input class="form-control form-control-sm" id="propertyOpacity" type="number" min="0" max="1" step="0.05" /></label>
                         <label for="propertyLineHeight">Interlineado<input class="form-control form-control-sm" id="propertyLineHeight" type="number" min="0.5" max="3" step="0.05" /></label>
                         <label for="propertyCharSpacing" title="Milésimas del tamaño de fuente">Espaciado (‰ em)<input class="form-control form-control-sm" id="propertyCharSpacing" type="number" min="-100" max="1000" step="10" /></label>
                         <label class="template-property-full" for="propertyTextTransform">Transformación<select class="form-select form-select-sm" id="propertyTextTransform"><option value="normal">Normal</option><option value="uppercase">MAYÚSCULAS</option><option value="lowercase">minúsculas</option></select></label>
                     </div>
+                    </div>
                 </details>
-                <details class="template-text-details">
-                    <summary>Ajuste dentro del área de texto</summary>
+                <details class="template-text-details sd-disclosure">
+                    <summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Ajuste dentro del área de texto</span></summary>
+                    <div class="sd-disclosure-body">
                     <div class="template-property-grid">
-                        <label for="propertyAutoFit"><input id="propertyAutoFit" type="checkbox" /> Ajustar texto (AutoFit)</label>
-                        <label for="propertyAutoCenter"><input id="propertyAutoCenter" type="checkbox" /> Centrar en su área</label>
+                        <label for="propertyAutoFit" class="editor-check template-property-full"><input id="propertyAutoFit" class="form-check-input" type="checkbox" /> Ajustar texto (AutoFit)</label>
+                        <label for="propertyAutoCenter" class="editor-check template-property-full"><input id="propertyAutoCenter" class="form-check-input" type="checkbox" /> Centrar en su área</label>
                         <label for="propertyMinFontSize">Tamaño mínimo<input class="form-control form-control-sm" id="propertyMinFontSize" type="number" min="1" max="160" step="1" /></label>
                     </div>
                     <small>El tamaño diseñado es el máximo. Si no cabe al mínimo, se conserva el texto y se avisa.</small>
+                    </div>
                 </details>
             </fieldset>
 

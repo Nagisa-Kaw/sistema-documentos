@@ -129,6 +129,7 @@
     $("oficioLocalSave").addEventListener("click", saveLocal);
     $("saveTemplate").addEventListener("click", () => SistemaDocumentosPlantillasApi.isReady ? SistemaDocumentosPlantillasApi.saveCurrent() : saveLocal());
     $("oficioExportJson").addEventListener("click", () => { try { const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" })); const a = document.createElement("a"); a.href = url; a.download = "oficio-diseno.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } catch(e) { status(e.message); } });
+    $("oficioImportTrigger").addEventListener("click", () => $("oficioImportJson").click());
     $("oficioImportJson").addEventListener("change", async e => { try { const file = e.target.files[0]; if (!file || file.size > 1024 * 1024) throw Error("Selecciona un JSON de máximo 1 MB."); await replaceDocument(JSON.parse(await file.text())); } catch(err) { status(err.message); } finally { e.target.value = ""; } });
     newDocument();
     try { const saved = localStorage.getItem(key); if (saved) replaceDocument(JSON.parse(saved)); } catch(e) { status("Borrador local no válido: " + e.message); }

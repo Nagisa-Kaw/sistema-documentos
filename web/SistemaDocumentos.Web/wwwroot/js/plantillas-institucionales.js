@@ -13,26 +13,26 @@ window.initializeInstitutionalEditor = (editor) => {
     const panel = document.createElement("div");
     panel.className = "institutional-elements";
     panel.innerHTML = `
-        <details open><summary>Institucional</summary><div class="institutional-buttons">
-            <button type="button" data-institution="signature"><i class="fa-solid fa-signature" aria-hidden="true"></i> Imagen de firma</button>
-            <button type="button" data-institution="stamp"><i class="fa-solid fa-stamp" aria-hidden="true"></i> Imagen de sello</button>
-            <button type="button" data-institution="qr"><i class="fa-solid fa-qrcode" aria-hidden="true"></i> QR de ejemplo</button>
-            <button type="button" data-institution="header">Encabezado</button>
-            <button type="button" data-institution="footer">Pie de página</button>
-        </div><small>Encabezado y pie son grupos: desagrupa para editar texto o incorporar imágenes y líneas.</small></details>
-        <details><summary>Formas y tablas</summary><div class="institutional-buttons">
-            <button type="button" data-institution="line">Línea</button>
-            <button type="button" data-institution="rect">Rectángulo</button>
-            <button type="button" data-institution="circle">Círculo</button>
+        <details class="sd-disclosure" open><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Institucional</span></summary><div class="sd-disclosure-body"><div class="institutional-buttons">
+            <button class="sd-tool-button" type="button" data-institution="signature"><i class="fa-solid fa-signature" aria-hidden="true"></i><span>Imagen de firma</span></button>
+            <button class="sd-tool-button" type="button" data-institution="stamp"><i class="fa-solid fa-stamp" aria-hidden="true"></i><span>Imagen de sello</span></button>
+            <button class="sd-tool-button" type="button" data-institution="qr"><i class="fa-solid fa-qrcode" aria-hidden="true"></i><span>Código QR</span></button>
+            <button class="sd-tool-button" type="button" data-institution="header"><i class="fa-solid fa-heading" aria-hidden="true"></i><span>Encabezado</span></button>
+            <button class="sd-tool-button" type="button" data-institution="footer"><i class="fa-solid fa-align-center" aria-hidden="true"></i><span>Pie de página</span></button>
+        </div><small>Encabezado y pie son grupos: desagrupa para editar texto o incorporar imágenes y líneas.</small></div></details>
+        <details class="sd-disclosure"><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Formas y tablas</span></summary><div class="sd-disclosure-body"><div class="institutional-buttons">
+            <button class="sd-tool-button" type="button" data-institution="line"><i class="fa-solid fa-minus" aria-hidden="true"></i><span>Línea</span></button>
+            <button class="sd-tool-button" type="button" data-institution="rect"><i class="fa-solid fa-vector-square" aria-hidden="true"></i><span>Rectángulo</span></button>
+            <button class="sd-tool-button" type="button" data-institution="circle"><i class="fa-regular fa-circle" aria-hidden="true"></i><span>Círculo</span></button>
         </div><div class="template-property-grid">
             <label>Filas<input id="tableRows" class="form-control form-control-sm" type="number" min="1" max="12" value="3"></label>
             <label>Columnas<input id="tableColumns" class="form-control form-control-sm" type="number" min="1" max="8" value="3"></label>
-        </div><button type="button" class="btn btn-light btn-sm" data-institution="table">Insertar tabla</button></details>
-        <details><summary>Archivo</summary><div class="institutional-buttons">
-            <button type="button" id="downloadTemplateJson">Descargar JSON</button>
-            <button type="button" id="importTemplateJson">Importar JSON</button>
-            <button type="button" id="exportTemplatePdf">Exportar PDF</button>
-        </div><small>El PDF es una copia visual de prueba; las variables conservan su texto.</small></details>
+        </div><button type="button" class="sd-tool-button" data-institution="table"><i class="fa-solid fa-table" aria-hidden="true"></i><span>Insertar tabla</span></button></div></details>
+        <details class="sd-disclosure"><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Archivo</span></summary><div class="sd-disclosure-body"><div class="institutional-buttons">
+            <button class="sd-tool-button" type="button" id="downloadTemplateJson"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i><span>Descargar JSON</span></button>
+            <button class="sd-tool-button" type="button" id="importTemplateJson"><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i><span>Importar JSON</span></button>
+            <button class="sd-tool-button" type="button" id="exportTemplatePdf"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span>Exportar PDF</span></button>
+        </div><small>Exporta una copia visual del diseño; no emite un documento oficial.</small></div></details>
         <input id="institutionImage" type="file" accept="image/png,image/jpeg,image/webp" hidden>
         <input id="institutionJson" type="file" accept=".json,application/json" hidden>`;
     root.querySelector(".template-future-note").before(panel);
@@ -44,11 +44,11 @@ window.initializeInstitutionalEditor = (editor) => {
         <div id="institutionQrFields" hidden>
             <label>Contenido del QR<textarea id="institutionQrContent" maxlength="1000" rows="3" class="form-control form-control-sm"></textarea></label>
             <button type="button" id="updateInstitutionQr" class="btn btn-light btn-sm">Actualizar QR</button>
-            <small>Ejemplo para el diseño. En la emisión oficial el servidor reemplaza {{QR}} por el código real.</small>
+            <small>El contenido sirve para editar el diseño. El QR oficial de cada documento se resuelve en el servidor al emitir.</small>
         </div>
         <div id="institutionShapeFields" hidden>
             <label>Relleno<input id="institutionFill" type="color" class="form-control form-control-color" value="#dbeafe"></label>
-            <label><input id="institutionNoFill" type="checkbox"> Sin relleno</label>
+            <label class="editor-check"><input id="institutionNoFill" class="form-check-input" type="checkbox"> Sin relleno</label>
             <label>Borde<input id="institutionStroke" type="color" class="form-control form-control-color" value="#1e3a5f"></label>
             <label>Grosor<input id="institutionStrokeWidth" type="number" min="0" max="30" step="1" class="form-control form-control-sm"></label>
         </div>

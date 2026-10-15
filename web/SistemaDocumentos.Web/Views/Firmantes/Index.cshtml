@@ -23,13 +23,13 @@
             <div class="col-md-3 align-self-end"><button class="btn btn-primary" type="submit">Guardar nueva firma</button></div>
         </form>
         <p class="small text-muted mt-2">Se recomienda PNG transparente. La versión anterior no se reemplaza ni se elimina. Las plantillas publicadas mantienen la firma que eligieron.</p>
-        <details class="mt-3"><summary>Reemplazo hacia futuro</summary>
+        <details class="sd-disclosure"><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Reemplazo hacia futuro</span></summary><div class="sd-disclosure-body">
             <form id="replaceSignerForm" class="row g-3 mt-1">
                 <div class="col-md-6"><label class="form-label" for="replacementSigner">Nuevo firmante</label><select class="form-select" id="replacementSigner" required></select></div>
                 <div class="col-md-3"><label class="form-label" for="replacementDate">Fecha de entrada</label><input class="form-control" id="replacementDate" type="date" required></div>
                 <div class="col-md-3 align-self-end"><button class="btn btn-outline-primary" type="submit">Programar reemplazo</button></div>
             </form><p class="small text-muted mt-2">Mismo cargo e institución. El nuevo nombramiento debe iniciar en esa fecha y tener firma. Cierra la vigencia anterior; no reasigna publicaciones ni documentos.</p>
-        </details>
+        </div></details>
     </section>
 </div>
 <div class="modal fade" id="signerModal" tabindex="-1" aria-labelledby="signerModalTitle" aria-hidden="true">

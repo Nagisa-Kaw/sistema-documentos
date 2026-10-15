@@ -7,10 +7,10 @@ window.initializeSignerEditor = editor => {
     const api = root.dataset.apiBaseUrl, $ = id => document.getElementById(id);
     const esc = x => String(x ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     let options = [], busy = false;
-    const block = document.createElement('details'); block.className='institutional-elements';
-    block.innerHTML=`<summary>Firmante institucional</summary><p class="small">Referencia controlada, diferente de una imagen decorativa.</p>
-        <button type="button" class="btn btn-light btn-sm" id="addSignerMarker">Agregar espacio de firmante</button>
-        <small>La firma real se resuelve al emitir. Vista previa y PDF del editor muestran un marcador, no una firma aplicada.</small>`;
+    const block = document.createElement('details'); block.className='sd-disclosure institutional-signer';
+    block.innerHTML=`<summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Firmante institucional</span></summary><div class="sd-disclosure-body"><p class="sd-help">Referencia controlada, diferente de una imagen decorativa.</p>
+        <button type="button" class="sd-tool-button" id="addSignerMarker"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Agregar espacio de firmante</span></button>
+        <small>La firma real se resuelve al emitir. Vista previa y PDF del editor muestran un marcador, no una firma aplicada.</small></div>`;
     root.querySelector('.template-future-note').before(block);
     const panel=document.createElement('fieldset');panel.className='template-property-group';panel.hidden=true;
     panel.innerHTML=`<legend>Firmante institucional</legend>
@@ -18,9 +18,9 @@ window.initializeSignerEditor = editor => {
         <label>Firmante y versión fija<select id="signerMarkerChoice" class="form-select form-select-sm"></select></label>
         <button type="button" class="btn btn-light btn-sm" id="refreshSignerOptions">Actualizar catálogo</button>
         <div class="signer-flags">
-            <label><input type="checkbox" id="signerShowImage"> Firma</label><label><input type="checkbox" id="signerShowName"> Nombre</label>
-            <label><input type="checkbox" id="signerShowPosition"> Cargo</label><label><input type="checkbox" id="signerShowInstitution"> Institución</label>
-            <label><input type="checkbox" id="signerShowSeal"> Sello (si existe)</label>
+            <label class="editor-check"><input class="form-check-input" type="checkbox" id="signerShowImage"> Firma</label><label class="editor-check"><input class="form-check-input" type="checkbox" id="signerShowName"> Nombre</label>
+            <label class="editor-check"><input class="form-check-input" type="checkbox" id="signerShowPosition"> Cargo</label><label class="editor-check"><input class="form-check-input" type="checkbox" id="signerShowInstitution"> Institución</label>
+            <label class="editor-check"><input class="form-check-input" type="checkbox" id="signerShowSeal"> Sello (si existe)</label>
         </div>
         <label>Tamaño del texto<input id="signerTextSize" class="form-control form-control-sm" type="number" min="6" max="40" value="13"></label>
         <label>Color<input id="signerTextColor" class="form-control form-control-color" type="color" value="#1f2937"></label>

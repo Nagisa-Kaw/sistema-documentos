@@ -1,15 +1,15 @@
 <div class="oficio-workspace">
     <aside class="content-card oficio-settings" aria-label="Estructura del oficio">
         <h3>Estructura documental</h3>
-        <details open><summary>Página</summary>
+        <details class="sd-disclosure" open><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Página</span></summary><div class="sd-disclosure-body">
             <label for="oficioFormat">Formato<select id="oficioFormat" class="form-select"><option value="letter">Carta</option><option value="a4">A4</option><option value="oficio">Oficio</option><option value="custom">Personalizado</option></select></label>
             <label for="oficioOrientation">Orientación<select id="oficioOrientation" class="form-select"><option value="portrait">Vertical</option><option value="landscape">Horizontal</option></select></label>
             <div class="oficio-input-grid"><label>Ancho (mm)<input id="oficioWidth" type="number" min="25.4" max="705.556" step="0.001" class="form-control" /></label><label>Alto (mm)<input id="oficioHeight" type="number" min="25.4" max="705.556" step="0.001" class="form-control" /></label></div>
             <div class="oficio-input-grid"><label>Superior (pt)<input data-margin="top" type="number" min="18" max="144" class="form-control" /></label><label>Inferior (pt)<input data-margin="bottom" type="number" min="18" max="144" class="form-control" /></label><label>Izquierdo (pt)<input data-margin="left" type="number" min="18" max="144" class="form-control" /></label><label>Derecho (pt)<input data-margin="right" type="number" min="18" max="144" class="form-control" /></label></div>
             <label>Fuente<select id="oficioFont" class="form-select"><option>Arial</option><option>Times New Roman</option></select></label>
             <label>Tamaño (pt)<input id="oficioFontSize" type="number" min="8" max="24" class="form-control" /></label>
-        </details>
-        <details open><summary>Membrete y destinatario</summary>
+        </div></details>
+        <details class="sd-disclosure" open><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Membrete y destinatario</span></summary><div class="sd-disclosure-body">
             <label>Membrete<textarea data-oficio-field="membrete" maxlength="2000" rows="2" class="form-control"></textarea></label>
             <label>Número de oficio<input data-oficio-field="numero" maxlength="2000" class="form-control" /></label>
             <label>Lugar y fecha<input data-oficio-field="lugarFecha" maxlength="2000" class="form-control" /></label>
@@ -17,23 +17,25 @@
             <label>Cargo / título<input data-oficio-field="cargoDestinatario" maxlength="2000" class="form-control" /></label>
             <label>Institución destinataria<input data-oficio-field="institucionDestinatario" maxlength="2000" class="form-control" /></label>
             <label>Asunto<textarea data-oficio-field="asunto" maxlength="2000" rows="2" class="form-control"></textarea></label>
-            <label>Encabezado<select id="oficioHeaderMode" class="form-select"><option value="all">Repetir en todas las páginas</option><option value="first">Solo primera página</option></select></label>
-            <label><input id="oficioShowLogo" type="checkbox" /> Usar logo de la versión institucional</label>
-        </details>
-        <details><summary>Cierre, firma y pie</summary>
+            <label>Encabezado<select id="oficioHeaderMode" class="form-select"><option value="all">Todas las páginas</option><option value="first">Primera página</option></select></label>
+            <label class="editor-check"><input id="oficioShowLogo" class="form-check-input" type="checkbox" /> Usar logo de la versión institucional</label>
+        </div></details>
+        <details class="sd-disclosure"><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Cierre, firma y pie</span></summary><div class="sd-disclosure-body">
             <label>Cierre<textarea data-oficio-field="cierre" maxlength="2000" rows="2" class="form-control"></textarea></label>
             <label>Firma institucional<select id="oficioSigner" class="form-select"><option value="">Sin firmante</option></select></label>
-            <label><input id="oficioShowSeal" type="checkbox" /> Incluir sello de la firma seleccionada</label>
+            <label class="editor-check"><input id="oficioShowSeal" class="form-check-input" type="checkbox" /> Incluir sello de la firma seleccionada</label>
             <small>Se utiliza una versión institucional registrada, no una imagen cargada en el cuerpo.</small>
             <label>Pie<textarea data-oficio-field="pie" maxlength="2000" rows="2" class="form-control"></textarea></label>
             <label>Repetición del pie<select id="oficioFooterMode" class="form-select"><option value="all">Todas las páginas</option><option value="first">Primera</option><option value="last">Última</option></select></label>
-            <label><input id="oficioShowQr" type="checkbox" /> QR canónico de validación en el pie</label>
-        </details>
-        <details><summary>Borrador local / JSON</summary>
-            <button type="button" id="oficioLocalSave" class="btn btn-light btn-sm">Guardar borrador local</button>
-            <button type="button" id="oficioExportJson" class="btn btn-light btn-sm">Descargar JSON</button>
-            <label>Importar JSON<input id="oficioImportJson" type="file" accept=".json,application/json" class="form-control" /></label>
-        </details>
+            <label class="editor-check"><input id="oficioShowQr" class="form-check-input" type="checkbox" /> QR canónico de validación en el pie</label>
+        </div></details>
+        <details class="sd-disclosure"><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Borrador local / JSON</span></summary><div class="sd-disclosure-body">
+            <button type="button" id="oficioLocalSave" class="sd-tool-button"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>Guardar borrador local</span></button>
+            <button type="button" id="oficioExportJson" class="sd-tool-button"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i><span>Descargar JSON</span></button>
+            <button type="button" id="oficioImportTrigger" class="sd-tool-button"><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i><span>Importar JSON</span></button>
+            <input id="oficioImportJson" type="file" accept=".json,application/json" hidden />
+            <small>Selecciona un diseño JSON de hasta 1 MB. No se guarda automáticamente en la API.</small>
+        </div></details>
     </aside>
     <section class="content-card oficio-writing" aria-label="Cuerpo de texto enriquecido">
         <div class="d-flex justify-content-between gap-2 flex-wrap"><h3>Cuerpo del oficio</h3><span id="templatePersistenceBadge" class="template-persistence-badge">Sin guardar en API</span></div>
@@ -60,7 +62,7 @@
         </div>
         <div class="oficio-body-scroll"><div id="oficioBody" aria-label="Texto del cuerpo" role="textbox" aria-multiline="true"></div></div>
         <p id="templateEditorStatus" class="template-editor-status" role="status" aria-live="polite">Preparando editor…</p>
-        <details><summary>Datos de ejemplo para vista previa</summary><label for="oficioPreviewValues">Valores (JSON; no se guardan en la plantilla)</label><textarea id="oficioPreviewValues" class="form-control" rows="3">{"NOMBRE":"María López","CURSO":"Actividad institucional","FECHA":"2026-10-02"}</textarea></details>
+        <details class="sd-disclosure"><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Datos de ejemplo para vista previa</span></summary><div class="sd-disclosure-body"><label for="oficioPreviewValues">Valores (JSON; no se guardan en la plantilla)</label><textarea id="oficioPreviewValues" class="form-control" rows="3">{"NOMBRE":"María López","CURSO":"Actividad institucional","FECHA":"2026-10-02"}</textarea></div></details>
         <small>No es Word completo: sin tablas ni imágenes inline en el cuerpo; disponibles en el editor visual.</small>
     </section>
 </div>

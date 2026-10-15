@@ -1,4 +1,4 @@
-# Auditoría y unificación de interfaz Web — 12–13 de octubre de 2026
+# Auditoría y unificación de interfaz Web — 12–14 de octubre de 2026
 
 Base: `develop`, `26cfcd8805f092ea5d6f78e5071a425aea3b2ca8`. Trabajo local,
 exclusivamente Web y documentación; sin push, ramas nuevas ni modificaciones de API,
@@ -84,3 +84,68 @@ fuera del commit y pendientes de su propia revisión.
 
 Cierre del 13 de octubre: compilación y navegación HTTPS repetidas tras la
 interrupción; inventario previo de 44 archivos y referencia `main` sin cambios.
+
+## Segunda pasada de componentes — 13–14 de octubre de 2026
+
+Continuación local desde `dbc6d3e6078423544a3583120a3de5c9c7e378ba`, sin
+modificar la lógica del editor, renderer, API, Android, BD ni `.gitignore`.
+
+### Correcciones comprobadas
+
+- Componente compartido de secciones desplegables: encabezado, chevron Font
+  Awesome, foco, borde y espaciado iguales en editor visual, Oficios y Firmantes.
+  Se quitaron reglas antiguas que competían con el componente compartido.
+- Acciones de recursos, formas, archivo y firmantes con botones uniformes;
+  dos columnas cuando el panel tiene espacio y una cuando es estrecho. Variables
+  largas ocupan una fila completa; nombres de capas y ayudas permiten envolver texto.
+- La acción se llama **Código QR**. Conserva el generador y propiedades actuales;
+  la ayuda distingue contenido de diseño y QR oficial resuelto por el servidor.
+- Checkboxes y panel de propiedades usan controles compartidos. Importar JSON de
+  Oficios tiene un botón diseñado que abre el mismo selector y manejador existentes.
+- Desbordamiento horizontal: a `innerWidth = 1350`, el área útil era 1335 px
+  por el scrollbar vertical, pero el documento medía 1353 px. La columna implícita
+  del grid del editor adoptaba el mínimo del toolbar, mayor que el espacio
+  disponible. Se fijó `minmax(0, 1fr)` y se permitió envolver grupos/controles.
+  Resultado medido: `scrollWidth = clientWidth = 1335`; editor y Oficios sin
+  desbordamiento de página. Se retiró además el `overflow-x: hidden` global
+  preexistente: la corrección no depende de ocultar el defecto. Los scrolls internos
+  necesarios de tablas/lienzo se conservan.
+- En móvil, `flex-basis: 240px` de un campo de la biblioteca se convertía en altura
+  al apilarse, dejando un vacío excesivo. Se corrigió su base flexible en el
+  breakpoint estrecho. En laptop la barra no deja las ayudas de diseño aisladas.
+
+### Verificación final y evidencia
+
+- Capturas de 1920×1080, 1366×768 y 390×844 revisadas visualmente, incluyendo
+  secciones abiertas/cerradas, recursos, variables, propiedades, capas y Oficios.
+  Smoke en las otras pantallas: 48 comprobaciones de rutas y seis del editor;
+  sin desbordamiento de página. El 403 de Acceso denegado sigue siendo deliberado.
+- **Zoom real de Chrome al 125 % confirmado manualmente por el usuario el
+  14 de octubre:** Plantillas y Oficios, después de recargar, sin texto cortado,
+  controles superpuestos ni scroll horizontal de toda la página. No se sustituyó
+  esta prueba por escalado CSS o emulación de viewport; el control nativo había
+  quedado restringido y se utilizó la comprobación manual autorizada.
+- 50 comprobaciones de interacción: drag, resize, rotate, selección múltiple con
+  Shift, agrupación, bloqueo, undo/redo, zoom/ajuste, ayudas, variables, texto y
+  propiedades; imágenes, fondo, firmas/sellos, formas, tabla, encabezado/pie, QR
+  editable y marcador institucional. En Oficios: secciones, formato Quill,
+  variables, historial, importación JSON y vista previa. Sin nuevas emisiones,
+  publicaciones ni guardados de versiones en la API.
+- Regresión de carga de versión visual e historial, modales, filtros vacíos,
+  fallos de red inducidos únicamente en el navegador QA, menú/modal móvil y los
+  cuatro roles. Consulta pública por QR, código válido e inexistente conservada.
+  Cero excepciones JavaScript en las pruebas y sintaxis JS verificada.
+- API `/health/live` y `/health/ready`, y Web `/health/live`: HTTP 200 Healthy,
+  HTTPS con confianza normal. Compilación completa: cero errores y cero
+  advertencias. Sin dependencia ni migración nueva.
+- Búsqueda de iconos Unicode/emojis en las áreas corregidas: sin símbolos de
+  acción añadidos; se conserva Font Awesome. Capturas, scripts y fixtures QA
+  permanecen fuera del repositorio.
+
+Los límites de la primera auditoría siguen vigentes: no es certificación WCAG ni
+revisión de todos los navegadores; el editor sigue orientado a escritorio. La
+comprobación al 125 % es evidencia manual, no una captura automatizada. No se
+cambiaron documentos/diseños históricos ni se repitió QA destructivo o de volumen.
+El inventario de los 44 archivos previos Android/API/`.gitignore` y la referencia
+`main` se verifican antes y después del único commit adicional. Trabajo local,
+sin push; se detiene para revisión del usuario.
