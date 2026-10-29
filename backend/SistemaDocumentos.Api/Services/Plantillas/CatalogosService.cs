@@ -11,6 +11,27 @@ namespace SistemaDocumentos.Api.Services.Plantillas;
 
 public sealed class CatalogosService(ApplicationDbContext db, CurrentUserAccessor users, InstitucionLogoStorage logos)
 {
+    public async Task<VariableDto> CreateVariableAsync(CrearVariableCatalogoRequest request, CancellationToken ct)
+    {
+        // Validar también fuera de MVC. No se admite ConfiguracionJson arbitrario ni editar claves existentes.
+        if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(request,
+            new System.ComponentModel.DataAnnotations.ValidationContext(request), [], true))
+            throw PlantillasApiException.BadRequest("La clave o el tipo de variable no son válidos.");
+        if (new[] { "FOLIO", "NUMERO_DOCUMENTO", "QR", "INSTITUCION", "SIGLAS_INSTITUCION", "TIPO_DOCUMENTO" }.Contains(request.Clave))
+            throw PlantillasApiException.BadRequest("La clave está reservada para un valor controlado por el servidor.");
+        var id = await WriteAsync(async () =>
+        {
+            if (await db.Variables.AnyAsync(x => x.Clave == request.Clave, ct))
+                throw PlantillasApiException.Conflict("La clave ya existe; no se modificó su tipo ni sus asociaciones.");
+            var variable = new Variable { Clave = request.Clave, Tipo = Enum.Parse<TipoVariable>(request.Tipo, true),
+                Descripcion = Clean(request.Descripcion) };
+            db.Variables.Add(variable); await db.SaveChangesAsync(ct);
+            await AuditAsync("Variable", variable.Id, "VariableCreada", new { variable.Clave, Tipo = request.Tipo }, ct);
+            return variable.Id;
+        }, ct);
+        return new VariableDto(id, request.Clave, request.Tipo, Clean(request.Descripcion), null);
+    }
+
     private IQueryable<Institucion> Institutions => db.Instituciones.AsNoTracking().Include(x => x.Versiones);
     private IQueryable<TipoDocumento> Types => db.TiposDocumento.AsNoTracking().Include(x => x.Configuraciones);
     public async Task<IReadOnlyList<InstitucionAdministrativaDto>> InstitutionsAsync(CancellationToken ct) =>

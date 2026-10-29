@@ -63,6 +63,93 @@ using (var empty = new MemoryStream())
     try { ExcelImportStore.Read(empty); throw new Exception("Se aceptó workbook sin hojas"); }
     catch (PlantillasApiException) { checks++; }
 }
+// Regresión real: porcentajes formateados, porcentajes de texto y enteros equivalentes.
+var credits = new PublicacionGeneracionDto(2, 2, "Créditos QA", 2, 1, "Constancia QA", 612, 792,
+    [new(1, "PORCENTAJE_CREDITOS", "Numero", null, true, null, false), new(2, "FECHA", "Fecha", null, true, null, false)]);
+using (var workbook = new XLWorkbook())
+{
+    var ws = workbook.AddWorksheet("Créditos"); ws.Cell(1, 1).Value = "Créditos"; ws.Cell(1, 2).Value = "Fecha";
+    ws.Cell(2, 1).Value = .7; ws.Cell(2, 1).Style.NumberFormat.Format = "0%";
+    ws.Cell(3, 1).Value = "70%"; ws.Cell(4, 1).Value = 70;
+    ws.Cell(5, 1).Value = .705; ws.Cell(5, 1).Style.NumberFormat.Format = "0%";
+    ws.Cell(6, 1).Value = "100%"; ws.Cell(7, 1).Value = "101%"; ws.Cell(8, 1).Value = "-1%";
+    ws.Cell(9, 1).Value = 70; ws.Cell(9, 1).Style.NumberFormat.Format = "0\\%";
+    ws.Cell(10, 1).Value = 70; ws.Cell(10, 1).Style.NumberFormat.Format = "0\"%\"";
+    ws.Cell(11, 1).Value = .7; ws.Cell(11, 1).Style.NumberFormat.NumberFormatId = 9;
+    for (var r = 2; r <= 11; r++) ws.Cell(r, 2).Value = "05/10/2026";
+    using var stream = new MemoryStream(); workbook.SaveAs(stream); stream.Position = 0;
+    var read = ExcelImportStore.Read(stream)[0];
+    var mapped = LoteValidator.Preview(read, credits, new() { ["PORCENTAJE_CREDITOS"] = 0, ["FECHA"] = 1 });
+    foreach (var row in mapped.Filas.Where(x => x.Fila is 2 or 3 or 4 or 9 or 10 or 11))
+        Check(row.Errores.Count == 0 && row.Valores["PORCENTAJE_CREDITOS"] == "70", "70%, 70 y formato Excel deben coincidir sin fracciones ni errores binarios.");
+    Check(mapped.Filas[3].Valores["PORCENTAJE_CREDITOS"] == "70.5", "No redondear el valor por el formato visual 0%.");
+    Check(mapped.Filas[4].Valores["PORCENTAJE_CREDITOS"] == "100", "Aceptar límite 100%.");
+    Check(mapped.Filas[5].Errores.Count == 1 && mapped.Filas[6].Errores.Count == 1, "Rechazar créditos fuera de 0 a 100.");
+    Check(mapped.Filas.All(x => x.Valores["FECHA"] == "2026-10-05"), "El texto 05/10/2026 debe ser 5 de octubre, sin inversión mes/día.");
+}
+var rejectedPercent = LoteValidator.Preview(new ExcelHoja("Datos", ["Alumno", "FechaCurso", "Horas", "Aprobado"], [Row(2, "QA", "2026-10-05", "70%", "sí")]), publication, mapping);
+Check(rejectedPercent.Invalidas == 1 && rejectedPercent.Filas[0].Errores[0].Variable == "HORAS", "El sufijo % no se permite automáticamente en otras variables numéricas.");
+var ambiguousCredits = LoteValidator.Preview(new ExcelHoja("Datos", ["Créditos", "Fecha"], [Row(2, "7,0%", "2026-10-05")]), credits,
+    new() { ["PORCENTAJE_CREDITOS"] = 0, ["FECHA"] = 1 });
+Check(ambiguousCredits.Invalidas == 1, "No reinterpretar una coma decimal ambigua como separador de miles: 7,0% no debe convertirse en 70.");
+// BIFF real: el resultado almacenado de una fórmula no puede pasar como valor fijo.
+var biffValues = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "values.xls"));
+var biffFormula = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "formula-cached.xls"));
+using (var input = new MemoryStream(biffValues, writable: false))
+{
+    var data = ExcelImportStore.ReadXls(input)[0];
+    Check(data.Filas[0].Celdas[1].Valor == "70%", "BIFF mantiene porcentaje tipado.");
+    Check(data.Filas[0].Celdas[2].Valor == "2026-10-05", "BIFF mantiene fecha tipada.");
+    Check(data.Filas[1].Celdas[1].Error is not null, "Error BIFF no puede convertirse en un valor vacío válido.");
+    Check(input.CanRead, "Validación BIFF no cierra el stream del llamador.");
+}
+void RejectBiff(byte[] bytes, string expected)
+{
+    using var input = new MemoryStream(bytes, writable: false);
+    try { ExcelImportStore.ReadXls(input); throw new Exception("BIFF inseguro aceptado: " + expected); }
+    catch (PlantillasApiException ex) { Check(ex.StatusCode == 400 && ex.Message.Contains(expected, StringComparison.OrdinalIgnoreCase), "Rechazo BIFF controlado: " + expected); }
+}
+RejectBiff(biffFormula, "fórmulas");
+byte[] WorkbookBytes(byte[] bytes)
+{
+    using var input = new MemoryStream(bytes, writable: false);
+    using var root = OpenMcdf.RootStorage.Open(input);
+    using var workbook = root.OpenStream("Workbook");
+    using var data = new MemoryStream(); workbook.CopyTo(data); return data.ToArray();
+}
+byte[] Compound(byte[] workbookBytes, string name = "Workbook", bool macro = false)
+{
+    using var output = new MemoryStream();
+    using (var root = OpenMcdf.RootStorage.Create(output, OpenMcdf.Version.V3, OpenMcdf.StorageModeFlags.LeaveOpen))
+    {
+        using (var workbook = root.CreateStream(name)) workbook.Write(workbookBytes);
+        if (macro) root.CreateStorage("_VBA_PROJECT_CUR");
+    }
+    return output.ToArray();
+}
+var rawValues = WorkbookBytes(biffValues);
+var rawFormula = WorkbookBytes(biffFormula);
+// Recortar únicamente padding de este fixture para ejercitar el mini stream OLE.
+int UsedLength(byte[] bytes)
+{
+    var p = 0;
+    while (p + 4 <= bytes.Length)
+    {
+        var id = BitConverter.ToUInt16(bytes, p); var length = BitConverter.ToUInt16(bytes, p + 2);
+        if (id == 0 && length == 0) return p;
+        p += 4 + length;
+    }
+    return p;
+}
+using (var mini = new MemoryStream(Compound(rawValues[..UsedLength(rawValues)], "Book")))
+    Check(ExcelImportStore.ReadXls(mini)[0].Filas[0].Celdas[1].Valor == "70%", "BIFF Book en mini stream conserva valores.");
+RejectBiff(Compound(rawFormula[..UsedLength(rawFormula)]), "fórmulas");
+RejectBiff(Compound(rawValues, macro: true), "macros");
+RejectBiff(biffValues[..700], ".xls");
+var external = rawValues.ToArray();
+// SUPBOOK externo sintético insertado entre registros completos, sin enlace activo.
+external = external[..20].Concat(new byte[] { 0xae, 0x01, 0x04, 0x00, 0x01, 0x00, 0x02, 0x00 }).Concat(external[20..]).ToArray();
+RejectBiff(Compound(external), "vínculos externos");
 Console.WriteLine($"Excel y validación: {checks} comprobaciones correctas; sin modificar MySQL.");
 if (args.Length == 2 && args[0] == "--fixtures")
 {

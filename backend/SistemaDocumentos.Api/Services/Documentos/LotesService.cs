@@ -21,6 +21,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
             ?? throw PlantillasApiException.BadRequest("Selecciona una hoja del archivo cargado.");
         var publication = (await documents.GetPublicationsAsync(ct)).FirstOrDefault(x => x.Id == request.PublicacionPlantillaId)
             ?? throw PlantillasApiException.BadRequest("Selecciona una publicación activa.");
+        await documents.ValidatePreviewBindingsAsync(publication.Id, ct);
         return LoteValidator.Preview(sheet, publication, request.Mapeo);
     }
 

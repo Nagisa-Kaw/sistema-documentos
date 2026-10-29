@@ -47,7 +47,7 @@ public sealed class PlantillasService(
         values["FOLIO"] = values["NUMERO_DOCUMENTO"] = "VISTA PREVIA";
         values["INSTITUCION"] = institution.Nombre; values["SIGLAS_INSTITUCION"] = institution.Siglas ?? "";
         values["QR"] = "https://example.invalid/vista-previa";
-        var preview = new Documentos.DocumentoDesignResolver().Resolve(resolved, values, values["QR"]);
+        var preview = new Documentos.DocumentoDesignResolver().Resolve(resolved, values, values["QR"], preview: true);
         DisenoStorage.Validate(preview);
         return preview;
     }
@@ -247,6 +247,9 @@ public sealed class PlantillasService(
         var config = await catalogs.ValidateBindingAsync(version.TipoDocumentoId, version.InstitucionVersionId, cancellationToken);
         using var document = await storage.ReadAsync(version.DisenoRecurso.Uri, cancellationToken);
         DisenoStorage.Validate(document.RootElement);
+        Documentos.DocumentDesignVariables.RequireAssociated(document.RootElement,
+            version.Variables.Select(v => v.Variable.Clave),
+            ["FOLIO", "NUMERO_DOCUMENTO", "QR", "INSTITUCION", "SIGLAS_INSTITUCION", "TIPO_DOCUMENTO"]);
         var objects = document.RootElement.GetProperty("canvas").GetProperty("objects");
         if (objects.GetArrayLength() == 0 && !OficioDesignValidation.IsOficio(document.RootElement))
         {

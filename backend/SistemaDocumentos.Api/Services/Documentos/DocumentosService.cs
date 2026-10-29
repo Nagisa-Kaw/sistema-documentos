@@ -31,6 +31,15 @@ public sealed class DocumentosService(
 
     private readonly DocumentosOptions options = optionsAccessor.Value;
 
+    internal async Task ValidatePreviewBindingsAsync(long publicationId, CancellationToken ct)
+    {
+        var publication = await PublicationQuery().SingleOrDefaultAsync(x => x.Id == publicationId && x.Activa, ct)
+            ?? throw PlantillasApiException.NotFound("La publicación no está disponible.");
+        using var source = await disenoStorage.ReadAsync(publication.PlantillaVersion.DisenoRecurso.Uri, ct);
+        DocumentDesignVariables.RequireAssociated(source.RootElement,
+            publication.PlantillaVersion.Variables.Select(x => x.Variable.Clave), AutomaticKeys);
+    }
+
     // Preview de una fila, sin reservar folio/token ni guardar Documento/Recurso.
     internal async Task<DocumentoPreparadoDto> PreviewValuesAsync(long publicationId, Dictionary<string, string?> input, CancellationToken ct)
     {
@@ -39,6 +48,8 @@ public sealed class DocumentosService(
             ?? throw PlantillasApiException.NotFound("La publicación no está disponible.");
         await catalogs.ValidatePublishedAsync(publication, false, ct);
         using var source = await disenoStorage.ReadAsync(publication.PlantillaVersion.DisenoRecurso.Uri, ct);
+        DocumentDesignVariables.RequireAssociated(source.RootElement,
+            publication.PlantillaVersion.Variables.Select(x => x.Variable.Clave), AutomaticKeys);
         var signed = await signers.ResolveAsync(source.RootElement, publication.PlantillaVersionId, publication.PlantillaVersion.InstitucionVersionId, ct);
         var values = input.ToDictionary(x => x.Key, x => x.Value ?? "", StringComparer.OrdinalIgnoreCase);
         values["FOLIO"] = "VISTA PREVIA"; values["NUMERO_DOCUMENTO"] = "VISTA PREVIA";
@@ -46,7 +57,7 @@ public sealed class DocumentosService(
         values["TIPO_DOCUMENTO"] = publication.TipoDocumentoVersion.Nombre;
         var url = options.PublicBaseUrl.TrimEnd('/') + "/Validacion/Documento/preview-sin-emision"; values["QR"] = url;
         return new(Guid.Empty, "VISTA PREVIA", "SIN CODIGO OFICIAL", url, publication.PlantillaVersion.AnchoPt,
-            publication.PlantillaVersion.AltoPt, designResolver.Resolve(signed.Diseno, values, url), DateTime.UtcNow.AddMinutes(5));
+            publication.PlantillaVersion.AltoPt, designResolver.Resolve(signed.Diseno, values, url, preview: true), DateTime.UtcNow.AddMinutes(5));
     }
 
     public async Task<IReadOnlyList<PublicacionGeneracionDto>> GetPublicationsAsync(CancellationToken cancellationToken)
@@ -83,6 +94,8 @@ public sealed class DocumentosService(
         var userId = await currentUser.GetRequiredUserIdAsync(cancellationToken);
         using var designDocument = await disenoStorage.ReadAsync(publication.PlantillaVersion.DisenoRecurso.Uri, cancellationToken);
         DisenoStorage.Validate(designDocument.RootElement);
+        DocumentDesignVariables.RequireAssociated(designDocument.RootElement,
+            publication.PlantillaVersion.Variables.Select(x => x.Variable.Clave), AutomaticKeys);
         var signedDesign = await signers.ResolveAsync(designDocument.RootElement, publication.PlantillaVersionId,
             publication.PlantillaVersion.InstitucionVersionId, cancellationToken);
 
@@ -158,7 +171,12 @@ public sealed class DocumentosService(
 
     public async Task<DocumentoDto> GenerateAsync(GenerarDocumentoRequest request, CancellationToken cancellationToken)
     {
-        var lease = await preparationStore.AcquireAsync(request.PreparacionId, await currentUser.GetRequiredUserIdAsync(cancellationToken), cancellationToken);
+        var userId = await currentUser.GetRequiredUserIdAsync(cancellationToken);
+        // El evento se confirma en la misma transacción que Documento/PDF. Permite recuperar
+        // una respuesta perdida aunque el proceso ya no conserve la preparación en memoria.
+        var confirmedId = await FindConfirmedPreparationAsync(request.PreparacionId, userId, cancellationToken);
+        if (confirmedId.HasValue) return await GetAsync(confirmedId.Value, true, cancellationToken);
+        var lease = await preparationStore.AcquireAsync(request.PreparacionId, userId, cancellationToken);
         try
         {
             if (lease.DocumentId is { } existing) return await GetAsync(existing, true, cancellationToken);
@@ -167,6 +185,39 @@ public sealed class DocumentosService(
             return result;
         }
         finally { lease.Gate.Release(); }
+    }
+
+    private async Task<long?> FindConfirmedPreparationAsync(Guid preparationId, string userId, CancellationToken ct)
+    {
+        var marker = preparationId.ToString();
+        var events = await dbContext.Bitacoras.FromSqlInterpolated($"""
+            SELECT * FROM `Bitacora`
+            WHERE `UsuarioId` = {userId} AND `Entidad` = 'Documento'
+                AND `Accion` = 'DocumentoRenderizadoServidor'
+                AND JSON_UNQUOTE(JSON_EXTRACT(`DatosNuevos`, '$.Operacion')) = {marker}
+            """).AsNoTracking()
+            .Select(x => new { x.EntidadId, x.DatosNuevos }).ToListAsync(ct);
+        var candidates = new List<long>();
+        foreach (var item in events)
+        {
+            try
+            {
+                using var data = JsonDocument.Parse(item.DatosNuevos!);
+                if (data.RootElement.ValueKind == JsonValueKind.Object &&
+                    data.RootElement.TryGetProperty("Operacion", out var operation) &&
+                    operation.ValueKind == JsonValueKind.String && operation.TryGetGuid(out var id) && id == preparationId &&
+                    long.TryParse(item.EntidadId, System.Globalization.NumberStyles.None, CultureInfo.InvariantCulture, out var documentId))
+                    candidates.Add(documentId);
+            }
+            catch (JsonException) { /* Un evento histórico malformado no confirma una operación. */ }
+        }
+        if (candidates.Count == 0) return null;
+        var confirmed = await dbContext.Documentos.AsNoTracking()
+            .Where(x => x.CreadoPorUsuarioId == userId && candidates.Contains(x.Id))
+            .Select(x => x.Id).ToListAsync(ct);
+        if (confirmed.Count > 1)
+            throw PlantillasApiException.Conflict("La operación tiene más de un resultado registrado. Contacta al administrador antes de volver a emitir.");
+        return confirmed.Count == 1 ? confirmed[0] : null;
     }
 
     // Mismo núcleo transaccional para emisión individual y lotes. Los callbacks del lote
@@ -458,18 +509,25 @@ public sealed class DocumentosService(
 
     private static string NormalizeNumber(string key, string value)
     {
-        if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) &&
-            !decimal.TryParse(value, NumberStyles.Number, CultureInfo.GetCultureInfo("es-MX"), out number))
+        // Créditos se expresan en puntos porcentuales: 70 y 70% significan 70, nunca 0.70.
+        var credits = key.Equals("PORCENTAJE_CREDITOS", StringComparison.OrdinalIgnoreCase);
+        if (credits && value.EndsWith('%')) value = value[..^1].TrimEnd();
+        var style = credits ? NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint : NumberStyles.Number;
+        if (!decimal.TryParse(value, style, CultureInfo.InvariantCulture, out var number) &&
+            !decimal.TryParse(value, style, CultureInfo.GetCultureInfo("es-MX"), out number))
         {
             throw PlantillasApiException.BadRequest($"El valor {key} debe ser numérico.");
         }
+        if (credits && (number < 0 || number > 100))
+            throw PlantillasApiException.BadRequest($"El valor {key} debe estar entre 0 y 100.");
         return number.ToString(CultureInfo.InvariantCulture);
     }
 
     private static string NormalizeDate(string key, string value)
     {
-        if (!DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var date) &&
-            !DateTime.TryParse(value, CultureInfo.GetCultureInfo("es-MX"), DateTimeStyles.AllowWhiteSpaces, out date))
+        // La captura y el Excel de texto usan día/mes/año; ISO sigue siendo inequívoco.
+        if (!DateTime.TryParse(value, CultureInfo.GetCultureInfo("es-MX"), DateTimeStyles.AllowWhiteSpaces, out var date) &&
+            !DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out date))
         {
             throw PlantillasApiException.BadRequest($"El valor {key} debe ser una fecha válida.");
         }

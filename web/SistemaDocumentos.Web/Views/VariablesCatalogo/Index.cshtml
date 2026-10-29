@@ -1,0 +1,31 @@
+@model SistemaDocumentos.Web.Controllers.VariablesCatalogoController.VariablePage
+@{
+    ViewData["Title"] = "Catálogo de variables";
+}
+<section class="content-card mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div><h2>Variables de plantillas</h2><p class="text-muted mb-0">Alta administrativa tipada. No modifica variables existentes ni emite documentos.</p></div>
+        <a href="/Plantillas" class="btn btn-outline-primary"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Volver al editor</a>
+    </div>
+    @if (TempData["VariableCreada"] is string created)
+    {
+        <div class="alert alert-success" role="status">Variable @created registrada correctamente.</div>
+    }
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <form method="post" asp-action="Create" class="row g-3">
+        <div class="col-md-4"><label asp-for="Clave" class="form-label">Clave</label><input asp-for="Clave" class="form-control" maxlength="80" pattern="[A-Z][A-Z0-9_]{0,79}" required autocomplete="off" /><div class="form-text">Mayúsculas, números y guion bajo; sin llaves ni espacios.</div></div>
+        <div class="col-md-3"><label asp-for="Tipo" class="form-label">Tipo</label><select asp-for="Tipo" class="form-select"><option value="TEXTO">Texto</option><option value="NUMERO">Número</option><option value="FECHA">Fecha</option><option value="BOOLEANO">Booleano</option></select></div>
+        <div class="col-md-5"><label asp-for="Descripcion" class="form-label">Descripción</label><input asp-for="Descripcion" class="form-control" maxlength="500" /></div>
+        <div class="col-12"><button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Registrar variable</button></div>
+    </form>
+    <p class="text-muted mt-3 mb-0">Folio, número de documento, QR e institución se resuelven en el servidor. Firmas e imágenes se gestionan mediante sus módulos correspondientes.</p>
+</section>
+<section class="content-card">
+    <h3>Catálogo actual (@Model.Variables.Count)</h3>
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Clave</th><th>Tipo</th><th>Descripción</th></tr></thead><tbody>
+    @foreach (var variable in Model.Variables)
+    {
+        <tr><td><code>@variable.Clave</code></td><td>@variable.Tipo</td><td>@variable.Descripcion</td></tr>
+    }
+    </tbody></table></div>
+</section>

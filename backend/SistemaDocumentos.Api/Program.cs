@@ -58,8 +58,21 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 
-builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
+builder.Services.AddAuthentication(o =>
+    {
+        o.DefaultAuthenticateScheme = MobileAuthentication.Selector;
+        o.DefaultChallengeScheme = MobileAuthentication.Selector;
+        o.DefaultSignInScheme = IdentityConstants.ApplicationScheme;
+    })
+    .AddPolicyScheme(MobileAuthentication.Selector, null, o => o.ForwardDefaultSelector = context =>
+        context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+            ? MobileAuthentication.Scheme : IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
+builder.Services.AddAuthentication().AddBearerToken(MobileAuthentication.Scheme, o =>
+{
+    o.BearerTokenExpiration = TimeSpan.FromMinutes(15);
+    o.RefreshTokenExpiration = TimeSpan.FromHours(8);
+});
 builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, options =>
 {
     options.Cookie.Name = ".SistemaDocumentos.Auth";
@@ -187,9 +200,11 @@ app.UseRouting();
 app.UseCors("SistemaDocumentosWeb");
 app.UseRateLimiter();
 app.UseAuthentication();
+app.Use(MobileAuthentication.ValidateAsync);
 app.Use(async (context, next) =>
 {
-    var allowed = context.Request.Path.Value?.ToLowerInvariant() is "/api/auth/me" or "/api/auth/cambiar-password" or "/api/auth/logout";
+    var allowed = context.Request.Path.Value?.ToLowerInvariant() is "/api/auth/me" or "/api/auth/cambiar-password" or "/api/auth/logout" or
+        "/api/mobile/auth/me" or "/api/mobile/auth/cambiar-password" or "/api/mobile/auth/logout";
     if (context.User.Identity?.IsAuthenticated == true && context.Items["DebeCambiarPassword"] is true && !allowed &&
         context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() == null)
     {
@@ -207,7 +222,7 @@ app.Use(async (context, next) =>
     var isAdministrativeWrite = !HttpMethods.IsGet(context.Request.Method) &&
         !HttpMethods.IsHead(context.Request.Method) &&
         !HttpMethods.IsOptions(context.Request.Method) &&
-        (path.StartsWithSegments("/api/usuarios") || path.Equals("/api/auth/cambiar-password", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/instituciones") || path.StartsWithSegments("/api/tipos-documento") || path.StartsWithSegments("/api/firmantes") || path.StartsWithSegments("/api/plantillas") || path.StartsWithSegments("/api/documentos") ||
+        (path.StartsWithSegments("/api/catalogos") || path.StartsWithSegments("/api/usuarios") || path.Equals("/api/auth/cambiar-password", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/instituciones") || path.StartsWithSegments("/api/tipos-documento") || path.StartsWithSegments("/api/firmantes") || path.StartsWithSegments("/api/plantillas") || path.StartsWithSegments("/api/documentos") ||
          path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase));
     if (isAdministrativeWrite && context.Request.Headers["X-SistemaDocs-Request"] != "1")
     {

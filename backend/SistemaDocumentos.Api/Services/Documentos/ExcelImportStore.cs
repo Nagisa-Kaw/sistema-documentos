@@ -125,6 +125,8 @@ public sealed class ExcelImportStore : BackgroundService
                         var text = cell.DataType switch
                         {
                             XLDataType.DateTime => cell.GetDateTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                            XLDataType.Number when IsPercentageFormat(cell.Style.NumberFormat.Format) || cell.Style.NumberFormat.NumberFormatId is 9 or 10
+                                => PercentageText(cell.GetDouble()),
                             XLDataType.Number => cell.GetDouble().ToString("G17", CultureInfo.InvariantCulture),
                             XLDataType.Boolean => cell.GetBoolean() ? "true" : "false",
                             _ => cell.GetString().Trim()
@@ -155,10 +157,27 @@ public sealed class ExcelImportStore : BackgroundService
             throw PlantillasApiException.BadRequest("La primera fila debe contener encabezados no vacíos, únicos y de hasta 128 caracteres.");
     }
 
+    // Un % entre comillas o escapado es un literal, no una escala porcentual de Excel.
+    private static bool IsPercentageFormat(string? format)
+    {
+        var quoted = false;
+        for (var i = 0; i < (format?.Length ?? 0); i++)
+        {
+            if (format![i] is '\\' or '_' or '*') { i++; continue; }
+            if (format[i] == '"') { quoted = !quoted; continue; }
+            if (!quoted && format[i] == '%') return true;
+        }
+        return false;
+    }
+
+    private static string PercentageText(double number) => ((decimal)number * 100m).ToString("G29", CultureInfo.InvariantCulture) + "%";
+
     public static IReadOnlyList<ExcelHoja> ReadXls(Stream stream, int maxRows = MaxRows)
     {
         try
         {
+            BiffImportValidation.RequireValuesOnly(stream);
+            stream.Position = 0;
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             using var reader = ExcelReaderFactory.CreateBinaryReader(stream, new ExcelReaderConfiguration { LeaveOpen = true });
             var sheets = new List<ExcelHoja>(); var chars = 0;
@@ -176,8 +195,14 @@ public sealed class ExcelImportStore : BackgroundService
                     var cells = new List<ExcelCelda>();
                     for (var i = 0; i < headers.Length; i++)
                     {
+                        if (reader.GetCellError(i) is not null)
+                        {
+                            cells.Add(new ExcelCelda("", "La celda contiene un error. Corrige el valor antes de importar."));
+                            continue;
+                        }
                         var value = reader.GetValue(i);
-                        var text = value is DateTime date ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) :
+                        var text = value is double number && IsPercentageFormat(reader.GetNumberFormatString(i)) ? PercentageText(number) :
+                            value is DateTime date ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) :
                             value is bool boolean ? (boolean ? "true" : "false") : Convert.ToString(value, CultureInfo.InvariantCulture)?.Trim() ?? "";
                         chars += text.Length;
                         if (text.Length > 2000 || chars > 1_000_000) throw PlantillasApiException.BadRequest("Contenido de texto demasiado grande.");

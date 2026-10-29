@@ -179,7 +179,7 @@ window.initializeInstitutionalEditor = (editor) => {
         byId("institutionFill").value = /^#[0-9a-f]{6}$/i.test(object.fill) ? object.fill : "#dbeafe";
         byId("institutionNoFill").checked = !object.fill;
         byId("institutionStroke").value = /^#[0-9a-f]{6}$/i.test(object.stroke) ? object.stroke : "#1e3a5f";
-        byId("institutionStrokeWidth").value = object.strokeWidth || 0;
+        editor.setNumericFieldValue(byId("institutionStrokeWidth"), object.strokeWidth || 0);
         byId("institutionTableText").value = data.cells?.map((row) => row.join(" | ")).join("\n") || "";
         properties.querySelectorAll("input, textarea, button").forEach((field) => field.disabled = isObjectLocked(object) || busy);
         if (data.kind === "qr") {
@@ -225,9 +225,11 @@ window.initializeInstitutionalEditor = (editor) => {
             throw new Error("Conserva " + rows + " filas y " + columns + " columnas.");
         replace(object, makeTable(rows, columns, cells));
     }));
-    ["institutionFill", "institutionNoFill", "institutionStroke", "institutionStrokeWidth"].forEach((id) => byId(id).addEventListener("change", () => {
+    const applyShapeProperties = () => {
         const object = selected();
-        if (!object || isObjectLocked(object)) return;
+        if (!object || isObjectLocked(object)) return false;
+        const field = byId("institutionStrokeWidth");
+        if (!field.value || !field.checkValidity()) { showStatus("Revisa el grosor del borde (0 a 30).", "error"); return false; }
         flushPendingHistory();
         object.set({ fill: byId("institutionNoFill").checked ? null : byId("institutionFill").value,
             stroke: byId("institutionStroke").value,
@@ -236,7 +238,9 @@ window.initializeInstitutionalEditor = (editor) => {
         object.setCoords();
         keepObjectsInsidePage([object]);
         commitCanvasChange();
-    }));
+    };
+    ["institutionFill", "institutionNoFill", "institutionStroke"].forEach(id => byId(id).addEventListener("change", applyShapeProperties));
+    editor.bindNumericInput(byId("institutionStrokeWidth"), applyShapeProperties, { sync: refresh });
     // QR cuadrado incluso al editar las dimensiones o usar Shift al redimensionar.
     const squareQr = (object, useHeight = false) => {
         if (object?.data?.kind !== "qr") return;
@@ -247,12 +251,7 @@ window.initializeInstitutionalEditor = (editor) => {
         keepObjectsInsidePage([object]);
     };
     canvas.on("object:scaling", ({ target }) => squareQr(target));
-    ["propertyWidth", "propertyHeight"].forEach((id) => byId(id).addEventListener("input", () => {
-        const object = selected();
-        if (object?.data?.kind !== "qr" || isObjectLocked(object)) return;
-        squareQr(object, id === "propertyHeight");
-        commitCanvasChange();
-    }));
+    // La edición numérica confirmada conserva la proporción en el editor principal.
     const download = async (blob, name) => {
         const id = name.endsWith(".pdf") ? "lastPdfDownload" : "lastJsonDownload";
         const link = byId(id) || document.createElement("a");

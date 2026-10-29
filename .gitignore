@@ -32,6 +32,14 @@ Thumbs.db
 
 # Mobile
 .expo/
+.gradle/
+.kotlin/
+**/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+**/.cxx/
 
 # Temporary files
 *.tmp
