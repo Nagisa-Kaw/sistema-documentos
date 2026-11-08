@@ -48,7 +48,7 @@ class EmissionSafetyTest {
     }
     @Test fun timeoutAfterPostNeverSendsAnotherConfirmationOrPreparationEvenAfterLogoutAndRestart() = runBlocking {
         val server = MockWebServer()
-        val cert = HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("127.0.0.1").build()
+        val cert = HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("localhost").addSubjectAlternativeName("127.0.0.1").build()
         val tls = HandshakeCertificates.Builder().heldCertificate(cert).build()
         val trusted = HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
         server.useHttps(tls.sslSocketFactory(), false)

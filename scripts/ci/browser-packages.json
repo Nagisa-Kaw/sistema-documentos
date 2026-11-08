@@ -1,0 +1,26 @@
+[
+  {
+    "name": "fabric",
+    "version": "7.4.0",
+    "path": "web/SistemaDocumentos.Web/wwwroot/lib/fabric/fabric.min.js",
+    "sha256Lf": "d4e908b3b3654db92c08ff0f31aa6a72ba1ddeeeb43a93bc41c833e51fe37f58"
+  },
+  {
+    "name": "jspdf",
+    "version": "4.2.1",
+    "path": "web/SistemaDocumentos.Web/wwwroot/lib/jspdf/jspdf.umd.min.js",
+    "sha256Lf": "e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54"
+  },
+  {
+    "name": "quill",
+    "version": "2.0.3",
+    "path": "web/SistemaDocumentos.Web/wwwroot/lib/quill/quill.js",
+    "sha256Lf": "f6157c72ac9b3f51cdead426335688a027b12405d9d6a4daadd38a676b2d7ff2"
+  },
+  {
+    "name": "pdfjs-dist",
+    "version": "5.4.624",
+    "path": "backend/SistemaDocumentos.Api/RenderingAssets/pdfjs/pdf.mjs",
+    "sha256Lf": "e668546e4f396e7769e141b7b0d09aed91c84e1752c7642a2fe87f335dfab84f"
+  }
+]
