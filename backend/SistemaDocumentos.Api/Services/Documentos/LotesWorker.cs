@@ -52,7 +52,7 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
-                logger.LogError("Worker de lotes: {Tipo}. ReintentarÃ¡ consultar la cola persistida", ex.GetType().Name);
+                logger.LogError("Worker de lotes: {Tipo}. Reintentará consultar la cola persistida", ex.GetType().Name);
                 await Task.Delay(TimeSpan.FromSeconds(config.PollSeconds), ct);
             }
         }
@@ -62,7 +62,7 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
     {
         var now = DateTime.UtcNow;
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        // Una asignaciÃ³n por lote, round-robin. La BD arbitra entre instancias.
+        // Una asignación por lote, round-robin. La BD arbitra entre instancias.
         var lots = await db.Lotes.FromSqlInterpolated($@"SELECT l.* FROM Lote l WHERE l.Estado='Procesando'
             AND EXISTS (SELECT 1 FROM LoteDetalle d WHERE d.LoteId=l.Id AND d.DocumentoId IS NULL
             AND ((d.Estado='Pendiente' AND (d.ProximoIntentoEn IS NULL OR d.ProximoIntentoEn<={now}))
@@ -114,8 +114,8 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
         db.ChangeTracker.Clear(); LoteDetalle? locked = null;
         await documents.GeneratePreparedAsync(preparation, ct, async token =>
         {
-            // Lock de fila durante la transacciÃ³n oficial. Un lease vencido no permite
-            // robar una fila que otra instancia estÃ© confirmando.
+            // Lock de fila durante la transacción oficial. Un lease vencido no permite
+            // robar una fila que otra instancia esté confirmando.
             locked = await LockedRowAsync(db, claim, token); return locked.DocumentoId;
         }, document =>
         {
@@ -145,14 +145,14 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
         await using var scope = scopes.CreateAsyncScope(); scope.ServiceProvider.GetRequiredService<InstitutionAccessScope>().ForQueueMaintenance(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var row = (await db.LoteDetalles.FromSqlInterpolated($"SELECT * FROM LoteDetalle WHERE Id={claim.RowId} FOR UPDATE").ToListAsync(ct)).Single();
-        // Respuesta perdida despuÃ©s del commit: nunca convertir Ã©xito en error.
+        // Respuesta perdida después del commit: nunca convertir éxito en error.
         if (row.DocumentoId.HasValue || row.ProcesamientoToken != claim.Token) return;
         var retryable = ex is not PlantillasApiException error || error.StatusCode is 429 or 503 or 504;
         var lot = await db.Lotes.AsNoTracking().SingleAsync(x => x.Id == claim.LoteId, ct);
         row.Reintentable = retryable;
         row.Estado = lot.Estado == "Cancelado" ? "Cancelado" : retryable && row.Intentos < config.MaxAttempts ? "Pendiente" : "Fallido";
-        row.Error = retryable ? "Fallo temporal de procesamiento. El servidor reintenta de forma acotada; puedes reintentar despuÃ©s." :
-            ex is PlantillasApiException api ? api.Message[..Math.Min(api.Message.Length, 2000)] : "Error de configuraciÃ³n. Revisa la publicaciÃ³n y los permisos.";
+        row.Error = retryable ? "Fallo temporal de procesamiento. El servidor reintenta de forma acotada; puedes reintentar después." :
+            ex is PlantillasApiException api ? api.Message[..Math.Min(api.Message.Length, 2000)] : "Error de configuración. Revisa la publicación y los permisos.";
         row.ProximoIntentoEn = DateTime.UtcNow.AddSeconds(Math.Min(60, 5 * row.Intentos)); row.ProcesamientoToken = null; row.LeaseHasta = null;
         if (row.Estado is "Fallido" or "Cancelado") row.FinalizadoEn = DateTime.UtcNow;
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);

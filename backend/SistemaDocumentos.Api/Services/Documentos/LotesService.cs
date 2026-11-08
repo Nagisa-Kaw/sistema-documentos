@@ -20,7 +20,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
         var sheet = imports.Get(request.ImportacionId, await currentUser.GetCacheOwnerAsync(ct)).Hojas.FirstOrDefault(x => x.Nombre == request.Hoja)
             ?? throw PlantillasApiException.BadRequest("Selecciona una hoja del archivo cargado.");
         var publication = (await documents.GetPublicationsAsync(ct)).FirstOrDefault(x => x.Id == request.PublicacionPlantillaId)
-            ?? throw PlantillasApiException.BadRequest("Selecciona una publicaciÃ³n activa.");
+            ?? throw PlantillasApiException.BadRequest("Selecciona una publicación activa.");
         await documents.ValidatePreviewBindingsAsync(publication.Id, ct);
         return LoteValidator.Preview(sheet, publication, request.Mapeo);
     }
@@ -44,8 +44,8 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
             if (existing is null) throw;
             return await ExistingAsync(existing, user, hash, ct);
         }
-        if (preview.Validas == 0) throw PlantillasApiException.BadRequest("No hay filas vÃ¡lidas para generar.");
-        if (preview.Invalidas > 0 && !request.SoloValidas) throw PlantillasApiException.BadRequest("Corrige el archivo o confirma generar solo las filas vÃ¡lidas.");
+        if (preview.Validas == 0) throw PlantillasApiException.BadRequest("No hay filas válidas para generar.");
+        if (preview.Invalidas > 0 && !request.SoloValidas) throw PlantillasApiException.BadRequest("Corrige el archivo o confirma generar solo las filas válidas.");
         var input = imports.Get(request.Configuracion.ImportacionId, await currentUser.GetCacheOwnerAsync(ct));
         var lot = new Lote
         {
@@ -73,7 +73,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
     private async Task<LoteDto> ExistingAsync(Lote lot, string user, string hash, CancellationToken ct)
     {
         if (lot.CreadoPorUsuarioId != user) throw PlantillasApiException.NotFound("El lote no existe.");
-        if (lot.SolicitudHash != hash) throw PlantillasApiException.Conflict("Ese identificador ya fue usado con otra configuraciÃ³n.");
+        if (lot.SolicitudHash != hash) throw PlantillasApiException.Conflict("Ese identificador ya fue usado con otra configuración.");
         return await GetAsync(lot.Id, ct);
     }
 
@@ -126,7 +126,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
         switch (action)
         {
             case "iniciar": case "reanudar":
-                if (lot.Estado is not ("Preparado" or "Pausado" or "Procesando")) throw PlantillasApiException.Conflict("El lote ya terminÃ³; usa Reintentar para errores recuperables.");
+                if (lot.Estado is not ("Preparado" or "Pausado" or "Procesando")) throw PlantillasApiException.Conflict("El lote ya terminó; usa Reintentar para errores recuperables.");
                 if (lot.Estado != "Procesando") { lot.Estado = "Procesando"; lot.IniciadoEn ??= now; lot.FinalizadoEn = null; Audit(lot, action == "iniciar" ? "LoteIniciado" : "LoteReanudado"); }
                 break;
             case "pausar":
@@ -134,7 +134,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
                 if (lot.Estado != "Pausado") { lot.Estado = "Pausado"; Audit(lot, "LotePausado"); }
                 break;
             case "cancelar":
-                if (lot.Estado is not ("Preparado" or "Procesando" or "Pausado" or "Cancelado")) throw PlantillasApiException.Conflict("El lote ya terminÃ³.");
+                if (lot.Estado is not ("Preparado" or "Procesando" or "Pausado" or "Cancelado")) throw PlantillasApiException.Conflict("El lote ya terminó.");
                 if (lot.Estado != "Cancelado") { lot.Estado = "Cancelado"; lot.FinalizadoEn = now; Audit(lot, "LoteCancelado"); }
                 await db.LoteDetalles.Where(x => x.LoteId == id && x.DocumentoId == null && (x.Estado == "Pendiente" || (x.Estado == "Procesando" && x.LeaseHasta <= now)))
                     .ExecuteUpdateAsync(set => set.SetProperty(x => x.Estado, "Cancelado").SetProperty(x => x.FinalizadoEn, now).SetProperty(x => x.ProcesamientoToken, (Guid?)null).SetProperty(x => x.LeaseHasta, (DateTime?)null), ct);
@@ -145,7 +145,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
                     .ExecuteUpdateAsync(set => set.SetProperty(x => x.Estado, "Pendiente").SetProperty(x => x.Error, (string?)null).SetProperty(x => x.ProximoIntentoEn, (DateTime?)null), ct);
                 if (changed == 0) throw PlantillasApiException.Conflict("No hay errores reintentables.");
                 lot.Estado = "Procesando"; lot.FinalizadoEn = null; Audit(lot, "LoteReintentado"); break;
-            default: throw PlantillasApiException.BadRequest("AcciÃ³n de lote desconocida.");
+            default: throw PlantillasApiException.BadRequest("Acción de lote desconocida.");
         }
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return await GetAsync(id, ct);
     }

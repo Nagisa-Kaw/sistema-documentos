@@ -20,7 +20,7 @@ public sealed class UsuariosService(ApplicationDbContext db, UserManager<Applica
     private readonly IDataProtector protector = protection.CreateProtector("SistemaDocumentos.Usuarios.Version.v1");
     public async Task<PaginaDto<UsuarioAdministrativoDto>> ListAsync(string? buscar, string? rol, bool? activo, int pagina, int tamano, CancellationToken ct)
     {
-        if (pagina < 1 || pagina > 100000 || tamano is not (25 or 50 or 100) || buscar?.Length > 120) throw PlantillasApiException.BadRequest("PaginaciÃ³n o bÃºsqueda invÃ¡lida.");
+        if (pagina < 1 || pagina > 100000 || tamano is not (25 or 50 or 100) || buscar?.Length > 120) throw PlantillasApiException.BadRequest("Paginación o búsqueda inválida.");
         var query = db.Users.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(buscar)) query = query.Where(x => x.Email != null && x.Email.Contains(buscar.Trim()));
         if (activo.HasValue) query = query.Where(x => x.Activo == activo);
@@ -34,7 +34,7 @@ public sealed class UsuariosService(ApplicationDbContext db, UserManager<Applica
             x.Versiones.OrderByDescending(v=>v.Numero).Select(v=>v.Nombre).FirstOrDefault() ?? "Institución sin versión",x.Activa)).ToListAsync(ct);
     public async Task<UsuarioAdministrativoDto> GetAsync(string id, CancellationToken ct) => await MapAsync(await FindAsync(id, ct));
     private async Task<ApplicationUser> FindAsync(string id, CancellationToken ct) => await db.Users.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw PlantillasApiException.NotFound("La cuenta no existe.");
-    private async Task<UsuarioAdministrativoDto> MapAsync(ApplicationUser u) => new(u.Id, u.Email ?? u.UserName ?? "Cuenta tÃ©cnica",
+    private async Task<UsuarioAdministrativoDto> MapAsync(ApplicationUser u) => new(u.Id, u.Email ?? u.UserName ?? "Cuenta técnica",
         (await manager.GetRolesAsync(u)).ToArray(), u.Activo, u.DebeCambiarPassword, u.CreadoEnUtc, u.UltimoAccesoUtc,
         u.LockoutEnd > DateTimeOffset.UtcNow ? u.LockoutEnd : null, u.Id == PlantillasSeed.IntegrationUserId,
         protector.Protect(u.Id + "|" + u.ConcurrencyStamp), u.InstitucionId, u.AccesoGlobalInstitucional);
@@ -42,25 +42,25 @@ public sealed class UsuariosService(ApplicationDbContext db, UserManager<Applica
     internal static void Check(IdentityResult result)
     {
         if (result.Succeeded) return;
-        if (result.Errors.Any(x => x.Code is "ConcurrencyFailure" or "DuplicateUserName" or "DuplicateEmail")) throw PlantillasApiException.Conflict("La cuenta cambiÃ³ o el correo ya estÃ¡ registrado. Recarga antes de continuar.");
-        // No devolver mensajes que puedan contener datos enviados ni contraseÃ±as.
-        throw PlantillasApiException.BadRequest("No se pudo completar el cambio. Revisa los datos; la contraseÃ±a requiere 12 caracteres, mayÃºscula, minÃºscula, nÃºmero y sÃ­mbolo.");
+        if (result.Errors.Any(x => x.Code is "ConcurrencyFailure" or "DuplicateUserName" or "DuplicateEmail")) throw PlantillasApiException.Conflict("La cuenta cambió o el correo ya está registrado. Recarga antes de continuar.");
+        // No devolver mensajes que puedan contener datos enviados ni contraseñas.
+        throw PlantillasApiException.BadRequest("No se pudo completar el cambio. Revisa los datos; la contraseña requiere 12 caracteres, mayúscula, minúscula, número y símbolo.");
     }
     private async Task<string> AdministratorAsync(CancellationToken ct)
     {
         var principal = http.HttpContext!.User;
         var actor = await FindAsync(principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", ct);
         if (!actor.AccesoGlobalInstitucional || !actor.Activo || actor.DebeCambiarPassword || actor.SecurityStamp != principal.FindFirstValue("AspNet.Identity.SecurityStamp") || !await manager.IsInRoleAsync(actor, DocumentAuthorization.Administrador))
-            throw PlantillasApiException.Unauthorized("Inicia sesiÃ³n nuevamente.");
+            throw PlantillasApiException.Unauthorized("Inicia sesión nuevamente.");
         return actor.Id;
     }
     private void Version(ApplicationUser u, string version)
     {
-        if (u.Id == PlantillasSeed.IntegrationUserId) throw PlantillasApiException.Conflict("La cuenta tÃ©cnica histÃ³rica no admite administraciÃ³n de acceso.");
-        string value; try { value = protector.Unprotect(version); } catch (CryptographicException) { throw PlantillasApiException.Conflict("VersiÃ³n invÃ¡lida; recarga la cuenta."); }
-        if (value != u.Id + "|" + u.ConcurrencyStamp) throw PlantillasApiException.Conflict("La cuenta cambiÃ³. Recarga sus datos antes de guardar.");
+        if (u.Id == PlantillasSeed.IntegrationUserId) throw PlantillasApiException.Conflict("La cuenta técnica histórica no admite administración de acceso.");
+        string value; try { value = protector.Unprotect(version); } catch (CryptographicException) { throw PlantillasApiException.Conflict("Versión inválida; recarga la cuenta."); }
+        if (value != u.Id + "|" + u.ConcurrencyStamp) throw PlantillasApiException.Conflict("La cuenta cambió. Recarga sus datos antes de guardar.");
     }
-    private static void Confirm(bool confirmed) { if (!confirmed) throw PlantillasApiException.BadRequest("Confirma explÃ­citamente la operaciÃ³n."); }
+    private static void Confirm(bool confirmed) { if (!confirmed) throw PlantillasApiException.BadRequest("Confirma explícitamente la operación."); }
     private async Task ProtectLastAsync(ApplicationUser user, bool removesAdmin, CancellationToken ct)
     {
         if (!removesAdmin || !user.Activo || !user.AccesoGlobalInstitucional || !await manager.IsInRoleAsync(user, DocumentAuthorization.Administrador)) return;
@@ -69,7 +69,7 @@ public sealed class UsuariosService(ApplicationDbContext db, UserManager<Applica
                             join r in db.Roles on ur.RoleId equals r.Id
                             where u.Activo && u.AccesoGlobalInstitucional && r.Name == DocumentAuthorization.Administrador
                             select u.Id).Distinct().CountAsync(ct);
-        if (admins <= 1) throw PlantillasApiException.Conflict("No puedes desactivar ni quitar el rol al Ãºltimo Administrador global autorizado activo.");
+        if (admins <= 1) throw PlantillasApiException.Conflict("No puedes desactivar ni quitar el rol al último Administrador global autorizado activo.");
     }
     internal void Audit(string? actor, string action, string? target, string result = "Correcto", string? detail = null) => db.Bitacoras.Add(new Bitacora
     {
@@ -94,7 +94,7 @@ public sealed class UsuariosService(ApplicationDbContext db, UserManager<Applica
         var actor = await AdministratorAsync(ct); ValidateRole(r.Rol);
         await ValidateInstitutionGrantAsync(r.InstitucionId, r.AccesoGlobalInstitucional, r.Rol == DocumentAuthorization.Administrador, ct);
         if(r.AccesoGlobalInstitucional) Confirm(r.ConfirmarAccesoGlobal);
-        var email = r.Email.Trim(); if (await manager.FindByEmailAsync(email) != null) throw PlantillasApiException.Conflict("El correo ya estÃ¡ registrado.");
+        var email = r.Email.Trim(); if (await manager.FindByEmailAsync(email) != null) throw PlantillasApiException.Conflict("El correo ya está registrado.");
         var password = Temporary(); var user = new ApplicationUser { Email = email, UserName = email, EmailConfirmed = false, Activo = r.Activo, DebeCambiarPassword = true, CreadoEnUtc = DateTime.UtcNow, InstitucionId = r.InstitucionId, AccesoGlobalInstitucional = r.AccesoGlobalInstitucional };
         Check(await manager.CreateAsync(user, password)); Check(await manager.AddToRoleAsync(user, r.Rol));
         Audit(actor, "UsuarioCreado", user.Id, detail: "Cuenta creada con cambio obligatorio y rol " + r.Rol);
@@ -116,7 +116,7 @@ public sealed class UsuariosService(ApplicationDbContext db, UserManager<Applica
     }, ct);
     public Task<AccesoTemporalDto> ResetAsync(string id, RestablecerUsuarioRequest r, CancellationToken ct) => writes.RunAsync(async () =>
     {
-        var actor = await AdministratorAsync(ct); Confirm(r.Confirmado); if (actor == id) throw PlantillasApiException.Conflict("Para tu propia cuenta utiliza Cambiar contraseÃ±a.");
+        var actor = await AdministratorAsync(ct); Confirm(r.Confirmado); if (actor == id) throw PlantillasApiException.Conflict("Para tu propia cuenta utiliza Cambiar contraseña.");
         var user = await FindAsync(id, ct); Version(user, r.Version); var password = Temporary(); var token = await manager.GeneratePasswordResetTokenAsync(user);
         Check(await manager.ResetPasswordAsync(user, token, password)); user.DebeCambiarPassword = true;
         Check(await manager.SetLockoutEndDateAsync(user, null)); Check(await manager.ResetAccessFailedCountAsync(user)); Check(await manager.UpdateSecurityStampAsync(user));

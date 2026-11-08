@@ -18,7 +18,7 @@ var builder = WebApplication.CreateBuilder(args.Where(x => x is not "--sd-migrat
 ExternalHosting.Configure(builder, "SistemaDocumentos.Api");
 SistemaDocumentos.Api.Services.Rendering.RenderingSetup.AddDocumentRendering(builder);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
-// Las rutas de validaciÃ³n contienen tokens: no registrarlas en el log HTTP de Information.
+// Las rutas de validación contienen tokens: no registrarlas en el log HTTP de Information.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Routing.EndpointMiddleware", LogLevel.Warning);
 
@@ -30,7 +30,7 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
     options.InvalidModelStateResponseFactory = context => new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(
         new Microsoft.AspNetCore.Mvc.ProblemDetails
         {
-            Status = 400, Title = "Solicitud invÃ¡lida", Detail = "La solicitud no cumple el contrato del endpoint.",
+            Status = 400, Title = "Solicitud inválida", Detail = "La solicitud no cumple el contrato del endpoint.",
             Extensions = { ["correlationId"] = context.HttpContext.TraceIdentifier }
         });
 });
@@ -140,7 +140,7 @@ builder.Services.AddScoped<PlantillaEvolutionService>();
 builder.Services.AddScoped<DocumentosService>();
 builder.Services.AddScoped<DocumentoOperationStore>();
 builder.Services.AddOptions<ConsultaDocumentalOptions>().Bind(builder.Configuration.GetSection("ConsultaDocumental"))
-    .ValidateDataAnnotations().Validate(x => new[] { x.Nombre, x.Curso, x.Evento, x.TiposConstancia }.All(a => a.All(s => !string.IsNullOrWhiteSpace(s) && s.Length <= 80)), "Aliases/cÃ³digos documentales invÃ¡lidos").ValidateOnStart();
+    .ValidateDataAnnotations().Validate(x => new[] { x.Nombre, x.Curso, x.Evento, x.TiposConstancia }.All(a => a.All(s => !string.IsNullOrWhiteSpace(s) && s.Length <= 80)), "Aliases/códigos documentales inválidos").ValidateOnStart();
 builder.Services.AddScoped<ConsultaDocumentalService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddOptions<SistemaDocumentos.Api.Services.Exportaciones.ExportOptions>().Bind(builder.Configuration.GetSection("Exportaciones")).ValidateDataAnnotations().ValidateOnStart();
@@ -212,7 +212,7 @@ app.Use(async (context, next) =>
         context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() == null)
     {
         context.Response.StatusCode = 403;
-        await context.Response.WriteAsJsonAsync(new { code = "password_change_required", detail = "Debes cambiar tu contraseÃ±a antes de continuar." }); return;
+        await context.Response.WriteAsJsonAsync(new { code = "password_change_required", detail = "Debes cambiar tu contraseña antes de continuar." }); return;
     }
     await next(context);
 });
