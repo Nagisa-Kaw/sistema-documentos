@@ -160,6 +160,9 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("varchar(255)");
 
+                    b.Property<bool>("AccesoGlobalInstitucional")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
@@ -184,6 +187,9 @@ namespace SistemaDocumentos.Api.Data.Migrations
 
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<long?>("InstitucionId")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("tinyint(1)");
@@ -223,6 +229,8 @@ namespace SistemaDocumentos.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("InstitucionId");
+
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 
@@ -236,6 +244,7 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         new
                         {
                             Id = "plantillas-integration-system",
+                            AccesoGlobalInstitucional = false,
                             AccessFailedCount = 0,
                             Activo = false,
                             ConcurrencyStamp = "plantillas-integration-concurrency-stamp",
@@ -271,6 +280,9 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<long?>("InstitucionId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("PublicacionPlantillaId")
                         .HasColumnType("bigint");
 
@@ -279,6 +291,8 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.HasIndex("CreadoEn");
 
                     b.HasIndex("CreadoPorUsuarioId");
+
+                    b.HasIndex("InstitucionId");
 
                     b.HasIndex("PublicacionPlantillaId");
 
@@ -355,6 +369,54 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_Historial_Transicion", "`EstadoAnterior` = 'Vigente' AND `EstadoNuevo` IN ('Cancelado','Revocado')");
                         });
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.DocumentoOperacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long?>("DocumentoId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime>("ExpiraEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Huella")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<long?>("InstitucionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PreparacionProtegida")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentoId")
+                        .IsUnique();
+
+                    b.HasIndex("InstitucionId");
+
+                    b.HasIndex("UsuarioId", "Estado");
+
+                    b.ToTable("DocumentoOperacion", (string)null);
                 });
 
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.DocumentoRelacion", b =>
@@ -1492,6 +1554,14 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.ApplicationUser", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.Documento", b =>
                 {
                     b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "CreadoPorUsuario")
@@ -1499,6 +1569,11 @@ namespace SistemaDocumentos.Api.Data.Migrations
                         .HasForeignKey("CreadoPorUsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("SistemaDocumentos.Api.Models.Plantillas.PublicacionPlantilla", "PublicacionPlantilla")
                         .WithMany()
@@ -1541,6 +1616,29 @@ namespace SistemaDocumentos.Api.Data.Migrations
                     b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Documento")
                         .WithMany()
                         .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Documento");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("SistemaDocumentos.Api.Models.Documentos.DocumentoOperacion", b =>
+                {
+                    b.HasOne("SistemaDocumentos.Api.Models.Documentos.Documento", "Documento")
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SistemaDocumentos.Api.Models.Plantillas.Institucion", null)
+                        .WithMany()
+                        .HasForeignKey("InstitucionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SistemaDocumentos.Api.Models.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

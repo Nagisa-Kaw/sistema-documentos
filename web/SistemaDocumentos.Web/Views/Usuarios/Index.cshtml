@@ -18,6 +18,8 @@
     <div class="modal-body"><p>El servidor generará una contraseña temporal. Se mostrará una sola vez y deberá cambiarse al iniciar sesión.</p>
         <div class="mb-3"><label for="userEmail" class="form-label">Correo</label><input id="userEmail" class="form-control" type="email" maxlength="254" autocomplete="off" required></div>
         <div class="mb-3"><label for="userRole" class="form-label">Rol principal</label><select id="userRole" class="form-select" required></select></div>
+        <div class="mb-3"><label for="userInstitution" class="form-label">Institución</label><select id="userInstitution" class="form-select"></select><div class="form-text">Una sola institución. Sin asignación, la cuenta no puede consultar ni emitir documentos.</div></div>
+        <div class="form-check mb-3"><input id="userGlobal" type="checkbox" class="form-check-input"><label for="userGlobal" class="form-check-label">Autorizo explícitamente acceso global (requiere Administrador).</label></div>
         <div class="form-check"><input id="userActive" type="checkbox" class="form-check-input" checked><label for="userActive" class="form-check-label">Cuenta activa</label></div>
         <div id="userCreateError" class="text-danger mt-3" role="alert"></div>
     </div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button id="userCreateSave" class="btn btn-primary" type="submit">Crear cuenta</button></div>
@@ -26,8 +28,11 @@
     <div class="modal-header"><h5 id="userDetailTitle">Detalle de cuenta</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
     <div class="modal-body"><div id="userDetail"></div><div id="userActions">
         <label for="userEditRole" class="form-label">Rol principal</label><select id="userEditRole" class="form-select mb-3"></select>
+        <label for="userEditInstitution" class="form-label">Institución única</label><select id="userEditInstitution" class="form-select mb-3"></select>
+        <div class="form-check mb-3"><input id="userEditGlobal" type="checkbox" class="form-check-input"><label for="userEditGlobal" class="form-check-label">Acceso administrativo global autorizado explícitamente</label></div>
+        <p class="small">Sin institución ni autorización global se deniega el acceso documental. Este cambio no clasifica documentos históricos.</p>
         <div class="form-check mb-3"><input id="userConfirmed" type="checkbox" class="form-check-input"><label for="userConfirmed" class="form-check-label">Confirmo el cambio y la invalidación de las sesiones existentes. Si modifico mis permisos puedo perder acceso.</label></div>
-        <div class="d-flex flex-wrap gap-2"><button id="userSaveRole" class="btn btn-outline-primary" type="button">Cambiar rol</button><button id="userToggle" class="btn btn-outline-secondary" type="button">Cambiar estado</button><button id="userReset" class="btn btn-outline-danger" type="button">Restablecer acceso</button></div>
+        <div class="d-flex flex-wrap gap-2"><button id="userSaveInstitution" class="btn btn-outline-primary" type="button">Guardar acceso institucional</button><button id="userSaveRole" class="btn btn-outline-primary" type="button">Cambiar rol</button><button id="userToggle" class="btn btn-outline-secondary" type="button">Cambiar estado</button><button id="userReset" class="btn btn-outline-danger" type="button">Restablecer acceso</button></div>
     </div><div id="userDetailError" class="text-danger mt-3" role="alert"></div><h6 class="mt-4">Actividad administrativa reciente</h6><div id="userHistory"></div><a id="userAuditLink" asp-controller="Auditoria" asp-action="Index">Ver historial en Auditoría</a></div>
 </div></div></div>
 <div class="modal fade" id="userSecretModal" tabindex="-1" aria-labelledby="userSecretTitle" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">

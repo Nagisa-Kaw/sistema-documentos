@@ -1,3 +1,5 @@
+> Actualización de estado (8 noviembre 2026): la autorización posterior del usuario permitió implementar y probar la recuperación persistente. Consulta [RECUPERACION-EMISION-1.0.md](RECUPERACION-EMISION-1.0.md). El texto siguiente se conserva como propuesta histórica y no describe el estado actual.
+
 # Propuesta: reconciliación e idempotencia persistente de emisión
 
 Estado: **documentada, sin autorización de implementación**. No forma parte del código aplicado en el lote 1 del 15 de octubre de 2026. No se crearon tablas, migraciones, endpoints ni se modificaron los contratos API.

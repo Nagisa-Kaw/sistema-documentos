@@ -22,7 +22,7 @@ public sealed class ValidacionDocumentosService(ApplicationDbContext dbContext)
         var formatoValido = valor.Length == largoEsperado && valor.All(Uri.IsHexDigit);
 
         var emision = formatoValido
-            ? await dbContext.EmisionesDocumento.AsNoTracking()
+            ? await dbContext.EmisionesDocumento.IgnoreQueryFilters().AsNoTracking()
                 .Where(x => porToken ? x.TokenQr == valor : x.CodigoValidacion == valor)
                 .Select(x => new
                 {
@@ -32,7 +32,7 @@ public sealed class ValidacionDocumentosService(ApplicationDbContext dbContext)
                     x.VenceEl,
                     x.Documento.Estado,
                     TipoDocumento = x.Documento.PublicacionPlantilla.TipoDocumentoVersion.Nombre,
-                    Institucion = x.Documento.PublicacionPlantilla.PlantillaVersion.InstitucionVersion.Nombre
+                    Institucion = x.Documento.InstitucionId == null ? "Pendiente de clasificación" : x.Documento.PublicacionPlantilla.PlantillaVersion.InstitucionVersion.Nombre
                 })
                 .SingleOrDefaultAsync(cancellationToken)
             : null;
@@ -58,7 +58,7 @@ public sealed class ValidacionDocumentosService(ApplicationDbContext dbContext)
         }
 
         var changedAt = resultado is ResultadoValidacion.Cancelado or ResultadoValidacion.Revocado
-            ? await dbContext.DocumentoEstadosHistorial.Where(x => x.DocumentoId == emision.DocumentoId).Select(x => (DateTime?)x.CambiadoEn).SingleOrDefaultAsync(cancellationToken)
+            ? await dbContext.DocumentoEstadosHistorial.IgnoreQueryFilters().Where(x => x.DocumentoId == emision.DocumentoId).Select(x => (DateTime?)x.CambiadoEn).SingleOrDefaultAsync(cancellationToken)
             : null;
         return new ValidacionDocumentoDto(
             resultado == ResultadoValidacion.Valido,

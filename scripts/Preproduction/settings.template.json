@@ -1,0 +1,31 @@
+{
+  "description": "Plantilla sin secretos; NO activar sin sustituir marcadores y separar API/Web",
+  "api": {
+    "AllowedHosts": "api.preprod.example.invalid",
+    "ConnectionStrings:DefaultConnection": "SET_VIA_SECRET_PROVIDER",
+    "Storage:RootPath": "SET_EXTERNAL_PRIVATE_STORAGE_DIRECTORY",
+    "DataProtection:KeysPath": "SET_EXTERNAL_PRIVATE_KEYS_DIRECTORY",
+    "DataProtection:ProtectionMode": "Dpapi",
+    "Documentos:PublicBaseUrl": "https://docs.preprod.example.invalid",
+    "Cors:AllowedOrigins:0": "https://docs.preprod.example.invalid",
+    "Plantillas:AllowIntegrationUserFallback": "false",
+    "Lotes:WorkerEnabled": "false",
+    "Rendering:ExecutablePath": "SET_VERIFIED_OFFICIAL_CHROMIUM_PATH",
+    "Operations:ServiceName": "SistemaDocs-Preproduction.Api",
+    "Operations:LogDirectory": "SET_EXTERNAL_PRIVATE_API_LOG_DIRECTORY",
+    "Kestrel:Endpoints:Https:Url": "https://127.0.0.1:17461",
+    "Kestrel:Endpoints:Https:Certificate:Path": "SET_EXTERNAL_PRIVATE_SERVER_CERTIFICATE_PFX",
+    "Kestrel:Endpoints:Https:Certificate:Password": "SET_VIA_SECRET_PROVIDER"
+  },
+  "web": {
+    "AllowedHosts": "docs.preprod.example.invalid",
+    "Api:BaseUrl": "https://api.preprod.example.invalid",
+    "DataProtection:KeysPath": "SET_SAME_ENVIRONMENT_KEYS_DIRECTORY",
+    "DataProtection:ProtectionMode": "Dpapi",
+    "Operations:ServiceName": "SistemaDocs-Preproduction.Web",
+    "Operations:LogDirectory": "SET_EXTERNAL_PRIVATE_WEB_LOG_DIRECTORY",
+    "Kestrel:Endpoints:Https:Url": "https://127.0.0.1:17462",
+    "Kestrel:Endpoints:Https:Certificate:Path": "SET_EXTERNAL_PRIVATE_SERVER_CERTIFICATE_PFX",
+    "Kestrel:Endpoints:Https:Certificate:Password": "SET_VIA_SECRET_PROVIDER"
+  }
+}

@@ -39,6 +39,12 @@ public sealed class DocumentosController(DocumentosService service, ConsultaDocu
         return CreatedAtAction(nameof(GetById), new { id = document.Id }, document);
     }
 
+    [HttpPost("operaciones/{id:guid}/reconciliar")]
+    [Authorize(Policy = DocumentAuthorization.CanIssueDocuments)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<DocumentoOperacionDto>> Reconcile(Guid id, CancellationToken ct) =>
+        Ok(await service.ReconcileAsync(id, ct));
+
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<DocumentoDto>>> GetAll(
         [FromQuery] string? buscar,

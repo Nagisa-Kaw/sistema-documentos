@@ -6,7 +6,8 @@ using SistemaDocumentos.Api.Models.Documentos;
 
 namespace SistemaDocumentos.Api.Services.Documentos;
 
-public sealed class DashboardService(ApplicationDbContext db, ConsultaDocumentalService search, IOptions<ConsultaDocumentalOptions> options)
+public sealed class DashboardService(ApplicationDbContext db, ConsultaDocumentalService search, IOptions<ConsultaDocumentalOptions> options,
+    SistemaDocumentos.Api.Security.InstitutionAccessScope? institutionAccess = null)
 {
     private static async Task<IReadOnlyList<EstadisticaGrupoDto>> TopAsync(IQueryable<EstadisticaGrupoDto> q, CancellationToken ct)
     {
@@ -51,7 +52,7 @@ public sealed class DashboardService(ApplicationDbContext db, ConsultaDocumental
         var last = await search.Project(q.OrderByDescending(x => x.Emision.EmitidoEn).ThenByDescending(x => x.Id).Take(5)).ToListAsync(ct);
         await search.CompleteAsync(last, ct, now);
         List<ActividadDashboardDto> activity;
-        if (admin)
+        if (admin && (institutionAccess == null || institutionAccess.Global))
         {
             var logs = db.Bitacoras.AsNoTracking().AsQueryable();
             if (f.Anio.HasValue) logs = logs.Where(x => x.CreadoEn.Year == f.Anio);

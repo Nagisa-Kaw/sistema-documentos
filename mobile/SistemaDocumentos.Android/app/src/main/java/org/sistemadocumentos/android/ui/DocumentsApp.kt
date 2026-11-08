@@ -248,6 +248,7 @@ fun DocumentsApp(vm: DocumentsViewModel) {
                 Text(if (emissionStatus == EmissionStatus.SENDING) "Esperando confirmación del servidor." else
                     "La operación anterior puede haberse completado. No se puede preparar ni emitir otro documento hasta revisarla.")
                 Text("El bloqueo se conserva al cerrar sesión y al reiniciar la aplicación. Puedes consultar documentos y solicitar la revisión de la emisión anterior.")
+                Action("Consultar emisión pendiente", !state.busy && emissionStatus == EmissionStatus.UNRESOLVED) { vm.recoverEmission() }
             }
         }
         return
@@ -274,7 +275,7 @@ fun DocumentsApp(vm: DocumentsViewModel) {
             }
         }
     }
-    if (confirm) Confirm("Emitir documento", "Esta acción crea un documento real. Si no se confirma el resultado, la emisión quedará bloqueada para revisión. Un timeout no iniciará un reintento ni preparará otro documento.", { confirm = false }) { confirm = false; vm.issue() }
+    if (confirm) Confirm("Emitir documento", "Esta acción crea un documento real. Si se interrumpe, la app consultará al servidor para recuperar esta operación sin preparar otro documento.", { confirm = false }) { confirm = false; vm.issue() }
 }
 
 @Composable private fun LotsScreen(vm: DocumentsViewModel, state: MobileState) {

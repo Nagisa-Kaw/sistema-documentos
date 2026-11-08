@@ -50,7 +50,9 @@ object QaIsolationGate {
             require(uri.scheme == "https" && uri.host in listOf("localhost", "127.0.0.1") && uri.port in 17000..17999 &&
                 uri.rawPath == "/" && uri.rawQuery == null && uri.rawFragment == null && uri.rawUserInfo == null)
             require(proof["version"].asInt == 1 && proof["syntheticData"].asBoolean && proof["protectedDatabasesDenied"].asBoolean)
-            require(proof["database"].asString.matches(Regex("sistemadocs_audit_qa_[0-9]{8}")) && proof["mysqlPort"].asInt in 33000..33999)
+            // Two explicit synthetic QA families. UUID, process/config/path hashes,
+            // signed proof, certificate pin and readiness remain mandatory.
+            require(proof["database"].asString.matches(Regex("sistemadocs_(audit|v1)_qa_[0-9]{8}")) && proof["mysqlPort"].asInt in 33000..33999)
             require(proof["serverUuid"].asString.matches(Regex("[a-f0-9-]{36}")))
             for (field in listOf("storageRootSHA256", "keysRootSHA256", "configSHA256", "serverCertSHA256", "apkSHA256"))
                 require(proof[field].asString.matches(Regex("[A-F0-9]{64}")))
@@ -64,7 +66,7 @@ object QaIsolationGate {
             when (proof["phase"].asString) {
                 "bootstrap" -> {
                     require(storedOrigin.isBlank())
-                    require(listOf("session.enc", "qa.enc", "emission-unresolved.lock").none { File(context.noBackupFilesDir, it).exists() })
+                    require(listOf("session.enc", "qa.enc", "emission-unresolved.lock", "emission-pending.enc").none { File(context.noBackupFilesDir, it).exists() })
                 }
                 "functional" -> {
                     require(hash(File(context.noBackupFilesDir, "qa-public.der").readBytes()) == proof["fixturePublicKeySHA256"].asString)

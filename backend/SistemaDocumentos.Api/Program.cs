@@ -14,11 +14,11 @@ using SistemaDocumentos.Api.Services.Usuarios;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 
-var builder = WebApplication.CreateBuilder(args.Where(x => x is not "--sd-migrate" and not "--sd-bootstrap-admin").ToArray());
+var builder = WebApplication.CreateBuilder(args.Where(x => x is not "--sd-migrate" and not "--sd-bootstrap-admin" and not "--sd-authorize-global-admin" and not "--confirm-global-access").ToArray());
 ExternalHosting.Configure(builder, "SistemaDocumentos.Api");
 SistemaDocumentos.Api.Services.Rendering.RenderingSetup.AddDocumentRendering(builder);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
-// Las rutas de validación contienen tokens: no registrarlas en el log HTTP de Information.
+// Las rutas de validaciÃ³n contienen tokens: no registrarlas en el log HTTP de Information.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Routing.EndpointMiddleware", LogLevel.Warning);
 
@@ -30,7 +30,7 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
     options.InvalidModelStateResponseFactory = context => new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(
         new Microsoft.AspNetCore.Mvc.ProblemDetails
         {
-            Status = 400, Title = "Solicitud inválida", Detail = "La solicitud no cumple el contrato del endpoint.",
+            Status = 400, Title = "Solicitud invÃ¡lida", Detail = "La solicitud no cumple el contrato del endpoint.",
             Extensions = { ["correlationId"] = context.HttpContext.TraceIdentifier }
         });
 });
@@ -104,14 +104,14 @@ builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.Applic
 builder.Services.AddAuthorization(options =>
 {
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
-    options.AddPolicy(DocumentAuthorization.CanManageUsers, policy => policy.RequireRole(DocumentAuthorization.Administrador));
-    options.AddPolicy(DocumentAuthorization.CanViewAudit, policy => policy.RequireRole(DocumentAuthorization.Administrador));
+    options.AddPolicy(DocumentAuthorization.CanManageUsers, policy => policy.RequireRole(DocumentAuthorization.Administrador).AddRequirements(new GlobalInstitutionAdministrator()));
+    options.AddPolicy(DocumentAuthorization.CanViewAudit, policy => policy.RequireRole(DocumentAuthorization.Administrador).AddRequirements(new GlobalInstitutionAdministrator()));
     options.AddPolicy(DocumentAuthorization.CanManageDocumentStatus, policy => policy.RequireRole(DocumentAuthorization.Administrador));
-    options.AddPolicy(DocumentAuthorization.CanManageCatalogs, policy => policy.RequireRole(DocumentAuthorization.Administrador));
+    options.AddPolicy(DocumentAuthorization.CanManageCatalogs, policy => policy.RequireRole(DocumentAuthorization.Administrador).AddRequirements(new GlobalInstitutionAdministrator()));
     options.AddPolicy(DocumentAuthorization.CanManageSigners, policy => policy.RequireRole(DocumentAuthorization.Administrador));
     options.AddPolicy(DocumentAuthorization.CanSelectSigners, policy => policy.RequireRole(DocumentAuthorization.Administrador, DocumentAuthorization.Disenador, DocumentAuthorization.Emisor));
     options.AddPolicy(DocumentAuthorization.AdminOnly,
-        policy => policy.RequireRole(DocumentAuthorization.Administrador));
+        policy => policy.RequireRole(DocumentAuthorization.Administrador).AddRequirements(new GlobalInstitutionAdministrator()));
     options.AddPolicy(DocumentAuthorization.CanManageTemplates,
         policy => policy.RequireRole(DocumentAuthorization.Administrador, DocumentAuthorization.Disenador));
     options.AddPolicy(DocumentAuthorization.CanViewTemplates,
@@ -126,6 +126,8 @@ builder.Services.AddAuthorization(options =>
 builder.Services.Configure<PlantillasOptions>(builder.Configuration.GetSection(PlantillasOptions.SectionName));
 builder.Services.Configure<DocumentosOptions>(builder.Configuration.GetSection(DocumentosOptions.SectionName));
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<InstitutionAccessScope>();
+builder.Services.AddScoped<IAuthorizationHandler, GlobalInstitutionAdministratorHandler>();
 builder.Services.AddScoped<CurrentUserAccessor>();
 builder.Services.AddScoped<LoteExecutionActor>();
 builder.Services.AddOptions<LotesOptions>().Bind(builder.Configuration.GetSection("Lotes")).ValidateDataAnnotations().ValidateOnStart();
@@ -136,8 +138,9 @@ builder.Services.AddScoped<AuditoriaService>();
 builder.Services.AddScoped<PlantillasService>();
 builder.Services.AddScoped<PlantillaEvolutionService>();
 builder.Services.AddScoped<DocumentosService>();
+builder.Services.AddScoped<DocumentoOperationStore>();
 builder.Services.AddOptions<ConsultaDocumentalOptions>().Bind(builder.Configuration.GetSection("ConsultaDocumental"))
-    .ValidateDataAnnotations().Validate(x => new[] { x.Nombre, x.Curso, x.Evento, x.TiposConstancia }.All(a => a.All(s => !string.IsNullOrWhiteSpace(s) && s.Length <= 80)), "Aliases/códigos documentales inválidos").ValidateOnStart();
+    .ValidateDataAnnotations().Validate(x => new[] { x.Nombre, x.Curso, x.Evento, x.TiposConstancia }.All(a => a.All(s => !string.IsNullOrWhiteSpace(s) && s.Length <= 80)), "Aliases/cÃ³digos documentales invÃ¡lidos").ValidateOnStart();
 builder.Services.AddScoped<ConsultaDocumentalService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddOptions<SistemaDocumentos.Api.Services.Exportaciones.ExportOptions>().Bind(builder.Configuration.GetSection("Exportaciones")).ValidateDataAnnotations().ValidateOnStart();
@@ -209,10 +212,11 @@ app.Use(async (context, next) =>
         context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() == null)
     {
         context.Response.StatusCode = 403;
-        await context.Response.WriteAsJsonAsync(new { code = "password_change_required", detail = "Debes cambiar tu contraseña antes de continuar." }); return;
+        await context.Response.WriteAsJsonAsync(new { code = "password_change_required", detail = "Debes cambiar tu contraseÃ±a antes de continuar." }); return;
     }
     await next(context);
 });
+app.UseMiddleware<InstitutionAccessMiddleware>();
 app.UseMiddleware<CicloVidaAuditMiddleware>();
 app.UseAuthorization();
 // El encabezado personalizado + CORS impide POST de formularios externos con la cookie de Identity.

@@ -13,6 +13,8 @@ public enum EstadoDocumento
 public sealed class Documento
 {
     public long Id { get; set; }
+    // Null identifies historical documents pending explicit classification.
+    public long? InstitucionId { get; set; }
     public long PublicacionPlantillaId { get; set; }
     public required string CreadoPorUsuarioId { get; set; }
     public EstadoDocumento Estado { get; set; }

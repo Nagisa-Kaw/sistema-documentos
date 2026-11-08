@@ -1,3 +1,4 @@
+using SistemaDocumentos.Api.Security;
 using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +38,7 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
             try
             {
                 LoteClaim? claim;
-                await using (var scope = scopes.CreateAsyncScope()) claim = await ClaimAsync(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), ct);
+                await using (var scope = scopes.CreateAsyncScope()) { scope.ServiceProvider.GetRequiredService<InstitutionAccessScope>().ForQueueMaintenance(); claim = await ClaimAsync(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), ct); }
                 if (claim is null) { await SweepAsync(ct); await Task.Delay(TimeSpan.FromSeconds(config.PollSeconds), ct); continue; }
                 try { await ProcessAsync(claim, ct); }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
@@ -51,7 +52,7 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
-                logger.LogError("Worker de lotes: {Tipo}. Reintentará consultar la cola persistida", ex.GetType().Name);
+                logger.LogError("Worker de lotes: {Tipo}. ReintentarÃ¡ consultar la cola persistida", ex.GetType().Name);
                 await Task.Delay(TimeSpan.FromSeconds(config.PollSeconds), ct);
             }
         }
@@ -61,7 +62,7 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
     {
         var now = DateTime.UtcNow;
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        // Una asignación por lote, round-robin. La BD arbitra entre instancias.
+        // Una asignaciÃ³n por lote, round-robin. La BD arbitra entre instancias.
         var lots = await db.Lotes.FromSqlInterpolated($@"SELECT l.* FROM Lote l WHERE l.Estado='Procesando'
             AND EXISTS (SELECT 1 FROM LoteDetalle d WHERE d.LoteId=l.Id AND d.DocumentoId IS NULL
             AND ((d.Estado='Pendiente' AND (d.ProximoIntentoEn IS NULL OR d.ProximoIntentoEn<={now}))
@@ -84,7 +85,10 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
     {
         await using var scope = scopes.CreateAsyncScope();
         var provider = scope.ServiceProvider; provider.GetRequiredService<LoteExecutionActor>().UserId = claim.UserId;
-        var db = provider.GetRequiredService<ApplicationDbContext>(); var documents = provider.GetRequiredService<DocumentosService>();
+        var db = provider.GetRequiredService<ApplicationDbContext>();
+        await provider.GetRequiredService<InstitutionAccessScope>().LoadAsync(db, claim.UserId, ct);
+        if (!provider.GetRequiredService<InstitutionAccessScope>().Allowed) throw new PlantillasApiException(403, "Acceso institucional denegado", "El propietario del lote requiere una institución activa o acceso global explícito.");
+        var documents = provider.GetRequiredService<DocumentosService>();
         DocumentoPreparation preparation;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
@@ -110,8 +114,8 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
         db.ChangeTracker.Clear(); LoteDetalle? locked = null;
         await documents.GeneratePreparedAsync(preparation, ct, async token =>
         {
-            // Lock de fila durante la transacción oficial. Un lease vencido no permite
-            // robar una fila que otra instancia esté confirmando.
+            // Lock de fila durante la transacciÃ³n oficial. Un lease vencido no permite
+            // robar una fila que otra instancia estÃ© confirmando.
             locked = await LockedRowAsync(db, claim, token); return locked.DocumentoId;
         }, document =>
         {
@@ -138,17 +142,17 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
 
     private async Task FailAsync(LoteClaim claim, Exception ex, CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var scope = scopes.CreateAsyncScope(); scope.ServiceProvider.GetRequiredService<InstitutionAccessScope>().ForQueueMaintenance(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var row = (await db.LoteDetalles.FromSqlInterpolated($"SELECT * FROM LoteDetalle WHERE Id={claim.RowId} FOR UPDATE").ToListAsync(ct)).Single();
-        // Respuesta perdida después del commit: nunca convertir éxito en error.
+        // Respuesta perdida despuÃ©s del commit: nunca convertir Ã©xito en error.
         if (row.DocumentoId.HasValue || row.ProcesamientoToken != claim.Token) return;
         var retryable = ex is not PlantillasApiException error || error.StatusCode is 429 or 503 or 504;
         var lot = await db.Lotes.AsNoTracking().SingleAsync(x => x.Id == claim.LoteId, ct);
         row.Reintentable = retryable;
         row.Estado = lot.Estado == "Cancelado" ? "Cancelado" : retryable && row.Intentos < config.MaxAttempts ? "Pendiente" : "Fallido";
-        row.Error = retryable ? "Fallo temporal de procesamiento. El servidor reintenta de forma acotada; puedes reintentar después." :
-            ex is PlantillasApiException api ? api.Message[..Math.Min(api.Message.Length, 2000)] : "Error de configuración. Revisa la publicación y los permisos.";
+        row.Error = retryable ? "Fallo temporal de procesamiento. El servidor reintenta de forma acotada; puedes reintentar despuÃ©s." :
+            ex is PlantillasApiException api ? api.Message[..Math.Min(api.Message.Length, 2000)] : "Error de configuraciÃ³n. Revisa la publicaciÃ³n y los permisos.";
         row.ProximoIntentoEn = DateTime.UtcNow.AddSeconds(Math.Min(60, 5 * row.Intentos)); row.ProcesamientoToken = null; row.LeaseHasta = null;
         if (row.Estado is "Fallido" or "Cancelado") row.FinalizadoEn = DateTime.UtcNow;
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
@@ -156,7 +160,7 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
 
     private async Task ReconcileAsync(Guid id, CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var scope = scopes.CreateAsyncScope(); scope.ServiceProvider.GetRequiredService<InstitutionAccessScope>().ForQueueMaintenance(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var lot = (await db.Lotes.FromSqlInterpolated($"SELECT * FROM Lote WHERE Id={id} FOR UPDATE").ToListAsync(ct)).Single();
         if (lot.Estado != "Procesando" || await db.LoteDetalles.AnyAsync(x => x.LoteId == id && (x.Estado == "Pendiente" || x.Estado == "Procesando"), ct)) return;
@@ -171,7 +175,7 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
 
     private async Task SweepAsync(CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(); var now = DateTime.UtcNow;
+        await using var scope = scopes.CreateAsyncScope(); scope.ServiceProvider.GetRequiredService<InstitutionAccessScope>().ForQueueMaintenance(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(); var now = DateTime.UtcNow;
         await db.LoteDetalles.Where(x => x.Lote.Estado == "Cancelado" && x.Estado == "Procesando" && x.DocumentoId == null && (x.LeaseHasta == null || x.LeaseHasta <= now))
             .ExecuteUpdateAsync(set => set.SetProperty(x => x.Estado, "Cancelado").SetProperty(x => x.FinalizadoEn, now).SetProperty(x => x.ProcesamientoToken, (Guid?)null).SetProperty(x => x.LeaseHasta, (DateTime?)null), ct);
         var terminal = await db.Lotes.AsNoTracking().Where(x => x.Estado == "Procesando" && !x.Detalles.Any(d => d.Estado == "Pendiente" || d.Estado == "Procesando")).Select(x => x.Id).Take(20).ToListAsync(ct);

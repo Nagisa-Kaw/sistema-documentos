@@ -22,6 +22,7 @@ interface DocumentsApi {
     @GET("api/documentos/publicaciones") suspend fun publications(@Header("Authorization") auth: String): Response<List<Publication>>
     @POST("api/documentos/preparar") suspend fun prepare(@Header("Authorization") auth: String, @Body request: PrepareRequest): Response<Preparation>
     @POST("api/documentos/generar") suspend fun confirm(@Header("Authorization") auth: String, @Body request: ConfirmRequest): Response<Document>
+    @POST("api/documentos/operaciones/{id}/reconciliar") suspend fun reconcile(@Header("Authorization") auth: String, @Path("id") id: String): Response<EmissionOperation>
     @GET("api/documentos/lotes") suspend fun lots(@Header("Authorization") auth: String): Response<List<Lot>>
     @GET("api/documentos/lotes/{id}/estado") suspend fun lot(@Header("Authorization") auth: String, @Path("id") id: String, @Query("pagina") page: Int): Response<Lot>
     @POST("api/documentos/lotes/{id}/{action}") suspend fun lotAction(@Header("Authorization") auth: String, @Path("id") id: String, @Path("action") action: String): Response<Lot>
