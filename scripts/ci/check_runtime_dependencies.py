@@ -38,7 +38,9 @@ def run(graph, output):
     queries = list(coordinates.values())
     for vendor in vendors:
         data = (ROOT / vendor["path"]).read_bytes()
-        if hashlib.sha256(data).hexdigest() != vendor["sha256"]:
+        # Git checks out text with CRLF on Windows and LF on Linux. Hash the
+        # declared LF representation; no other whitespace/content is ignored.
+        if hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest() != vendor["sha256Lf"]:
             raise RuntimeError("Vendor changed: review package version and security policy before updating the SBOM")
         queries.append(dict(package=dict(name=vendor["name"], ecosystem="npm"), version=vendor["version"]))
     result = query(dict(queries=queries))
