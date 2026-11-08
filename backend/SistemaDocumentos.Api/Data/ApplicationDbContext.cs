@@ -7,7 +7,8 @@ using SistemaDocumentos.Api.Models.Firmantes;
 
 namespace SistemaDocumentos.Api.Data;
 
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options,
+    SistemaDocumentos.Api.Security.InstitutionAccessScope? institutionAccess = null)
     : IdentityDbContext<ApplicationUser>(options)
 {
     public DbSet<Plantilla> Plantillas => Set<Plantilla>();
@@ -21,6 +22,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Institucion> Instituciones => Set<Institucion>();
     public DbSet<InstitucionVersion> InstitucionVersiones => Set<InstitucionVersion>();
     public DbSet<Documento> Documentos => Set<Documento>();
+    public DbSet<DocumentoOperacion> DocumentoOperaciones => Set<DocumentoOperacion>();
     public DbSet<DocumentoDato> DocumentoDatos => Set<DocumentoDato>();
     public DbSet<EmisionDocumento> EmisionesDocumento => Set<EmisionDocumento>();
     public DbSet<FolioSecuencia> FolioSecuencias => Set<FolioSecuencia>();
@@ -38,8 +40,19 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<DocumentoRelacion> DocumentoRelaciones => Set<DocumentoRelacion>();
     public DbSet<ReemisionSolicitud> ReemisionSolicitudes => Set<ReemisionSolicitud>();
 
-    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => SaveChangesAsync(true, cancellationToken);
+
+    public override int SaveChanges() => SaveChanges(true);
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        if (institutionAccess != null && !institutionAccess.SystemTask)
+            throw new InvalidOperationException("Las escrituras institucionales requieren SaveChangesAsync para validar sus relaciones.");
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        await ValidateInstitutionWritesAsync(cancellationToken);
         var events = ChangeTracker.Entries<Bitacora>().Where(x => x.State == EntityState.Added).Select(x => x.Entity).ToArray();
         // List.Contains evita que C# 14 elija MemoryExtensions.Contains(Span), no traducible por EF 9.
         var ids = events.Where(x => x.UsuarioId != null && x.UsuarioIdentificador == null).Select(x => x.UsuarioId!).Distinct().ToList();
@@ -50,7 +63,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             if (item.UsuarioId != null && item.UsuarioIdentificador == null) item.UsuarioIdentificador = names.GetValueOrDefault(item.UsuarioId);
             if (item.Accion == "CicloVidaIntentoFallido") item.Resultado = "Rechazado";
         }
-        return await base.SaveChangesAsync(cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -59,5 +72,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
         builder.HasCharSet("utf8mb4");
         builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+        ConfigureInstitutions(builder);
     }
 }

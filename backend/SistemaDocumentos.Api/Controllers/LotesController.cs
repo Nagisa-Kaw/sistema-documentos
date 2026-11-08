@@ -24,13 +24,13 @@ public sealed class LotesController(LotesService service, ExcelImportStore impor
         using var stream = new MemoryStream();
         await archivo.CopyToAsync(stream, ct);
         stream.Position = 0;
-        var data = imports.Add(user, stream, archivo.FileName);
+        var data = imports.Add(await currentUser.GetCacheOwnerAsync(ct), stream, archivo.FileName);
         return data with { Hojas = data.Hojas.Select(x => x with { Filas = x.Filas.Take(25).ToArray() }).ToArray() };
     }
 
     [HttpDelete("importaciones/{id:guid}")]
     public async Task<IActionResult> DeleteImport(Guid id, CancellationToken ct)
-    { imports.Remove(id, await currentUser.GetRequiredUserIdAsync(ct)); return NoContent(); }
+    { imports.Remove(id, await currentUser.GetCacheOwnerAsync(ct)); return NoContent(); }
 
     [HttpPost("preview")]
     public async Task<LotePreview> Preview(LoteMapeoRequest request, CancellationToken ct, [FromQuery] int pagina = 1)

@@ -129,11 +129,14 @@ public sealed class FirmantesService(ApplicationDbContext db, CurrentUserAccesso
         var resource = seal ? signature.SelloRecurso ?? throw PlantillasApiException.NotFound("Esta versión no tiene sello.") : signature.Recurso;
         return await storage.ReadAsync(resource, ct);
     }
-    public async Task<IReadOnlyList<DocumentoFirmaDto>> DocumentSignaturesAsync(long id, CancellationToken ct) =>
-        (await db.DocumentoFirmas.AsNoTracking().Include(x => x.Firma).ThenInclude(x => x.Firmante).ThenInclude(x => x.PersonaVersion)
+    public async Task<IReadOnlyList<DocumentoFirmaDto>> DocumentSignaturesAsync(long id, CancellationToken ct)
+    {
+        if (!await db.Documentos.AnyAsync(x=>x.Id==id,ct)) throw PlantillasApiException.NotFound("El documento no existe.");
+        return (await db.DocumentoFirmas.AsNoTracking().Include(x => x.Firma).ThenInclude(x => x.Firmante).ThenInclude(x => x.PersonaVersion)
             .Include(x => x.Firma).ThenInclude(x => x.Firmante).ThenInclude(x => x.InstitucionVersion).Where(x => x.DocumentoId == id).OrderBy(x => x.Orden).ToListAsync(ct))
         .Select(x => new DocumentoFirmaDto(x.Marcador, x.Orden, FullName(x.Firma.Firmante.PersonaVersion), x.Firma.Firmante.Cargo,
             x.Firma.Firmante.InstitucionVersion.Nombre, x.Firma.Firmante.PersonaVersion.Numero, x.Firma.Numero, x.AplicadoEn)).ToArray();
+    }
 
     private void Audit(string user, string action, long id, object data, object? before = null) => db.Bitacoras.Add(new Bitacora {
         UsuarioId = user, Accion = action, Entidad = "Firmante", EntidadId = id.ToString(), CreadoEn = DateTime.UtcNow,

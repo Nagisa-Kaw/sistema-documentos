@@ -50,7 +50,7 @@ public sealed class MobileAuthController(SignInManager<ApplicationUser> signIn, 
     public async Task<IActionResult> Me()
     {
         var user = await users.GetUserAsync(User);
-        return user is null ? Unauthorized() : Ok(new UsuarioActualDto(user.Email ?? "", (await users.GetRolesAsync(user)).ToArray(), user.DebeCambiarPassword));
+        return user is null ? Unauthorized() : Ok(new UsuarioActualDto(user.Email ?? "", (await users.GetRolesAsync(user)).ToArray(), user.DebeCambiarPassword, user.Id));
     }
 
     [HttpPost("logout"), Authorize(AuthenticationSchemes = MobileAuthentication.Scheme)]

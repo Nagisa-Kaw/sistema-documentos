@@ -17,7 +17,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
     public async Task<LotePreview> PreviewAsync(LoteMapeoRequest request, CancellationToken ct)
     {
         var user = await currentUser.GetRequiredUserIdAsync(ct);
-        var sheet = imports.Get(request.ImportacionId, user).Hojas.FirstOrDefault(x => x.Nombre == request.Hoja)
+        var sheet = imports.Get(request.ImportacionId, await currentUser.GetCacheOwnerAsync(ct)).Hojas.FirstOrDefault(x => x.Nombre == request.Hoja)
             ?? throw PlantillasApiException.BadRequest("Selecciona una hoja del archivo cargado.");
         var publication = (await documents.GetPublicationsAsync(ct)).FirstOrDefault(x => x.Id == request.PublicacionPlantillaId)
             ?? throw PlantillasApiException.BadRequest("Selecciona una publicación activa.");
@@ -46,7 +46,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
         }
         if (preview.Validas == 0) throw PlantillasApiException.BadRequest("No hay filas válidas para generar.");
         if (preview.Invalidas > 0 && !request.SoloValidas) throw PlantillasApiException.BadRequest("Corrige el archivo o confirma generar solo las filas válidas.");
-        var input = imports.Get(request.Configuracion.ImportacionId, user);
+        var input = imports.Get(request.Configuracion.ImportacionId, await currentUser.GetCacheOwnerAsync(ct));
         var lot = new Lote
         {
             Id = request.Idempotencia, PublicacionPlantillaId = request.Configuracion.PublicacionPlantillaId,
@@ -67,7 +67,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
             if (existing is null) throw;
             return await ExistingAsync(existing, user, hash, ct);
         }
-        imports.Remove(request.Configuracion.ImportacionId, user); return await GetAsync(lot.Id, ct);
+        imports.Remove(request.Configuracion.ImportacionId, await currentUser.GetCacheOwnerAsync(ct)); return await GetAsync(lot.Id, ct);
     }
 
     private async Task<LoteDto> ExistingAsync(Lote lot, string user, string hash, CancellationToken ct)
@@ -100,7 +100,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
             Count("Exitoso"), Count("Fallido") + Count("Invalido"), rows.Select(row =>
             {
                 var values = JsonSerializer.Deserialize<Dictionary<string, string?>>(row.ValoresJson) ?? [];
-                return new LoteFilaDto(row.Fila, values.GetValueOrDefault("NOMBRE") ?? "—", row.Estado, row.Error, row.DocumentoId, row.Documento?.Emision.Folio);
+                return new LoteFilaDto(row.Fila, values.GetValueOrDefault("NOMBRE") ?? "â€”", row.Estado, row.Error, row.DocumentoId, row.Documento?.Emision.Folio);
             }).ToList())
         {
             Pendientes = Count("Pendiente"), Procesando = Count("Procesando"), Canceladas = Count("Cancelado"), Reintentables = retry,

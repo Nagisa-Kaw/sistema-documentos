@@ -16,10 +16,11 @@ public static class InstallationCommands
 {
     public static async Task<bool> TryRunAsync(string[] args, IServiceProvider services, IConfiguration configuration)
     {
-        var migrate = args.Contains("--sd-migrate"); var bootstrap = args.Contains("--sd-bootstrap-admin");
-        if (!migrate && !bootstrap) return false;
-        if (migrate && bootstrap) throw new InvalidOperationException("Ejecuta migración y bootstrap por separado.");
+        var migrate = args.Contains("--sd-migrate"); var bootstrap = args.Contains("--sd-bootstrap-admin"); var global = args.Contains("--sd-authorize-global-admin");
+        if (!migrate && !bootstrap && !global) return false;
+        if (new[]{migrate,bootstrap,global}.Count(x=>x) != 1) throw new InvalidOperationException("Ejecuta migración y bootstrap por separado.");
         using var scope = services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<InstitutionAccessScope>().ForQueueMaintenance();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         if (migrate)
         {
@@ -36,6 +37,20 @@ public static class InstallationCommands
         {
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            if (global)
+            {
+                if (!args.Contains("--confirm-global-access")) throw new InvalidOperationException("La autorización global requiere confirmación administrativa local explícita.");
+                var id = Environment.GetEnvironmentVariable("SISTEMADOCS_GLOBAL_ADMIN_ID");
+                var existing = string.IsNullOrWhiteSpace(id) ? null : await users.FindByIdAsync(id);
+                if (existing?.Activo != true || !await users.IsInRoleAsync(existing, DocumentAuthorization.Administrador))
+                    throw new InvalidOperationException("Selecciona por ID una cuenta Administrador activa existente; no se crean ni promueven cuentas.");
+                await using var grantTransaction = await db.Database.BeginTransactionAsync();
+                existing.AccesoGlobalInstitucional = true;
+                if (!(await users.UpdateSecurityStampAsync(existing)).Succeeded) throw new InvalidOperationException("No se pudo autorizar la cuenta; no continúes la activación.");
+                db.Bitacoras.Add(new Bitacora { UsuarioId=existing.Id, Entidad="Usuario", EntidadId=existing.Id, Accion="AccesoGlobalAutorizadoLocalmente", CreadoEn=DateTime.UtcNow, Detalle="Comando administrativo local explícito; sesiones revocadas; sin asignación de documentos históricos." });
+                await db.SaveChangesAsync(); await grantTransaction.CommitAsync();
+                Console.WriteLine("{\"operation\":\"authorize-global-admin\",\"status\":\"complete\"}"); return true;
+            }
             foreach (var role in new[] { DocumentAuthorization.Administrador, DocumentAuthorization.Disenador, DocumentAuthorization.Emisor, DocumentAuthorization.Consulta })
                 if (!await roles.RoleExistsAsync(role) && !(await roles.CreateAsync(new IdentityRole(role))).Succeeded)
                     throw new InvalidOperationException("No fue posible crear los roles estructurales.");

@@ -39,4 +39,12 @@ public sealed class CurrentUserAccessor(
 
         return userId;
     }
+
+    public async Task<string> GetCacheOwnerAsync(CancellationToken ct)
+    {
+        var id=await GetRequiredUserIdAsync(ct);
+        var user=await dbContext.Users.AsNoTracking().SingleAsync(x=>x.Id==id,ct);
+        var value=System.Text.Encoding.UTF8.GetBytes($"{id}|{user.SecurityStamp}|{user.InstitucionId}|{user.AccesoGlobalInstitucional}");
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(value));
+    }
 }

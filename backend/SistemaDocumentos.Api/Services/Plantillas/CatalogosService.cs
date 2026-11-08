@@ -45,7 +45,7 @@ public sealed class CatalogosService(ApplicationDbContext db, CurrentUserAccesso
 
     // Bloqueo entre instancias de API: protege numeración de versiones y reserva de prefijos
     // históricos entre instituciones. No interviene en los contadores de emisión.
-    private async Task<long> WriteAsync(Func<Task<long>> change, CancellationToken ct)
+    private async Task<long> WriteAsync(Func<Task<long>> change, CancellationToken ct, Action? beforeCommit = null)
     {
         await db.Database.OpenConnectionAsync(ct);
         var connection = db.Database.GetDbConnection();
@@ -57,7 +57,9 @@ public sealed class CatalogosService(ApplicationDbContext db, CurrentUserAccesso
             taken = Convert.ToInt32(await command.ExecuteScalarAsync(ct)) == 1;
             if (!taken) throw PlantillasApiException.Conflict("El catálogo está ocupado; vuelve a intentar.");
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            var result = await change(); await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return result;
+            var result = await change(); await db.SaveChangesAsync(ct);
+            beforeCommit?.Invoke();
+            await tx.CommitAsync(ct); return result;
         }
         finally
         {
@@ -108,6 +110,7 @@ public sealed class CatalogosService(ApplicationDbContext db, CurrentUserAccesso
     public async Task<InstitucionAdministrativaDto> LogoAsync(long id, IFormFile file, int expected, CancellationToken ct)
     {
         var resource = await logos.SaveAsync(file, ct);
+        var commitAttempted = false;
         try
         {
             await WriteAsync(async () => {
@@ -118,9 +121,11 @@ public sealed class CatalogosService(ApplicationDbContext db, CurrentUserAccesso
                 db.Recursos.Add(resource); await db.SaveChangesAsync(ct);
                 institution.Versiones.Add(Version(new(last.Nombre, last.Siglas, last.Direccion, last.Correo, last.Telefono), last.Numero + 1, resource.Id));
                 await AuditAsync("Institucion", id, "InstitucionLogoVersionCreada", new { Version = last.Numero + 1 }, ct); return id;
-            }, ct);
+            }, ct, () => commitAttempted = true);
         }
-        catch { logos.Cleanup(resource); throw; }
+        // COMMIT may have succeeded even if its acknowledgement was lost. Do not
+        // delete an image which can already be referenced by a confirmed version.
+        catch { if (!commitAttempted) logos.Cleanup(resource); throw; }
         return await InstitutionAsync(id, ct);
     }
     public async Task<byte[]> ReadLogoAsync(long institutionId, int number, CancellationToken ct)

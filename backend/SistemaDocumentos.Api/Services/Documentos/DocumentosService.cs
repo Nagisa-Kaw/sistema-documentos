@@ -19,6 +19,7 @@ public sealed class DocumentosService(
     DisenoStorage disenoStorage,
     DocumentoStorage documentoStorage,
     DocumentoPreparationStore preparationStore,
+    DocumentoOperationStore operationStore,
     DocumentoDesignResolver designResolver,
     FolioGenerator folioGenerator,
     IOptions<DocumentosOptions> optionsAccessor, FirmanteDesignResolver signers, CatalogosService catalogs,
@@ -74,6 +75,7 @@ public sealed class DocumentosService(
     public async Task<DocumentoPreparadoDto> PrepareAsync(PrepararDocumentoRequest request, CancellationToken cancellationToken)
     {
         var (dto, preparation) = await PrepareCoreAsync(request, cancellationToken);
+        await operationStore.SaveAsync(preparation, cancellationToken);
         preparationStore.Save(preparation);
         return dto;
     }
@@ -176,6 +178,14 @@ public sealed class DocumentosService(
         // una respuesta perdida aunque el proceso ya no conserve la preparación en memoria.
         var confirmedId = await FindConfirmedPreparationAsync(request.PreparacionId, userId, cancellationToken);
         if (confirmedId.HasValue) return await GetAsync(confirmedId.Value, true, cancellationToken);
+        var operation = await operationStore.FindAsync(request.PreparacionId, userId, cancellationToken);
+        if (operation is not null)
+        {
+            if (operation.DocumentoId is { } existing) return await GetAsync(existing, true, cancellationToken);
+            var preparation = operationStore.Read(operation);
+            return await GeneratePreparedAsync(preparation, cancellationToken,
+                ct => operationStore.LockForGenerationAsync(operation.Id, userId, ct), operationStore.AttachConfirmed);
+        }
         var lease = await preparationStore.AcquireAsync(request.PreparacionId, userId, cancellationToken);
         try
         {
@@ -186,6 +196,9 @@ public sealed class DocumentosService(
         }
         finally { lease.Gate.Release(); }
     }
+
+    public async Task<DocumentoOperacionDto> ReconcileAsync(Guid id, CancellationToken ct) =>
+        await operationStore.ReconcileAsync(id, await currentUser.GetRequiredUserIdAsync(ct), ct);
 
     private async Task<long?> FindConfirmedPreparationAsync(Guid preparationId, string userId, CancellationToken ct)
     {
@@ -233,6 +246,7 @@ public sealed class DocumentosService(
         }
 
         PdfPendiente? pending = null;
+        var commitAttempted = false;
         long documentId;
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         try
@@ -287,6 +301,7 @@ public sealed class DocumentosService(
             var document = new Documento
             {
                 PublicacionPlantillaId = publication.Id,
+                InstitucionId = publication.PlantillaVersion.InstitucionVersion.InstitucionId,
                 CreadoPorUsuarioId = currentUserId,
                 Estado = DocumentoEstados.Actual(EstadoDocumento.Vigente, preparation.VenceEl, preparation.CreadoEn),
                 CreadoEn = preparation.CreadoEn,
@@ -319,6 +334,9 @@ public sealed class DocumentosService(
             await dbContext.SaveChangesAsync(cancellationToken);
 
             documentoStorage.Promote(pending);
+            // A transport failure after COMMIT is not proof of rollback. Preserve the
+            // promoted PDF until reconciliation can establish the persisted outcome.
+            commitAttempted = true;
             await transaction.CommitAsync(cancellationToken);
         }
         catch
@@ -332,7 +350,7 @@ public sealed class DocumentosService(
                 // MySQL puede marcar la transacción como revertida automáticamente
                 // tras un error. Se conserva la excepción original de la operación.
             }
-            if (pending is not null) documentoStorage.Cleanup(pending);
+            if (pending is not null && !commitAttempted) documentoStorage.Cleanup(pending);
             throw;
         }
 
