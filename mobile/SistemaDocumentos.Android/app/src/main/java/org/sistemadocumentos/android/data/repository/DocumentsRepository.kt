@@ -1,6 +1,8 @@
 package org.sistemadocumentos.android.data.repository
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,6 +28,7 @@ class DocumentsRepository(private val store: SessionStore, private val client: O
             .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("X-SistemaDocs-Request", "1").build()) }.build()
     }
     private val sessionMutex = Mutex()
+    private val reconciliationMutex = Mutex()
     @Volatile private var service: DocumentsApi? = null
     @Volatile private var session: Session? = null
     @Volatile private var origin = ""
@@ -185,19 +188,71 @@ class DocumentsRepository(private val store: SessionStore, private val client: O
         return apiRequest { prepare(it, request) }
     }
     suspend fun confirm(request: ConfirmRequest): Document {
-        // A latch is durable locally, without inventing a persisted server-idempotency contract.
         require(profile.value?.issue == true) { "Inicia sesión con una cuenta autorizada para emitir." }
-        val ticket = emissionSafety.begin()
+        val stamp = boundary.snapshot()
+        val ticket = boundary.current(stamp) {
+            emissionSafety.begin(PendingEmission(request.preparacionId, origin, pendingOwner()))
+        }
         try {
             val document = apiRequest { confirm(it, request) }
             require(document.id > 0 && !document.folio.isNullOrBlank()) { "El servidor no confirmó la identidad del documento." }
-            emissionSafety.confirmed(ticket)
+            boundary.current(stamp) { emissionSafety.confirmed(ticket) }
             return document
         } catch (e: Throwable) {
             // Includes timeouts and cancellation: none is proof that the API rolled back.
             emissionSafety.uncertain(ticket)
             throw e
         }
+    }
+    private fun pendingOwner(): String {
+        val account = profile.value ?: throw ApiFailure(401, "Inicia sesión para consultar la emisión pendiente.")
+        return account.id?.takeIf { it.isNotBlank() }?.let { "id:$it" }
+            ?: "email:" + account.email.trim().lowercase(java.util.Locale.ROOT)
+    }
+    suspend fun recoverPending(): Document? = reconciliationMutex.withLock {
+        val stamp = boundary.snapshot()
+        val pending = boundary.current(stamp) { emissionSafety.pendingFor(origin, pendingOwner()) }
+        // Retries across process restarts are bounded by the encrypted attempts counter.
+        // A request always carries the original preparation ID; no call to prepare is made.
+        for (wait in listOf(0L, 1000L, 3000L)) {
+            if (wait > 0) delay(wait)
+            try {
+                val state = apiRequest { reconcile(it, pending.preparationId) }
+                require(state.preparacionId == pending.preparationId) { "La respuesta no corresponde a la operación pendiente." }
+                when (state.estado) {
+                    "Confirmada" -> {
+                        val id = requireNotNull(state.documentoId).also { require(it > 0) }
+                        val document = apiRequest { document(it, id) }
+                        require(document.id == id && document.folio.isNotBlank())
+                        boundary.current(stamp) { emissionSafety.reconciled(pending) }
+                        return@withLock document
+                    }
+                    "ExpiradaSinEmision" -> {
+                        require(state.sinEmisionDefinitiva && state.documentoId == null)
+                        boundary.current(stamp) { emissionSafety.reconciled(pending) }
+                        return@withLock null
+                    }
+                    "Preparada" -> {
+                        require(state.puedeReintentarMismaPreparacion && !state.sinEmisionDefinitiva && state.documentoId == null)
+                        val current = boundary.current(stamp) { emissionSafety.pendingFor(origin, pendingOwner()) }
+                        if (current.attempts >= 3) continue
+                        val ticket = boundary.current(stamp) { emissionSafety.retry(current) }
+                        try {
+                            val document = apiRequest { confirm(it, ConfirmRequest(pending.preparationId)) }
+                            require(document.id > 0 && document.folio.isNotBlank())
+                            boundary.current(stamp) { emissionSafety.confirmed(ticket) }
+                            return@withLock document
+                        } catch (e: Throwable) { emissionSafety.uncertain(ticket); throw e }
+                    }
+                    "EnProceso" -> Unit
+                    else -> throw EmissionUnresolved()
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: SessionChanged) { throw e }
+            catch (e: ApiFailure) { if (e.status in listOf(400, 401, 403, 404)) throw e }
+            catch (_: Exception) { /* Keep the durable identity and bounded unresolved state. */ }
+        }
+        throw EmissionUnresolved()
     }
     suspend fun lots() = apiRequest { lots(it) }
     suspend fun lot(id: String, page: Int = 1) = apiRequest { lot(it, id, page) }

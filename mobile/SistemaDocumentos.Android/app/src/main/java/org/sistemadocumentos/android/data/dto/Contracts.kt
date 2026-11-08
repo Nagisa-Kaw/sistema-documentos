@@ -3,7 +3,7 @@ package org.sistemadocumentos.android.data.dto
 data class LoginRequest(val email: String, val password: String)
 data class RefreshRequest(val refreshToken: String)
 data class TokenResponse(val accessToken: String, val refreshToken: String, val expiresIn: Long)
-data class Profile(val email: String, val roles: List<String>, val debeCambiarPassword: Boolean = false) {
+data class Profile(val email: String, val roles: List<String>, val debeCambiarPassword: Boolean = false, val id: String? = null) {
     val admin get() = roles.contains("Administrador")
     val issue get() = admin || roles.contains("Emisor")
     val read get() = issue || roles.contains("Consulta")
@@ -27,6 +27,8 @@ data class Publication(val id: Long, val plantilla: String, val version: Int, va
 data class PrepareRequest(val publicacionPlantillaId: Long, val valores: Map<String, Any?>)
 data class Preparation(val preparacionId: String)
 data class ConfirmRequest(val preparacionId: String)
+data class EmissionOperation(val preparacionId: String, val estado: String, val documentoId: Long?,
+    val puedeReintentarMismaPreparacion: Boolean, val sinEmisionDefinitiva: Boolean)
 data class LotRow(val fila: Int, val nombre: String, val estado: String, val error: String?, val documentoId: Long?, val folio: String?)
 data class Lot(val id: String, val plantilla: String, val version: Int, val estado: String, val total: Int, val exitosas: Int, val fallidas: Int,
     val canceladas: Int, val pendientes: Int, val procesando: Int, val reintentables: Int, val porcentaje: Double, val pagina: Int, val paginas: Int, val filas: List<LotRow>)

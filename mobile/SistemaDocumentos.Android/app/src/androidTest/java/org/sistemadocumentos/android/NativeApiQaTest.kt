@@ -70,7 +70,7 @@ class NativeApiQaTest {
                 try {
                     bitmap.eraseColor(Color.WHITE); page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                     val pixels = IntArray(bitmap.width * bitmap.height); bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                    QrDecoder.decodeLuma(ByteArray(pixels.size) { ((Color.red(pixels[it]) * 299 + Color.green(pixels[it]) * 587 + Color.blue(pixels[it]) * 114) / 1000).toByte() }, bitmap.width, bitmap.height)
+                    QrDecoder.decodeLuma(ByteArray(pixels.size) { ((Color.red(pixels[it]) * 299 + Color.green(pixels[it]) * 587 + Color.blue(pixels[it]) * 114) / 1000).toByte() }, bitmap.width, bitmap.height).also { value -> if(value==null) java.io.FileOutputStream(File(context.noBackupFilesDir,"qa-qr-decode-failure.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) } }
                 } finally { bitmap.recycle() }
             }
         }

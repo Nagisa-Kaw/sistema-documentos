@@ -53,6 +53,7 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
     }
     init { run {
         if (container.apiUrl.isNotBlank() && repo.restore() && profile.value?.read == true && profile.value?.debeCambiarPassword != true) loadDashboard()
+        recoverIfPending()
         publish { it.copy(ready = true) }
     } }
     private fun run(block: suspend Operation.() -> Unit) {
@@ -71,6 +72,7 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
     fun restoreSession() = run {
         if (repo.restore()) { if (profile.value?.read == true && profile.value?.debeCambiarPassword != true) loadDashboard() }
         else publish { it.copy(message = "No hay sesión guardada para este servidor.") }
+        recoverIfPending()
     }
     fun configure(url: String) = run {
         container.configure(url); acceptSessionChange()
@@ -82,6 +84,7 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
         acceptSessionChange()
         publish { MobileState(ready = true, busy = true) }
         if (profile.value?.read == true && profile.value?.debeCambiarPassword != true) loadDashboard()
+        recoverIfPending()
     }
     fun logout() = run {
         val revoked = repo.logout(); acceptSessionChange()
@@ -159,6 +162,14 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
         val signatures = repo.signatures(document.id)
         val institution = repo.search(mapOf("folio" to document.folio, "folioExacto" to "true"), 1).elementos.firstOrNull { it.id == document.id }?.institucion
         publish { it.copy(institution = institution, signatures = signatures) }
+    }
+    fun recoverEmission() = run { recoverIfPending() }
+    private suspend fun Operation.recoverIfPending() {
+        if (profile.value?.issue != true || profile.value?.debeCambiarPassword == true || emissionStatus.value != EmissionStatus.UNRESOLVED) return
+        val document = repo.recoverPending()
+        if (document != null) publish { it.copy(document = document, institution = null, signatures = emptyList(),
+            screen = Destination.DETAIL, preparation = null, pdf = null, message = "El servidor confirmó el documento de la operación pendiente.") }
+        else publish { it.copy(preparation = null, message = "El servidor confirmó que la operación expiró sin emitir un documento.") }
     }
     fun openLot(id: String, page: Int = 1) = run {
         polling?.cancel()
