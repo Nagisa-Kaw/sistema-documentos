@@ -50,7 +50,7 @@ class SessionViewModelTest {
 
     @Before fun setup() {
         Dispatchers.setMain(dispatcher)
-        val certificate = HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("127.0.0.1").build()
+        val certificate = HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("localhost").addSubjectAlternativeName("127.0.0.1").build()
         val tls = HandshakeCertificates.Builder().heldCertificate(certificate).build()
         val trusted = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
         server.useHttps(tls.sslSocketFactory(), false); server.start(InetAddress.getByName("127.0.0.1"), ports.incrementAndGet())
