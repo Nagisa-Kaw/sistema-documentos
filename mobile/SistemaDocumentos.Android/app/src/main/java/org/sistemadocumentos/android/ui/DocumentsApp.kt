@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,20 +38,19 @@ fun DocumentsApp(vm: DocumentsViewModel) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
-    var publicView by rememberSaveable { mutableStateOf(false) }
     val mustChange = profile?.debeCambiarPassword == true
     val menu = buildList {
         if (profile?.read == true && !mustChange) addAll(listOf(Destination.HOME, Destination.DOCUMENTS, Destination.STATS))
         add(Destination.SCAN)
         if (profile?.issue == true && !mustChange) addAll(listOf(Destination.GENERATE, Destination.LOTS))
-        if (profile?.admin == true && !mustChange) add(Destination.SIGNERS)
+        if (profile?.admin == true && profile?.institutionalAccess == true && !mustChange) add(Destination.SIGNERS)
         add(Destination.PROFILE)
     }
-    BackHandler(enabled = drawer.isOpen || state.busy || state.screen.parent() != null || publicView) {
+    BackHandler(enabled = drawer.isOpen || state.busy || state.screen.parent() != null) {
         when {
             drawer.isOpen -> scope.launch { drawer.close() }
             state.busy -> Unit // Do not abandon an official emission with an uncertain response.
-            else -> { focus.clearFocus(); publicView = false; vm.back() }
+            else -> { focus.clearFocus(); vm.back() }
         }
     }
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
@@ -57,23 +58,26 @@ fun DocumentsApp(vm: DocumentsViewModel) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text("Sistema Documentos", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(24.dp))
             menu.forEach { to -> NavigationDrawerItem(label = { Text(to.title) }, selected = state.screen.menuDestination() == to,
-                onClick = { if (!state.busy) { focus.clearFocus(); publicView = to == Destination.SCAN; vm.navigate(to); scope.launch { drawer.close() } } }, modifier = Modifier.padding(horizontal = 12.dp)) }
+                onClick = { if (!state.busy) { focus.clearFocus(); vm.navigate(to); scope.launch { drawer.close() } } }, modifier = Modifier.padding(horizontal = 12.dp)) }
             }
         }
     }) {
         Scaffold(topBar = { TopAppBar(title = { Text(if (mustChange) "Actualizar contraseña" else state.screen.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = { TextButton(enabled = !state.busy, onClick = { focus.clearFocus(); scope.launch { drawer.open() } }) { Text("Menú") } }) }) { inset ->
+            navigationIcon = { Row {
+                if (state.screen.parent() != null) TextButton(enabled = !state.busy, onClick = { focus.clearFocus(); vm.back() }) { Text("Volver") }
+                TextButton(enabled = !state.busy, onClick = { focus.clearFocus(); scope.launch { drawer.open() } }) { Text("Menú") }
+            } }) }) { inset ->
             Column(Modifier.fillMaxSize().padding(inset)) {
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.message?.let { message ->
-                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
                         Column(Modifier.padding(12.dp)) { Text(message); TextButton(onClick = vm::dismiss) { Text("Entendido") } }
                     }
                 }
                 when {
                     !state.ready -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     mustChange -> ProfileScreen(vm, profile, true, state.busy)
-                    profile == null && !publicView -> LoginScreen(vm, state.busy) { publicView = true; vm.navigate(Destination.SCAN) }
+                    profile == null && state.screen != Destination.SCAN -> LoginScreen(vm, state.busy) { vm.navigate(Destination.SCAN) }
                     else -> when (state.screen) {
                         Destination.HOME, Destination.STATS -> DashboardScreen(vm, state, profile)
                         Destination.DOCUMENTS -> SearchScreen(vm, state)
@@ -124,6 +128,7 @@ fun DocumentsApp(vm: DocumentsViewModel) {
             Field("URL HTTPS de la API", url, !busy) { url = it }
             Text("Configura la API, no la dirección Web. El certificado debe ser confiable y coincidir con el servidor.")
             Action("Guardar servidor", !busy) { vm.configure(url) }
+            LocalNetworkPermission()
         }
         Panel("Iniciar sesión") {
             Field("Correo", email, !busy) { email = it }
@@ -137,8 +142,8 @@ fun DocumentsApp(vm: DocumentsViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun DashboardScreen(vm: DocumentsViewModel, state: MobileState, profile: Profile?) {
-    var year by rememberSaveable { mutableStateOf("") }
-    if (profile?.read != true) { Page { Empty("Tu rol no consulta estadísticas ni documentos. Puedes validar un QR y consultar tu perfil.") }; return }
+    var year by rememberSaveable { mutableStateOf(state.dashboardFilters["anio"].orEmpty()) }
+    if (profile?.read != true) { Page { Empty("Tu cuenta no tiene acceso a estadísticas ni documentos. Puedes validar un QR y consultar tu perfil."); profile?.let { Text(it.institutionalScope) } }; return }
     PullToRefreshBox(isRefreshing = state.busy, onRefresh = { vm.dashboard() }) {
         Page {
             Field("Año (opcional)", year, !state.busy) { year = it }
@@ -182,6 +187,7 @@ fun DocumentsApp(vm: DocumentsViewModel) {
             Field(label, filters[key].orEmpty(), !state.busy) { filters = filters + (key to it) }
         }
         Action("Buscar", !state.busy) { vm.search(filters) }
+        TextButton(enabled = !state.busy, onClick = { filters = emptyMap(); vm.search(emptyMap()) }) { Text("Limpiar filtros") }
         state.search?.let { data ->
             Text("${data.total} resultados · página ${data.pagina} · 25 por página")
             if (data.elementos.isEmpty()) Empty()
@@ -207,7 +213,10 @@ fun DocumentsApp(vm: DocumentsViewModel) {
             doc.datos.orEmpty().forEach { Text("${it.clave}: ${it.valor.orEmpty()}") }
         }
         Panel("Firmas aplicadas") {
-            if (state.signatures.isEmpty()) Empty("Este documento no tiene firmantes asociados.")
+            if (!state.signaturesLoaded) {
+                Empty("Las firmas aún no se han consultado. Actualiza el detalle para comprobarlas.")
+                TextButton(enabled = !state.busy, onClick = { vm.openDocument(doc.id) }) { Text("Actualizar detalle") }
+            } else if (state.signatures.isEmpty()) Empty("Este documento no tiene firmantes asociados.")
             state.signatures.forEach { Text("${it.nombre} · ${it.cargo}\n${it.institucion} · firma v${it.versionFirma}") }
         }
         Action("Ver / descargar PDF", !state.busy, vm::downloadPdf)
@@ -221,6 +230,7 @@ fun DocumentsApp(vm: DocumentsViewModel) {
     var kind by rememberSaveable { mutableStateOf("codigo") }
     var camera by remember { mutableStateOf(false) }
     Page {
+        LocalNetworkPermission()
         Panel("Consulta pública") {
             Text("El QR solo identifica el documento. La API confirma su estado; no se abren enlaces externos.")
             Action(if (camera) "Cerrar cámara" else "Escanear QR", !state.busy) { camera = !camera }
@@ -289,6 +299,7 @@ fun DocumentsApp(vm: DocumentsViewModel) {
                 Action("Consultar lote", !state.busy) { vm.openLot(lot.id) }
             } }
         } else state.lot?.let { lot ->
+            Action("Actualizar seguimiento", !state.busy) { vm.openLot(lot.id, lot.pagina) }
             Panel("${lot.plantilla} · ${lot.estado}") {
                 Text("${lot.porcentaje}% · ${lot.exitosas} generados / ${lot.total}")
                 LinearProgressIndicator(progress = { (lot.porcentaje / 100).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
@@ -350,8 +361,9 @@ fun DocumentsApp(vm: DocumentsViewModel) {
     var logout by remember { mutableStateOf(false) }
     Page {
         if (profile != null) {
-            Panel("Cuenta") { Text(profile.email); Text(profile.roles.joinToString()); Text("Servidor: ${vm.container.apiUrl}") }
+            Panel("Cuenta") { Text(profile.email); Text(profile.roles.joinToString()); Text(profile.institutionalScope); Text("Servidor: ${vm.container.apiUrl}"); LocalNetworkPermission() }
             Panel(if (mustChange) "Cambio obligatorio" else "Cambiar contraseña") {
+                Text("Usa al menos 12 caracteres, mayúsculas, minúsculas, un número y un símbolo. La API confirma las reglas vigentes.")
                 Field("Contraseña actual", actual, !busy, true) { actual = it }
                 Field("Nueva contraseña", new, !busy, true) { new = it }
                 Field("Confirmar contraseña", confirmation, !busy, true) { confirmation = it }

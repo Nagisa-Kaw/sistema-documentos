@@ -22,6 +22,8 @@ class NativeApiQaTest {
         val repo = container.repository
         repo.login(qa.admin.email, qa.admin.password)
         assertTrue(repo.profile.value!!.admin)
+        assertEquals(true, repo.profile.value!!.accesoGlobalInstitucional)
+        assertTrue(repo.profile.value!!.institutionalScope.contains("global"))
         assertTrue(KeystoreSessionStore(context).read() != null)
         val restored = org.sistemadocumentos.android.data.repository.DocumentsRepository(KeystoreSessionStore(context))
         restored.configure(qa.api); assertTrue(restored.restore())
@@ -40,6 +42,7 @@ class NativeApiQaTest {
         if (signer != null) repo.signatureImage(signer.firmas.first().id, false).use { assertTrue(it.contentLength() > 0) }
         repo.login(qa.consulta.email, qa.consulta.password)
         assertFalse(repo.profile.value!!.issue)
+        assertNotNull(repo.profile.value!!.institucionId)
         // Existing API policy allows Consulta to READ publications, never to prepare/issue.
         val readable = repo.publications(); assertTrue(readable.isNotEmpty())
         try { repo.prepare(PrepareRequest(readable.first().id, mapOf("NOMBRE" to "QA permiso"))); fail("Forbidden expected") }
@@ -47,6 +50,26 @@ class NativeApiQaTest {
         assertTrue(repo.logout()); assertNull(KeystoreSessionStore(context).read())
         assertTrue(repo.validationCode(doc.codigoValidacion).esValido)
         repo.login(qa.admin.email, qa.admin.password)
+    }
+    @Test fun passwordChangeRevokesSessionAndRequiresNewCredentials() = runBlocking {
+        val qa = QaFixture.read(); container.configure(qa.api)
+        val repo = container.repository
+        val temporary = "Qa#" + java.util.UUID.randomUUID().toString() + "aA1"
+        repo.login(qa.consulta.email, qa.consulta.password)
+        repo.changePassword(PasswordRequest(qa.consulta.password, temporary, temporary))
+        try {
+            assertNull(repo.profile.value)
+            assertNull(KeystoreSessionStore(context).read())
+            try { repo.login(qa.consulta.email, qa.consulta.password); fail("Old password accepted") }
+            catch (e: ApiFailure) { assertEquals(401, e.status) }
+            repo.login(qa.consulta.email, temporary)
+            assertTrue(repo.profile.value!!.read)
+        } finally {
+            // Restore only the synthetic candidate-QA account for the following regression tests.
+            if (repo.profile.value == null) repo.login(qa.consulta.email, temporary)
+            repo.changePassword(PasswordRequest(temporary, qa.consulta.password, qa.consulta.password))
+        }
+        repo.login(qa.consulta.email, qa.consulta.password)
     }
     @Test fun oneQaEmissionServerPdfAndRealQr() = runBlocking {
         val qa = QaFixture.read(); container.configure(qa.api)

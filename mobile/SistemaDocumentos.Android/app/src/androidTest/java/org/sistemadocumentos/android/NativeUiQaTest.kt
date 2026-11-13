@@ -31,7 +31,11 @@ class NativeUiQaTest {
                 android.util.Log.w("SistemaDocsQaUi", "Waiting for an identified emulator system component to recover")
                 device.findObject(By.text("Wait"))?.click()
             }
-            device.wait(Until.findObject(By.textContains(text)), 1_000)?.let { return it }
+            device.wait(Until.findObject(By.textContains(text)), 1_000)?.let {
+                try {
+                    if (it.visibleBounds.width() > 0 && it.visibleBounds.height() > 0) return it
+                } catch (_: StaleObjectException) { /* Compose replaced this node; fetch a fresh one. */ }
+            }
             device.findObject(By.scrollable(true))?.let { scroller ->
                 if (!scroller.scroll(direction, .6f)) direction = if (direction == Direction.DOWN) Direction.UP else Direction.DOWN
             }
@@ -43,6 +47,7 @@ class NativeUiQaTest {
     private fun click(text: String) {
         visible(text)
         val deadline = android.os.SystemClock.uptimeMillis() + 30_000
+        var direction = Direction.DOWN
         do {
             val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
             val root = automation.rootInActiveWindow
@@ -61,6 +66,9 @@ class NativeUiQaTest {
             if (action?.isEnabled == true && action.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) {
                 device.waitForIdle(); return
             }
+            device.findObject(By.scrollable(true))?.let { scroller ->
+                if (!scroller.scroll(direction, .5f)) direction = if (direction == Direction.DOWN) Direction.UP else Direction.DOWN
+            }
             device.wait(Until.hasObject(By.text(text)), 250)
         } while (android.os.SystemClock.uptimeMillis() < deadline)
         device.takeScreenshot(File(context.noBackupFilesDir, "qa-action-timeout-${text.hashCode()}.png"))
@@ -68,8 +76,12 @@ class NativeUiQaTest {
         error("No enabled accessibility action accepted: $text")
     }
     private fun field(label: String, value: String) {
+        visible(label)
         val node = device.wait(Until.findObject(By.res(label)), 10_000)
-        requireNotNull(node) { "Expected input unavailable." }.text = value
+        requireNotNull(node) { "Expected input unavailable." }.click()
+        // Focus lets Compose bring a partially visible field above the IME at large font sizes.
+        device.waitForIdle()
+        requireNotNull(device.wait(Until.findObject(By.res(label)), 10_000)).text = value
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).forEach {
@@ -82,6 +94,38 @@ class NativeUiQaTest {
     private fun menu(label: String) {
         click("Menú"); visible("Sistema Documentos"); click(label)
         check(device.wait(Until.gone(By.text("Sistema Documentos")), 30_000)) { "Navigation drawer did not close after selecting $label" }
+    }
+    @Test fun pdfSaveZoomAndCameraDenialRecovery() {
+        val qa = QaFixture.read(); container.configure(qa.api)
+        runBlocking { container.repository.login(qa.admin.email, qa.admin.password) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            visible("Resumen del servidor")
+            menu("Documentos"); visible("Buscar")
+            val doc = runBlocking { container.repository.document(qa.documentId) }
+            field("Folio", doc.folio); click("Buscar"); visible(doc.folio)
+            click("Abrir documento"); click("Ver / descargar PDF"); visible("Compartir PDF")
+            click("Ampliar"); visible("150%")
+            click("Reducir"); visible("100%")
+            click("Guardar PDF")
+            val save = device.wait(Until.findObject(By.res("com.google.android.documentsui", "action_menu_save")), 15_000)
+                ?: device.wait(Until.findObject(By.res("com.android.documentsui", "action_menu_save")), 5_000)
+                ?: device.wait(Until.findObject(By.text("SAVE")), 5_000)
+                ?: device.wait(Until.findObject(By.text("Save")), 5_000)
+            assertNotNull("System document picker save action", save)
+            save!!.click(); visible("PDF guardado en la ubicación elegida.")
+            menu("Perfil"); visible("Acceso global institucional autorizado.")
+            menu("Escanear / validar"); visible("Código de validación")
+            device.executeShellCommand("pm revoke org.sistemadocumentos.android android.permission.CAMERA")
+            click("Escanear QR"); visible("Permitir cámara"); click("Permitir cámara")
+            val deny = device.wait(Until.findObject(By.res("com.google.android.permissioncontroller", "permission_deny_button")), 10_000)
+                ?: device.wait(Until.findObject(By.res("com.android.permissioncontroller", "permission_deny_button")), 5_000)
+                ?: device.wait(Until.findObject(By.text("Don’t allow")), 5_000)
+            assertNotNull("Camera runtime permission dialog", deny)
+            deny!!.click(); visible("Abrir permisos de cámara")
+            click("Cerrar cámara")
+            field("Código de validación", doc.codigoValidacion); click("Consultar"); visible("Documento válido")
+            device.takeScreenshot(File(context.noBackupFilesDir, "qa-mobile-completion.png"))
+        }
     }
     @Test fun loginNavigationSearchPdfValidationAndResponsive() {
         val qa = QaFixture.read(); container.repository.clearSession()
@@ -154,6 +198,9 @@ class NativeUiQaTest {
                 assertNull(container.repository.profile.value)
                 device.takeScreenshot(File(context.noBackupFilesDir, "qa-public-validation.png"))
             }
-        } finally { device.executeShellCommand("settings put system font_scale $previousScale") }
+        } finally {
+            container.configure(qa.api)
+            device.executeShellCommand("settings put system font_scale $previousScale")
+        }
     }
 }

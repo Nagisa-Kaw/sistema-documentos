@@ -3,10 +3,19 @@ package org.sistemadocumentos.android.data.dto
 data class LoginRequest(val email: String, val password: String)
 data class RefreshRequest(val refreshToken: String)
 data class TokenResponse(val accessToken: String, val refreshToken: String, val expiresIn: Long)
-data class Profile(val email: String, val roles: List<String>, val debeCambiarPassword: Boolean = false, val id: String? = null) {
+data class Profile(val email: String, val roles: List<String>, val debeCambiarPassword: Boolean = false, val id: String? = null,
+    val institucionId: Long? = null, val accesoGlobalInstitucional: Boolean? = null) {
     val admin get() = roles.contains("Administrador")
-    val issue get() = admin || roles.contains("Emisor")
-    val read get() = issue || roles.contains("Consulta")
+    // Missing metadata from an older API is unknown, never evidence of global authorization.
+    val institutionalAccess get() = accesoGlobalInstitucional == null || institucionId != null || (admin && accesoGlobalInstitucional == true)
+    val issue get() = institutionalAccess && (admin || roles.contains("Emisor"))
+    val read get() = institutionalAccess && (issue || roles.contains("Consulta"))
+    val institutionalScope get() = when {
+        accesoGlobalInstitucional == null -> "La API no informa la asignación institucional."
+        admin && accesoGlobalInstitucional == true -> "Acceso global institucional autorizado."
+        institucionId != null -> "Institución asignada: $institucionId."
+        else -> "Sin institución asignada: solicita la asignación a un administrador."
+    }
 }
 data class Session(val origin: String, val access: String, val refresh: String, val expiresAt: Long)
 data class Group(val etiqueta: String, val total: Int)

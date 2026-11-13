@@ -23,8 +23,8 @@ import java.io.IOException
 
 data class MobileState(
     val screen: Destination = Destination.HOME, val busy: Boolean = false, val message: String? = null,
-    val dashboard: Dashboard? = null, val search: SearchPage? = null, val filters: Map<String, String> = emptyMap(),
-    val document: Document? = null, val institution: String? = null, val signatures: List<SignatureHistory> = emptyList(), val pdf: File? = null,
+    val dashboard: Dashboard? = null, val dashboardFilters: Map<String, String> = emptyMap(), val search: SearchPage? = null, val filters: Map<String, String> = emptyMap(),
+    val document: Document? = null, val institution: String? = null, val signatures: List<SignatureHistory> = emptyList(), val signaturesLoaded: Boolean = false, val pdf: File? = null,
     val validation: Validation? = null, val publications: List<Publication> = emptyList(),
     val publication: Publication? = null, val values: Map<String, String> = emptyMap(), val preparation: Preparation? = null,
     val lots: List<Lot> = emptyList(), val lot: Lot? = null, val signers: List<Signer> = emptyList(),
@@ -112,9 +112,10 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
     }
     fun back() { _state.value.screen.parent()?.let(::navigate) }
     private suspend fun Operation.loadDashboard(filters: Map<String, String> = emptyMap()) {
-        val dashboard = repo.dashboard(filters); publish { it.copy(dashboard = dashboard) }
+        val checked = SearchFilters.normalize(filters)
+        val dashboard = repo.dashboard(checked); publish { it.copy(dashboard = dashboard, dashboardFilters = checked) }
     }
-    fun dashboard(filters: Map<String, String> = emptyMap()) = run { loadDashboard(filters) }
+    fun dashboard(filters: Map<String, String>? = null) = run { loadDashboard(filters ?: _state.value.dashboardFilters) }
     fun search(filters: Map<String, String>, page: Int = 1) = run {
         require(page > 0)
         val checked = SearchFilters.normalize(filters)
@@ -122,9 +123,12 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
     }
     fun openDocument(id: Long) = run {
         val document = repo.document(id)
+        // A metadata outage must not hide a document that the server already authorized.
+        if (!publish { it.copy(document = document, institution = null, signatures = emptyList(), signaturesLoaded = false, screen = Destination.DETAIL, pdf = null) }) return@run
         val signatures = repo.signatures(id)
+        publish { it.copy(signatures = signatures, signaturesLoaded = true) }
         val institution = repo.search(mapOf("folio" to document.folio, "folioExacto" to "true"), 1).elementos.firstOrNull { it.id == id }?.institucion
-        publish { it.copy(document = document, institution = institution, signatures = signatures, screen = Destination.DETAIL, pdf = null) }
+        publish { it.copy(institution = institution, signatures = signatures) }
     }
     fun downloadPdf() = run {
         val file = container.pdf.download(requireNotNull(_state.value.document).id)
@@ -158,8 +162,9 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
         val current = requireNotNull(_state.value.preparation) { "Revisa los datos antes de confirmar." }
         val document = repo.confirm(ConfirmRequest(current.preparacionId))
         // Confirmed emission survives failure of auxiliary metadata, but never session invalidation.
-        if (!publish { it.copy(document = document, institution = null, signatures = emptyList(), screen = Destination.DETAIL, preparation = null, pdf = null) }) return@run
+        if (!publish { it.copy(document = document, institution = null, signatures = emptyList(), signaturesLoaded = false, screen = Destination.DETAIL, preparation = null, pdf = null) }) return@run
         val signatures = repo.signatures(document.id)
+        publish { it.copy(signatures = signatures, signaturesLoaded = true) }
         val institution = repo.search(mapOf("folio" to document.folio, "folioExacto" to "true"), 1).elementos.firstOrNull { it.id == document.id }?.institucion
         publish { it.copy(institution = institution, signatures = signatures) }
     }
@@ -167,7 +172,7 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
     private suspend fun Operation.recoverIfPending() {
         if (profile.value?.issue != true || profile.value?.debeCambiarPassword == true || emissionStatus.value != EmissionStatus.UNRESOLVED) return
         val document = repo.recoverPending()
-        if (document != null) publish { it.copy(document = document, institution = null, signatures = emptyList(),
+        if (document != null) publish { it.copy(document = document, institution = null, signatures = emptyList(), signaturesLoaded = false,
             screen = Destination.DETAIL, preparation = null, pdf = null, message = "El servidor confirmó el documento de la operación pendiente.") }
         else publish { it.copy(preparation = null, message = "El servidor confirmó que la operación expiró sin emitir un documento.") }
     }

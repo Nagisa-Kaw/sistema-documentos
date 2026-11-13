@@ -3,6 +3,11 @@ package org.sistemadocumentos.android.ui
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -15,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.sistemadocumentos.android.util.PdfAccess
 import java.io.File
 
@@ -27,6 +33,19 @@ fun PdfScreen(file: File, files: PdfAccess) {
     var error by remember(file) { mutableStateOf<String?>(null) }
     var working by remember(file) { mutableStateOf(false) }
     var retry by remember(file) { mutableIntStateOf(0) }
+    var zoom by remember(file) { mutableFloatStateOf(1f) }
+    var saved by remember(file) { mutableStateOf(false) }
+    var exporting by remember(file) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) scope.launch {
+            exporting = true; saved = false
+            try { files.export(file, uri); saved = true }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { error = "No se pudo guardar el PDF. Revisa la sesión y el espacio del destino; puede haber quedado un archivo incompleto." }
+            finally { exporting = false }
+        }
+    }
     // Each page is isolated and closed after rasterization; no collection of all page bitmaps.
     LaunchedEffect(file, page, retry) {
         working = true; error = null
@@ -55,12 +74,24 @@ fun PdfScreen(file: File, files: PdfAccess) {
         Text(if (count > 0) "PDF oficial · página ${page + 1} de $count" else "Abriendo PDF oficial…")
         if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it); TextButton(onClick = { retry++ }, enabled = !working) { Text("Reintentar visualización") } }
-        bitmap?.let { Image(it.asImageBitmap(), "Página ${page + 1} del PDF oficial", modifier = Modifier.weight(1f).fillMaxWidth().background(Color.White)) }
+        bitmap?.let { image -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val width = maxWidth
+            Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).verticalScroll(rememberScrollState())) {
+                Image(image.asImageBitmap(), "Página ${page + 1} del PDF oficial", modifier = Modifier.width(width * zoom).aspectRatio(image.width.toFloat() / image.height).background(Color.White))
+            }
+        } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(enabled = !working && page > 0, onClick = { page-- }) { Text("Anterior") }
             TextButton(enabled = !working && page + 1 < count, onClick = { page++ }) { Text("Siguiente") }
         }
-        Button(enabled = !working && count > 0, onClick = { runCatching { context.startActivity(files.share(file)) }.onFailure { error = "No hay aplicación disponible para compartir." } }, modifier = Modifier.fillMaxWidth()) { Text("Compartir PDF") }
-        Text("Descargado en caché privada. No se exporta a almacenamiento público sin elegir una app destinataria.", style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(enabled = zoom > 1f, onClick = { zoom = (zoom - .5f).coerceAtLeast(1f) }) { Text("Reducir") }
+            Text("${(zoom * 100).toInt()}%")
+            TextButton(enabled = zoom < 3f, onClick = { zoom += .5f }) { Text("Ampliar") }
+        }
+        Button(enabled = !working && !exporting && count > 0, onClick = { save.launch("Documento.pdf") }, modifier = Modifier.fillMaxWidth()) { Text(if (exporting) "Guardando PDF…" else "Guardar PDF") }
+        if (saved) Text("PDF guardado en la ubicación elegida.")
+        Button(enabled = !working && !exporting && count > 0, onClick = { runCatching { context.startActivity(files.share(file)) }.onFailure { error = "No se pudo compartir. Revisa la sesión y las aplicaciones disponibles." } }, modifier = Modifier.fillMaxWidth()) { Text("Compartir PDF") }
+        Text("Elige dónde guardar o con quién compartir. Las copias exportadas permanecen fuera de la caché privada al cerrar sesión.", style = MaterialTheme.typography.bodySmall)
     }
 }

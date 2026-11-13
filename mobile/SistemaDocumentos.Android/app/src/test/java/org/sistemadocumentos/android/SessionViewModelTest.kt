@@ -135,4 +135,15 @@ class SessionViewModelTest {
         assertEquals(requests, server.requestCount); assertNotNull(vm.state.value.document)
         assertTrue(vm.state.value.message!!.contains("Fecha"))
     }
+    @Test fun auxiliaryMetadataOutageKeepsAuthorizedDetailAndPdfAvailable() = runTest(dispatcher) {
+        ready(); login()
+        server.enqueue(json(document)); server.enqueue(json("{}", 503))
+        vm.openDocument(8); ready()
+        assertEquals(Destination.DETAIL, vm.state.value.screen)
+        assertEquals(8L, vm.state.value.document!!.id)
+        assertNotNull(vm.state.value.message)
+        vm.downloadPdf(); ready()
+        assertEquals(Destination.PDF, vm.state.value.screen)
+        assertTrue(vm.state.value.pdf!!.exists())
+    }
 }

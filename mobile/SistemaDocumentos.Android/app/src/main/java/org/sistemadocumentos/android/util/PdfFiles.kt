@@ -3,6 +3,7 @@ package org.sistemadocumentos.android.util
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -54,5 +55,22 @@ class PdfFiles(private val context: Context, private val repository: DocumentsRe
             clipData = ClipData.newUri(context.contentResolver, "PDF oficial", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }, "Compartir PDF oficial")
+    }
+    override suspend fun export(file: File, uri: Uri) = withContext(Dispatchers.IO) {
+        require(uri.scheme == "content") { "Destino de archivo no admitido." }
+        val stamp = repository.boundary.snapshot()
+        // Authorize the private source again after returning from the system picker.
+        val input = repository.boundary.current(stamp) {
+            check(repository.profile.value != null) { "Inicia sesión nuevamente para guardar." }
+            cache.sharedCopy(stamp.scope, file)
+        }
+        try {
+            input.inputStream().use { source ->
+                requireNotNull(context.contentResolver.openOutputStream(uri, "w")) { "No se pudo abrir el destino." }.use { target ->
+                    source.copyTo(target)
+                }
+            }
+        } finally { input.delete() }
+        Unit
     }
 }
