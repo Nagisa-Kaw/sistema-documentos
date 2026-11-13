@@ -30,7 +30,7 @@ public sealed class AuthController(SignInManager<ApplicationUser> signInManager,
         }, ct);
         if (user == null) return Unauthorized();
         await signInManager.SignInAsync(user, isPersistent: false);
-        return Ok(new UsuarioActualDto(user.Email ?? "", (await userManager.GetRolesAsync(user)).ToArray(), user.DebeCambiarPassword, user.Id));
+        return Ok(new UsuarioActualDto(user.Email ?? "", (await userManager.GetRolesAsync(user)).ToArray(), user.DebeCambiarPassword, user.Id, user.InstitucionId, user.AccesoGlobalInstitucional));
     }
 
     [Authorize]
@@ -39,7 +39,7 @@ public sealed class AuthController(SignInManager<ApplicationUser> signInManager,
     {
         var user = await userManager.GetUserAsync(User);
         if (user is null) return Unauthorized();
-        return Ok(new UsuarioActualDto(user.Email ?? string.Empty, (await userManager.GetRolesAsync(user)).ToArray(), user.DebeCambiarPassword, user.Id));
+        return Ok(new UsuarioActualDto(user.Email ?? string.Empty, (await userManager.GetRolesAsync(user)).ToArray(), user.DebeCambiarPassword, user.Id, user.InstitucionId, user.AccesoGlobalInstitucional));
     }
 
     [Authorize]
