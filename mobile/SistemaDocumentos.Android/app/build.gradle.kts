@@ -63,7 +63,7 @@ android {
 // Opt-in public QA CA belongs only to the separate QA package; never a private key/PFX.
 val qaCaFile = providers.gradleProperty("qaCaFile")
 if (qaCaFile.isPresent) {
-    val qaResources = layout.buildDirectory.dir("generated/qa-res")
+    val qaResources = layout.buildDirectory.dir("generated/qa-ca-res")
     val generateQaCa = tasks.register("generateQaCa") {
         inputs.file(qaCaFile); outputs.dir(qaResources)
         doLast {
@@ -72,7 +72,7 @@ if (qaCaFile.isPresent) {
             certificate.inputStream().use { input -> require((CertificateFactory.getInstance("X.509").generateCertificate(input) as X509Certificate).basicConstraints >= 0) { "Not a CA certificate." } }
             val root = qaResources.get().asFile
             root.resolve("raw").mkdirs(); root.resolve("xml").mkdirs()
-            certificate.copyTo(root.resolve("raw/sd_qa_ca.${certificate.extension}"), overwrite = true)
+            certificate.copyTo(root.resolve("raw/sd_qa_ca.cer"), overwrite = true)
             root.resolve("xml/network_security_config.xml").writeText("""
                 <network-security-config><base-config cleartextTrafficPermitted="false"><trust-anchors>
                 <certificates src="system"/><certificates src="@raw/sd_qa_ca"/>

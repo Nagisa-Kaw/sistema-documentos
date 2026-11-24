@@ -27,18 +27,19 @@ class MobileConnectionTest {
         assertEquals("https://localhost:17692/", EndpointConfiguration.resolve("https://localhost:17691/", true, "https://localhost:17692/"))
     }
     private fun readiness(responses: List<MockResponse>, check: (DocumentsRepository, MockWebServer) -> Unit) {
+        val loopback = "127.0.0.1"
         val server = MockWebServer()
-        val certificate = HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("127.0.0.1").build()
+        val certificate = HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName(loopback).build()
         val tls = HandshakeCertificates.Builder().heldCertificate(certificate).build()
         val trusted = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
-        server.useHttps(tls.sslSocketFactory(), false); server.start(InetAddress.getByName("127.0.0.1"), 0)
+        server.useHttps(tls.sslSocketFactory(), false); server.start(InetAddress.getByName(loopback), 0)
         val store = object : SessionStore {
             override fun read(): Session? = null
             override fun write(session: Session) = error("Health must not write a session")
             override fun clear() = error("Health must not clear a session")
         }
         val repo = DocumentsRepository(store, OkHttpClient.Builder().sslSocketFactory(trusted.sslSocketFactory(), trusted.trustManager).retryOnConnectionFailure(false).build())
-        repo.configure(server.url("/").toString())
+        repo.configure(server.url("/").newBuilder().host(loopback).build().toString())
         try { responses.forEach(server::enqueue); check(repo, server) } finally { server.shutdown() }
     }
     private fun response(status: Int, body: String = "{\"status\":\"Healthy\"}") = MockResponse().setResponseCode(status).setHeader("Content-Type", "application/json").setBody(body)
