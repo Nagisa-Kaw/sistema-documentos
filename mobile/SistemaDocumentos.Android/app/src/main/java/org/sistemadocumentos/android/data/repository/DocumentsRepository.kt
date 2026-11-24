@@ -51,6 +51,28 @@ class DocumentsRepository(private val store: SessionStore, private val client: O
         val value = Session(origin, tokens.accessToken, tokens.refreshToken, System.currentTimeMillis() + tokens.expiresIn * 1000)
         store.write(value); session = value
     }
+    /** Public readiness only; no credential, emission or mutating request is automatically replayed. */
+    suspend fun health() {
+        val stamp = boundary.snapshot()
+        val service = boundary.current(stamp) { api() }
+        for (attempt in 0..2) {
+            try {
+                val response = try { kotlinx.coroutines.withTimeout(6_000) { service.health() } }
+                    catch (_: kotlinx.coroutines.TimeoutCancellationException) { throw java.io.IOException("Readiness timeout") }
+                val result = response.body()?.use { body ->
+                    if (body.contentType()?.subtype != "json" || body.contentLength() > 4096) false
+                    else runCatching { com.google.gson.JsonParser.parseString(body.string()).asJsonObject["status"].asString == "Healthy" }.getOrDefault(false)
+                } ?: false
+                response.errorBody()?.close()
+                boundary.current(stamp) { Unit }
+                if (response.isSuccessful && result) return
+                if (response.isSuccessful) throw ApiFailure(502, "El servicio institucional no respondió como se esperaba. Contacta con soporte.")
+                if (response.code() !in listOf(502, 503, 504) || attempt == 2) throw ApiFailure(response.code(), "El servicio institucional está temporalmente indisponible. Inténtalo más tarde.")
+            } catch (e: javax.net.ssl.SSLException) { throw e }
+            catch (e: java.io.IOException) { if (attempt == 2) throw e }
+            delay((attempt + 1) * 600L)
+        }
+    }
     suspend fun login(email: String, password: String) {
         require(email.isNotBlank() && password.isNotBlank()) { "Completa correo y contraseña." }
         clearSession(SessionEnd.REPLACED)

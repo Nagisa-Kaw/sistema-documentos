@@ -6,6 +6,7 @@ import retrofit2.Response
 import retrofit2.http.*
 
 interface DocumentsApi {
+    @GET("health/ready") suspend fun health(): Response<okhttp3.ResponseBody>
     @POST("api/mobile/auth/login") suspend fun login(@Body body: LoginRequest): Response<TokenResponse>
     @POST("api/mobile/auth/refresh") suspend fun refresh(@Body body: RefreshRequest): Response<TokenResponse>
     @GET("api/mobile/auth/me") suspend fun me(@Header("Authorization") auth: String): Response<Profile>

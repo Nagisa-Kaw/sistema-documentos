@@ -7,7 +7,7 @@ import org.sistemadocumentos.android.data.security.EmissionSafety
 import org.sistemadocumentos.android.data.security.KeystoreEmissionLockStore
 import org.sistemadocumentos.android.util.InputSafety
 import org.sistemadocumentos.android.util.PdfFiles
-import java.io.File
+import org.sistemadocumentos.android.BuildConfig
 
 class AppContainer(context: Context) : MobileContainer {
     private val settings = context.getSharedPreferences("public-settings", Context.MODE_PRIVATE)
@@ -15,10 +15,11 @@ class AppContainer(context: Context) : MobileContainer {
         emissionSafety = EmissionSafety(KeystoreEmissionLockStore(context)))
     override val pdf = PdfFiles(context, repository)
     override var apiUrl: String
-        get() = settings.getString("api-origin", "") ?: ""
+        get() = EndpointConfiguration.resolve(BuildConfig.API_ORIGIN, BuildConfig.TECHNICAL_SETTINGS, settings.getString("api-origin", null))
         private set(value) { settings.edit().putString("api-origin", value).apply() }
     init { if (apiUrl.isNotBlank()) repository.configure(apiUrl); pdf.cleanup() }
     override fun configure(url: String) {
+        check(BuildConfig.TECHNICAL_SETTINGS) { "El servidor institucional se configura al compilar la aplicación." }
         val checked = InputSafety.apiOrigin(url)
         repository.configure(checked); apiUrl = checked
     }

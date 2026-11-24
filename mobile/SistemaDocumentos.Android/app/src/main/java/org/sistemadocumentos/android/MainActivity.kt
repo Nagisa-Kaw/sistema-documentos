@@ -5,8 +5,11 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.*
+import org.sistemadocumentos.android.ui.Appearance
+import org.sistemadocumentos.android.ui.SistemaDocsTheme
 import androidx.compose.material3.*
+import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -22,7 +25,16 @@ class MainActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val container = (application as DocumentsApplication).container
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            val preferences = remember { getSharedPreferences("appearance", MODE_PRIVATE) }
+            var appearance by remember { mutableStateOf(runCatching { Appearance.valueOf(preferences.getString("theme", "SYSTEM")!!) }.getOrDefault(Appearance.SYSTEM)) }
+            SistemaDocsTheme(appearance, { appearance = it; preferences.edit().putString("theme", it.name).apply() }) {
+                val lightBars = MaterialTheme.colorScheme.background.luminance() > .5f
+                SideEffect {
+                    androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = lightBars
+                        isAppearanceLightNavigationBars = lightBars
+                    }
+                }
                 val model: DocumentsViewModel = viewModel(factory = object : ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
                     override fun <T : ViewModel> create(modelClass: Class<T>): T = DocumentsViewModel(container) as T

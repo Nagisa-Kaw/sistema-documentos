@@ -71,7 +71,12 @@ fun PdfScreen(file: File, files: PdfAccess) {
         finally { working = false }
     }
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (count > 0) "PDF oficial · página ${page + 1} de $count" else "Abriendo PDF oficial…")
+        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(DocsIcons.Document, null)
+                Text(if (count > 0) "PDF oficial · página ${page + 1} de $count" else "Abriendo PDF oficial…", style = MaterialTheme.typography.titleSmall)
+            }
+        }
         if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it); TextButton(onClick = { retry++ }, enabled = !working) { Text("Reintentar visualización") } }
         bitmap?.let { image -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {

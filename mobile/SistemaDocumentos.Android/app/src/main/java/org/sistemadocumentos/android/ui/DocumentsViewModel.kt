@@ -28,7 +28,7 @@ data class MobileState(
     val validation: Validation? = null, val publications: List<Publication> = emptyList(),
     val publication: Publication? = null, val values: Map<String, String> = emptyMap(), val preparation: Preparation? = null,
     val lots: List<Lot> = emptyList(), val lot: Lot? = null, val signers: List<Signer> = emptyList(),
-    val signer: Signer? = null, val image: Bitmap? = null, val ready: Boolean = false
+    val signer: Signer? = null, val image: Bitmap? = null, val ready: Boolean = false, val connection: String? = null
 )
 
 class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
@@ -52,6 +52,10 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
         fun publish(transform: (MobileState) -> MobileState): Boolean = repo.boundary.publish(stamp) { _state.value = transform(_state.value) }
     }
     init { run {
+        if (container.apiUrl.isNotBlank()) {
+            repo.health()
+            publish { it.copy(connection = "Servicio disponible. Conexión segura verificada.") }
+        }
         if (container.apiUrl.isNotBlank() && repo.restore() && profile.value?.read == true && profile.value?.debeCambiarPassword != true) loadDashboard()
         recoverIfPending()
         publish { it.copy(ready = true) }
@@ -74,9 +78,15 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
         else publish { it.copy(message = "No hay sesión guardada para este servidor.") }
         recoverIfPending()
     }
+    fun checkConnection() = run {
+        publish { it.copy(connection = null) }
+        if (container.apiUrl.isBlank()) publish { it.copy(connection = "Servicio pendiente de activación institucional.") }
+        else { repo.health(); publish { it.copy(connection = "Servicio disponible. Conexión segura verificada.") } }
+    }
     fun configure(url: String) = run {
+        val target = if (_state.value.screen == Destination.SETTINGS) Destination.SETTINGS else Destination.HOME
         container.configure(url); acceptSessionChange()
-        publish { MobileState(ready = true, busy = true, message = "Servidor HTTPS configurado.") }
+        publish { MobileState(screen = target, ready = true, busy = true, message = "Servidor HTTPS configurado.") }
     }
     fun login(email: String, password: String) = run {
         try { repo.login(email, password) }
@@ -226,8 +236,8 @@ class DocumentsViewModel(val container: MobileContainer) : ViewModel() {
             is EmissionUnresolved -> e.message.orEmpty()
             is SessionChanged -> e.message.orEmpty()
             is ApiFailure -> e.message ?: "Operación no disponible."
-            is SSLException -> "Certificado HTTPS no confiable o nombre de servidor incorrecto. No se omitió la validación TLS."
-            is IOException -> "Sin conexión. Comprueba la red y el servidor; después reintenta."
+            is SSLException -> "No se pudo verificar la conexión segura con la institución. Inténtalo más tarde o avisa a soporte."
+            is IOException -> "Sin conexión con la institución. Comprueba Internet y vuelve a intentarlo. Tus operaciones pendientes se conservan."
             is IllegalArgumentException -> e.message ?: "Datos no admitidos."
             else -> "No se pudo completar la operación. Actualiza o reintenta."
         }

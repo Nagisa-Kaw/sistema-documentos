@@ -54,15 +54,14 @@ class DeviceQaTest {
         assertTrue(File(context.noBackupFilesDir, "qa-public.der").length() > 100)
     }
     private fun click(label: String) { compose.onNodeWithText(label, substring = false).performScrollTo().performClick() }
-    private fun menu(label: String) { compose.onNodeWithText("Menú").performClick(); compose.onNodeWithText(label, substring = false).performClick() }
+    private fun menu(label: String) { compose.onNodeWithContentDescription("Menú").performClick(); compose.onAllNodesWithText(label, substring = false).onLast().performClick() }
     private fun waitText(text: String) { compose.waitUntil(180_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() } }
     @Test fun realNativeScreens() {
         val qa = fixture()
         container.repository.clearSession()
-        compose.waitUntil(20_000) { compose.onAllNodesWithText("URL HTTPS de la API").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("URL HTTPS de la API").performTextReplacement(qa.api)
-        click("Guardar servidor"); waitText("Servidor HTTPS configurado.")
-        compose.onNodeWithText("Entendido").performClick()
+        waitText("Iniciar sesión")
+        assertEquals("QA uses its embedded endpoint", qa.api, container.apiUrl)
+        compose.onNodeWithText("URL HTTPS de la API").assertDoesNotExist()
         compose.onNodeWithText("Correo").performTextReplacement(qa.admin.email)
         compose.onNodeWithText("Contraseña", substring = false).performTextReplacement(qa.admin.password)
         click("Entrar"); waitText("Resumen del servidor")

@@ -17,13 +17,27 @@ cd mobile/SistemaDocumentos.Android
 
 Debug genera `app/build/outputs/apk/debug/app-debug.apk` instalable para desarrollo. Release genera `app/build/outputs/apk/release/app-release-unsigned.apk`: requiere una firma de distribución administrada antes de instalarse o publicarse. La compilación Release impide capturas de pantalla de contenido privado.
 
-## Instalar y conectar
+## Mobile 2.0: instalación y entornos
 
-1. Instala el APK Debug de un origen revisado; en equipos que bloquean instalación por USB puede instalarse manualmente desde Archivos.
-2. Abre la app y guarda el origen HTTPS de la **API**, sin `/api`, rutas ni datos de autenticación. No uses la URL de Web.
-3. Comprueba que el certificado tenga el nombre/IP de esa API y sea confiable. La app no permite omitir TLS.
-4. Para un servidor en LAN, Android17/API37 o posterior ofrece el permiso explícito de red local. Para la cámara, solicita el permiso al abrir el escáner; si se deniega, conserva consulta manual y acceso a Ajustes.
-5. Inicia sesión con una cuenta autorizada y revisa Perfil. La institución se administra en Web; una cuenta sin asignación ni autorización global explícita no obtiene acceso documental.
-6. Los PDF se descargan en caché privada. «Guardar PDF» abre el selector de Android; «Compartir PDF» abre el selector de aplicaciones y entrega una copia con permiso temporal. Las copias elegidas fuera de la app no se retiran al cerrar sesión.
+La instalación institucional abre directamente el acceso por correo/contraseña. La dirección HTTPS se incorpora al compilar; no se pide al usuario escribir URL, IP, puerto ni instalar certificados. Si no se proporciona el endpoint, la aplicación muestra **Servicio pendiente de activación** y no intenta conectar a un destino inventado.
+
+| Build | Endpoint de Gradle | Configuración técnica | Confianza TLS |
+|---|---|---|---|
+| `debug` (Desarrollo) | `developmentApiUrl` | Ajustes → Herramientas de desarrollo | Sistema |
+| `qa` (paquete separado `.qa`) | `qaApiUrl` | Solo QA | Sistema y CA pública temporal explícita |
+| `release` (Institucional) | `productionApiUrl` | No permite cambiar servidor; ignora preferencias antiguas | Solo sistema |
+
+Las propiedades se suministran al build o mediante el `gradle.properties` privado del entorno de compilación. Un `local.properties` antiguo no incorpora automáticamente una CA. No hay endpoint público verificado en este repositorio.
+
+```powershell
+# Solo después de contar con el origen institucional HTTPS real y verificado:
+.\gradlew.bat verifyProductionReadiness :app:assembleRelease "-PproductionApiUrl=$env:SISTEMADOCS_PRODUCTION_ORIGIN"
+# QA ficticia acreditada; la CA es pública, nunca PFX ni clave privada:
+.\gradlew.bat :app:assembleQa "-PqaApiUrl=$env:SISTEMADOCS_QA_ORIGIN" "-PqaCaFile=$env:SISTEMADOCS_QA_PUBLIC_CA"
+```
+
+`verifyProductionReadiness` rechaza una configuración vacía o un origen de desarrollo; es una comprobación del build, no prueba hosting, DNS ni disponibilidad pública. Release se entrega **sin firma**. Consulta [activación y verificación Mobile 2.0](SistemaDocumentos.Android/docs/MOBILE-2.0.md) para los requisitos externos y las pruebas realizadas.
+
+Los permisos de cámara se solicitan al abrir el escáner; si se deniegan, continúa disponible la consulta manual. La red local solo corresponde a entornos técnicos. Los PDF usan caché privada; Guardar/Compartir abre los selectores de Android. Las copias exportadas permanecen fuera de la caché tras cerrar sesión. La API conserva la autoridad sobre permisos, institución, folio, QR, firmas y PDF oficial.
 
 Las pruebas instrumentadas exigen una acreditación firmada y vigente del entorno QA antes de crear la Application. No ejecutes los harnesses históricos contra una base habitual. Un fallo de la guarda no equivale a una prueba funcional aprobada.

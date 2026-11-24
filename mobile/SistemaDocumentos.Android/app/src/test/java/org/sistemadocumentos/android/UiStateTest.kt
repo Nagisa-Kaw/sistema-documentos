@@ -16,7 +16,7 @@ class UiStateTest {
         assertEquals(Destination.HOME, initial.screen)
     }
     @Test fun networkErrorIsActionable() { assertTrue(DocumentsViewModel.userError(IOException("private-host-info")).startsWith("Sin conexión")) }
-    @Test fun certificateErrorNeverSuggestsTlsBypass() { assertTrue(DocumentsViewModel.userError(SSLHandshakeException("private-host-info")).contains("No se omitió")) }
+    @Test fun certificateErrorNeverSuggestsTlsBypass() { val message = DocumentsViewModel.userError(SSLHandshakeException("private-host-info")); assertTrue(message.contains("conexión segura")); assertTrue(message.contains("soporte")); assertFalse(message.contains("private-host-info")); assertFalse(message.contains("instalar certificados")) }
     @Test fun unknownFailureIsSanitized() { assertFalse(DocumentsViewModel.userError(IllegalStateException("secret-internal-path")).contains("secret")) }
     @Test fun permissionErrorHasNoStackTrace() { assertEquals("Permiso requerido", DocumentsViewModel.userError(ApiFailure(403, "Permiso requerido"))) }
     @Test fun pdfReturnsToDocumentBeforeSearch() {

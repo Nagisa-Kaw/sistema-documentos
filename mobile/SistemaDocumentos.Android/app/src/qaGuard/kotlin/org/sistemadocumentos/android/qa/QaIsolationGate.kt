@@ -34,7 +34,7 @@ object QaIsolationGate {
         var stage = "signed-proof"
         try {
             require(expectedRootHash.matches(Regex("[A-F0-9]{64}")))
-            require(context.packageName == "org.sistemadocumentos.android" && Build.HARDWARE == "ranchu")
+            require(context.packageName in listOf("org.sistemadocumentos.android", "org.sistemadocumentos.android.qa") && Build.HARDWARE == "ranchu")
             val assets = context.createPackageContext(context.packageName + ".test", 0).assets
             val payload = assets.open("qa-proof.json").use { it.readBytes() }
             require(payload.size in 100..16384)
@@ -46,6 +46,7 @@ object QaIsolationGate {
             require(Signature.getInstance("SHA256withRSA").run { initVerify(root.publicKey); update(payload); verify(signature) })
             val proof = JsonParser.parseString(String(payload, Charsets.UTF_8)).asJsonObject
             val api = proof["api"].asString
+            require(org.sistemadocumentos.android.BuildConfig.API_ORIGIN.let { it.isBlank() || it == api })
             val uri = URI(api)
             require(uri.scheme == "https" && uri.host in listOf("localhost", "127.0.0.1") && uri.port in 17000..17999 &&
                 uri.rawPath == "/" && uri.rawQuery == null && uri.rawFragment == null && uri.rawUserInfo == null)

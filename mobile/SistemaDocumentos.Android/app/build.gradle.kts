@@ -1,36 +1,67 @@
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.MessageDigest
-import java.util.Properties
+import java.net.URI
 
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose") }
+fun endpoint(property: String, production: Boolean = false): String {
+    val value = providers.gradleProperty(property).orElse("").get().trim()
+    if (value.isEmpty()) return ""
+    val uri = URI(value)
+    require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null && uri.rawPath in listOf("", "/") && (uri.port == -1 || uri.port in 1..65535)) { "$property requires an HTTPS origin without path or credentials." }
+    if (production) require(uri.port in listOf(-1, 443) && uri.host.lowercase().contains('.') && !uri.host.matches(Regex("[0-9.]+")) && !uri.host.contains(':') && !uri.host.lowercase().endsWith(".localhost") && !uri.host.lowercase().endsWith(".local") && !uri.host.lowercase().endsWith(".invalid") && !uri.host.lowercase().endsWith(".test")) { "Production requires the verified institutional public DNS name on HTTPS port 443." }
+    return uri.toASCIIString().trimEnd('/') + "/"
+}
+val productionEndpoint = endpoint("productionApiUrl", true)
+val developmentEndpoint = endpoint("developmentApiUrl")
+val qaEndpoint = endpoint("qaApiUrl")
+val instrumentationVariant = providers.gradleProperty("instrumentationVariant").orElse("debug").get()
+require(instrumentationVariant in listOf("debug", "qa"))
 android {
     namespace = "org.sistemadocumentos.android"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     buildToolsVersion = "37.0.0"
     defaultConfig {
         applicationId = "org.sistemadocumentos.android"
+        manifestPlaceholders["appLabel"] = "SistemaDocs"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "2.0.0"
         testInstrumentationRunner = "org.sistemadocumentos.android.GuardedQaRunner"
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
+    testBuildType = instrumentationVariant
+    buildTypes {
+        getByName("debug") {
+            manifestPlaceholders["appLabel"] = "SistemaDocs Dev"
+            buildConfigField("String", "API_ORIGIN", "\"$developmentEndpoint\"")
+            buildConfigField("boolean", "TECHNICAL_SETTINGS", "true")
+            buildConfigField("String", "ENVIRONMENT", "\"Desarrollo\"")
+        }
+        getByName("release") {
+            buildConfigField("String", "API_ORIGIN", "\"$productionEndpoint\"")
+            buildConfigField("boolean", "TECHNICAL_SETTINGS", "false")
+            buildConfigField("String", "ENVIRONMENT", "\"Institucional\"")
+        }
+        create("qa") {
+            initWith(getByName("debug"))
+            matchingFallbacks += listOf("debug")
+            applicationIdSuffix = ".qa"
+            manifestPlaceholders["appLabel"] = "SistemaDocs QA"
+            versionNameSuffix = "-qa"
+            buildConfigField("String", "API_ORIGIN", "\"$qaEndpoint\"")
+            buildConfigField("String", "ENVIRONMENT", "\"QA aislada\"")
+        }
+    }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     lint { abortOnError = true; checkReleaseBuilds = true }
     testOptions { unitTests.isReturnDefaultValues = true }
     sourceSets.getByName("test").kotlin.directories.add("src/qaGuard/kotlin")
     sourceSets.getByName("androidTest").kotlin.directories.add("src/qaGuard/kotlin")
 }
-// Opt-in public QA CA, generated only into ignored debug build resources; never a private key/PFX.
-// Optional workstation setting lives in ignored local.properties, not a tracked machine path.
-val localQaCaFile = providers.provider {
-    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { input ->
-        Properties().apply { load(input) }.getProperty("qa.ca.file")?.takeIf { it.isNotBlank() }
-    }
-}
-val qaCaFile = providers.gradleProperty("qaCaFile").orElse(localQaCaFile)
+// Opt-in public QA CA belongs only to the separate QA package; never a private key/PFX.
+val qaCaFile = providers.gradleProperty("qaCaFile")
 if (qaCaFile.isPresent) {
     val qaResources = layout.buildDirectory.dir("generated/qa-res")
     val generateQaCa = tasks.register("generateQaCa") {
@@ -49,8 +80,8 @@ if (qaCaFile.isPresent) {
             """.trimIndent())
         }
     }
-    android.sourceSets.getByName("debug").res.directories.add(qaResources.get().asFile.path)
-    tasks.configureEach { if (name == "preDebugBuild") dependsOn(generateQaCa) }
+    android.sourceSets.getByName("qa").res.directories.add(qaResources.get().asFile.path)
+    tasks.configureEach { if (name == "preQaBuild") dependsOn(generateQaCa) }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 // Public signed QA proof only. Generated trust pin is absent by default; no runtime bypass flag.
@@ -74,7 +105,7 @@ val generateQaTrust = tasks.register("generateQaTrust") {
 }
 android.sourceSets.getByName("androidTest").kotlin.directories.add(qaTrustSources.get().asFile.path)
 if (qaProofDir.isPresent) android.sourceSets.getByName("androidTest").assets.directories.add(qaProofDir.get())
-tasks.configureEach { if (name == "preDebugAndroidTestBuild" || name == "compileDebugAndroidTestKotlin") dependsOn(generateQaTrust) }
+tasks.configureEach { if (name == "pre${instrumentationVariant.replaceFirstChar { it.uppercase() }}AndroidTestBuild" || name == "compile${instrumentationVariant.replaceFirstChar { it.uppercase() }}AndroidTestKotlin") dependsOn(generateQaTrust) }
 dependencies {
     constraints {
         implementation("com.google.guava:guava:33.7.2-android") {
@@ -108,4 +139,9 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test:rules:1.7.0")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.0")
+}
+
+// The unsigned preview may be built with no host. Activation requires an explicitly supplied origin.
+tasks.register("verifyProductionReadiness") {
+    doLast { require(productionEndpoint.isNotBlank()) { "Production is blocked: supply -PproductionApiUrl with the verified institutional HTTPS origin. Hosting, DNS, TLS and external API checks are required separately." } }
 }
