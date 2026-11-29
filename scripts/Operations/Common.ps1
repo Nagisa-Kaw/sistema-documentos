@@ -51,11 +51,25 @@ function Invoke-SDMySql($MySql,[string]$PrivateRoot,[string]$Database,[string]$Q
     $credential=Assert-SDChild (Join-Path $private 'client.cnf') $private
     function Option([string]$Value) { if($Value -match '[\r\n\x00]') { throw 'Valor de configuración inválido.' }; return '"'+$Value.Replace('\','\\').Replace('"','\"')+'"' }
     $contents="[client]`nhost=$(Option $MySql.Host)`nport=$($MySql.Port)`nuser=$(Option $MySql.User)`npassword=$(Option $MySql.Password)`ndefault-character-set=utf8mb4`n"
+    $tls=$MySql.PSObject.Properties['SslMode']
+    if (-not $tls -and $MySql -is [System.Collections.IDictionary] -and $MySql.Contains('SslMode')) {
+        $tls=[pscustomobject]@{ Value=$MySql['SslMode'] }
+    }
+    if ($tls) {
+        if ($tls.Value -notin @('REQUIRED','VERIFY_IDENTITY')) { throw 'Modo TLS MySQL no admitido.' }
+        $contents+="ssl-mode=$($tls.Value)"+[Environment]::NewLine
+        if ($tls.Value -eq 'VERIFY_IDENTITY') {
+            $contents+="ssl-ca=$(Option (Assert-SDPath $MySql.SslCa))"+[Environment]::NewLine
+        }
+    }
     [IO.File]::WriteAllText($credential,$contents,[Text.UTF8Encoding]::new($false))
     $info=[Diagnostics.ProcessStartInfo]::new()
     $info.FileName=Join-Path (Assert-SDPath $MySql.BinDirectory) $(if($DumpFile){'mysqldump.exe'}else{'mysql.exe'})
     $info.UseShellExecute=$false; $info.CreateNoWindow=$true; $info.RedirectStandardOutput=$true; $info.RedirectStandardError=$true; $info.RedirectStandardInput=$true
-    $info.ArgumentList.Add('--defaults-extra-file='+$credential)
+    if ($tls) {
+        $info.ArgumentList.Add('--defaults-file='+$credential)
+        foreach ($arg in @('--protocol=TCP',('--host='+$MySql.Host),('--port='+$MySql.Port),('--user='+$MySql.User))) { $info.ArgumentList.Add($arg) }
+    } else { $info.ArgumentList.Add('--defaults-extra-file='+$credential) }
     if($DumpFile) {
         foreach($arg in @('--single-transaction','--quick','--routines','--triggers','--events','--no-tablespaces','--set-gtid-purged=OFF','--skip-dump-date',('--result-file='+$DumpFile),$Database)) { $info.ArgumentList.Add($arg) }
     } else { foreach($arg in @('--batch','--skip-column-names')) { $info.ArgumentList.Add($arg) }; if($Database){$info.ArgumentList.Add($Database)} }
