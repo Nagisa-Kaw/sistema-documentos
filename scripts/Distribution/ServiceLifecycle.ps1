@@ -44,7 +44,7 @@ function Remove-DistributionServices([string]$Release, [string]$ConfigRoot) {
     }
 }
 
-function Start-DistributionServices([string]$Release, [string]$ConfigRoot) {
+function Start-DistributionServices([string]$Release, [string]$ConfigRoot, [string]$DatabaseService) {
     foreach ($component in $components) { $null = Get-DistributionService $component $Release $ConfigRoot }
     $params = @{
         PackageRoot = $Release
@@ -55,10 +55,39 @@ function Start-DistributionServices([string]$Release, [string]$ConfigRoot) {
         ConfigureExisting = $true
     }
     & (Join-Path $Release 'scripts/Installation/Install-Services.ps1') @params | Out-Null
+    $sc = "$env:SystemRoot\System32\sc.exe"
     foreach ($component in $components) {
         $name = "$servicePrefix.$component"
-        Start-Service $name
-        (Get-Service $name).WaitForStatus('Running', [TimeSpan]::FromSeconds(45))
+        if ($DatabaseService) {
+            $code = Invoke-DistributionProcess $sc @('config',$name,'depend=',$DatabaseService)
+            if ($code -ne 0) { throw 'Windows no pudo vincular el servicio con MySQL dedicado.' }
+        }
+        Write-DistributionStatus "Iniciando servicio $name"
+        $running = $false
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+            $service = Get-Service $name
+            if ($service.Status -eq 'Stopped') {
+                $code = Invoke-DistributionProcess $sc @('start',$name) 75000
+                if ($code -notin @(0, 1053, 1056)) {
+                    throw "Windows rechazó el inicio de $name (código $code)."
+                }
+                if ($code -eq 1053) {
+                    Write-DistributionStatus "Windows devolvió 1053 al iniciar $name (intento $attempt)."
+                    if ($attempt -lt 3) { Start-Sleep -Seconds 3 }
+                    continue
+                }
+            }
+            try {
+                $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(45))
+                $running = $true
+                break
+            } catch {
+                if ($_.Exception.InnerException -isnot [ServiceProcess.TimeoutException]) { throw }
+                Write-DistributionStatus "$name todavía no está en ejecución (intento $attempt)."
+            }
+        }
+        if (-not $running) { throw "El servicio $name no respondió a tiempo tras tres comprobaciones. Consulta el registro Sistema de Windows." }
+        Write-DistributionStatus "Servicio $name en ejecución"
     }
 }
 

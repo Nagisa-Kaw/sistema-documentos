@@ -14,8 +14,8 @@ DisableDirPage=yes
 DisableProgramGroupPage=yes
 UninstallDisplayName=SistemaDocs Servidor
 PrivilegesRequired=admin
-ArchitecturesAllowed=x64os
-ArchitecturesInstallIn64BitMode=x64os
+ArchitecturesAllowed=x64compatible and not arm64
+ArchitecturesInstallIn64BitMode=x64compatible and not arm64
 MinVersion=10.0.17763
 WizardStyle=modern
 Compression=lzma2/fast
@@ -33,12 +33,22 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Files]
 Source: "{#BuildRoot}\payload.zip"; Flags: dontcopy nocompression
+Source: "{#BuildRoot}\Bootstrap.ps1"; Flags: dontcopy
+Source: "{#BuildRoot}\Prerequisites.json"; Flags: dontcopy
+#ifdef OfflinePowerShell
+Source: "{#BuildRoot}\PowerShell-7.6.10-win-x64.msi"; Flags: dontcopy nocompression
+Source: "{#BuildRoot}\PowerShell-LICENSE.txt"; DestDir: "{app}\Licencias"; Flags: ignoreversion
+Source: "{#BuildRoot}\PowerShell-ThirdPartyNotices.txt"; DestDir: "{app}\Licencias"; Flags: ignoreversion
+#endif
 Source: "{#BuildRoot}\Install-SistemaDocs.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildRoot}\Common.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildRoot}\PrerequisiteAssets.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildRoot}\Settings.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildRoot}\Deployment.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildRoot}\ServiceLifecycle.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildRoot}\Wizard.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildRoot}\ManagedMySql.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildRoot}\LabCertificate.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Code]
 var Prepared: Boolean;
@@ -55,42 +65,82 @@ begin
     Log('Se requiere la configuración interactiva.');
     Exit;
   end;
-  if not FileExists(PowerShellPath) then begin
-    MsgBox('Instala PowerShell 7.4 o posterior mediante el MSI oficial x64 antes de continuar.', mbError, MB_OK);
-    Exit;
-  end;
   Result := True;
 end;
 
 function RunController(const Directory, Action, Arguments: String): Boolean;
 var ExitCode: Integer;
 begin
-  Result := Exec(PowerShellPath, '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -STA -File "' +
+  Result := Exec(PowerShellPath, '-WindowStyle Hidden -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -STA -File "' +
     Directory + '\Install-SistemaDocs.ps1" -Action ' + Action + Arguments,
-    Directory, SW_HIDE, ewWaitUntilTerminated, ExitCode);
+    Directory, SW_SHOWNORMAL, ewWaitUntilTerminated, ExitCode);
   if Result then
+  begin
+    Log('Controlador ' + Action + ' devolvió ' + IntToStr(ExitCode));
     Result := ExitCode = 0;
+  end
+  else
+    Log('Windows no pudo iniciar el controlador ' + Action + ': ' + SysErrorMessage(ExitCode));
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var PhaseCode: Integer;
+    RegPath, Bootstrap: String;
 begin
   Result := '';
   if Prepared then Exit;
-  if CompareText(ExpandConstant('{app}'), ExpandConstant('{autopf}\SistemaDocs\Installer')) <> 0 then begin
-    Result := 'Este instalador requiere el directorio administrado en Archivos de programa.';
-    Exit;
-  end;
-  ExtractTemporaryFile('Install-SistemaDocs.ps1');
-  ExtractTemporaryFile('Common.ps1');
-  ExtractTemporaryFile('Settings.ps1');
-  ExtractTemporaryFile('Deployment.ps1');
-  ExtractTemporaryFile('ServiceLifecycle.ps1');
-  ExtractTemporaryFile('Wizard.ps1');
-  ExtractTemporaryFile('payload.zip');
-  if not RunController(ExpandConstant('{tmp}'), 'Install', ExpandConstant(' -Payload "{tmp}\payload.zip"')) then
-    Result := 'No se completó la instalación. Si hubo cambios pendientes, consulta la guía y el registro de ProgramData.'
-  else
+  RegPath := ExpandConstant('{commonappdata}\SistemaDocs-Distribucion\setup.log');
+  Bootstrap := ExpandConstant('-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{tmp}\Bootstrap.ps1"');
+  try
+    WizardForm.PreparingLabel.Caption := 'Preparando el registro de instalación...';
+    WizardForm.PreparingLabel.Visible := True;
+    ExtractTemporaryFile('Bootstrap.ps1');
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Bootstrap + ' -LogOnly',
+      ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, PhaseCode) then
+      RaiseException('Fallo al iniciar Windows PowerShell 5.1: ' + SysErrorMessage(PhaseCode));
+    if PhaseCode <> 0 then
+      RaiseException('Windows no pudo preparar el registro seguro en ProgramData.');
+    if CompareText(ExpandConstant('{app}'), ExpandConstant('{autopf}\SistemaDocs\Installer')) <> 0 then
+      RaiseException('Este instalador requiere el directorio administrado en Archivos de programa.');
+    ExtractTemporaryFile('Prerequisites.json');
+    ExtractTemporaryFile('PrerequisiteAssets.ps1');
+#ifdef OfflinePowerShell
+    ExtractTemporaryFile('PowerShell-7.6.10-win-x64.msi');
+#endif
+    WizardForm.PreparingLabel.Caption := 'Comprobando las dependencias. Se descargarán los componentes que falten.';
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Bootstrap + ' -PowerShellPath "' + PowerShellPath + '"',
+      ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, PhaseCode) then
+      RaiseException('Windows no pudo iniciar las dependencias: ' + SysErrorMessage(PhaseCode));
+    case PhaseCode of
+      0: ;
+      10: begin
+        NeedsRestart := True;
+        Result := 'Windows debe reiniciarse para completar un requisito. Ejecuta el instalador de nuevo después del reinicio.';
+        Exit;
+      end;
+      21: RaiseException('Falló la instalación de PowerShell 7 x64.');
+      22: RaiseException('Falló la instalación de Microsoft Visual C++ x64.');
+    else
+      RaiseException('Falló la preparación de Windows (código ' + IntToStr(PhaseCode) + ').');
+    end;
+    WizardForm.PreparingLabel.Caption := 'Preparando SistemaDocs y verificando el paquete de instalación...';
+    ExtractTemporaryFile('Install-SistemaDocs.ps1');
+    ExtractTemporaryFile('Common.ps1');
+    ExtractTemporaryFile('Settings.ps1');
+    ExtractTemporaryFile('Deployment.ps1');
+    ExtractTemporaryFile('ServiceLifecycle.ps1');
+    ExtractTemporaryFile('Wizard.ps1');
+    ExtractTemporaryFile('ManagedMySql.ps1');
+    ExtractTemporaryFile('LabCertificate.ps1');
+    ExtractTemporaryFile('payload.zip');
+    if not RunController(ExpandConstant('{tmp}'), 'Install', ExpandConstant(' -Payload "{tmp}\payload.zip"')) then
+      RaiseException('El controlador no completó la instalación.');
     Prepared := True;
+  except
+    Log(GetExceptionMessage);
+    Result := GetExceptionMessage + #13#10 + 'Registro: ' + RegPath + #13#10 +
+      'Registro de arranque: ' + ExpandConstant('{log}');
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

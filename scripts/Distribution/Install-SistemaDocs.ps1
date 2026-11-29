@@ -21,7 +21,11 @@ $statePath = Join-Path $dataRoot 'Private/state.sdc'
 $pending = Join-Path $dataRoot '.operation-pending'
 $logPath = Join-Path $dataRoot 'setup.log'
 $lock = $null
-$phase = 'Precondiciones'
+$phase = 'Permisos y registro'
+$ProgressPreference = 'SilentlyContinue'
+. "$PSScriptRoot/PrerequisiteAssets.ps1"
+. "$PSScriptRoot/ManagedMySql.ps1"
+. "$PSScriptRoot/LabCertificate.ps1"
 
 function Write-DistributionStatus([string]$Message) {
     [IO.File]::AppendAllText($logPath, ('{0:O} {1}{2}' -f [DateTime]::UtcNow, $Message, [Environment]::NewLine))
@@ -40,7 +44,7 @@ function Initialize-DistributionRoot {
         foreach ($sid in @($admins,$system)) {
             $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
         }
-        [IO.FileSystemAclExtensions]::CreateDirectory([IO.DirectoryInfo]::new($dataRoot), $acl) | Out-Null
+        [IO.FileSystemAclExtensions]::CreateDirectory($acl, $dataRoot) | Out-Null
     }
     $observed = Get-Acl -LiteralPath $dataRoot
     if (-not $observed.AreAccessRulesProtected -or $observed.GetOwner([Security.Principal.SecurityIdentifier]) -ne $admins) {
@@ -71,13 +75,35 @@ try {
     }
     Initialize-DistributionRoot
     $lock = [IO.File]::Open((Assert-SDPath (Join-Path $dataRoot '.installer.lock')), 'OpenOrCreate','ReadWrite','None')
-    if (Test-Path -LiteralPath $pending) { throw 'Hay una operación interrumpida. Revisa el procedimiento de recuperación antes de continuar.' }
+    Write-DistributionStatus ("Controlador $Action iniciado")
     $state = if (Test-Path -LiteralPath $statePath) { Read-SDConfig $statePath } else { $null }
     if ($state -and $state.Schema -ne 1) { throw 'Estado de instalación incompatible.' }
+    $recoveredRelease = ''
+    if (Test-Path -LiteralPath $pending) {
+        $phase = 'Recuperación de una operación interrumpida'
+        $marker = [IO.File]::ReadAllText((Assert-SDPath $pending))
+        if (-not $state -and $Action -eq 'Install' -and $marker -cmatch '^managed:([0-9a-f]{24})$') {
+            $interrupted = $Matches[1]
+            $configOld = Get-KnownConfig $interrupted
+            $recoveredRelease = Get-KnownRelease $interrupted
+            Remove-DistributionServices $recoveredRelease $configOld
+            $retired = New-SDPrivateDirectory (Join-Path $dataRoot "Private/interrupted-$([guid]::NewGuid().ToString('N'))")
+            if (Test-Path -LiteralPath $configOld) { [IO.Directory]::Move($configOld, (Join-Path $retired 'Config')) }
+            foreach ($file in @('server.pfx','migrate.sdc','mysql-ca.pem')) {
+                $old = Assert-SDPath (Join-Path $dataRoot "Private/$file")
+                if (Test-Path -LiteralPath $old) { [IO.File]::Move($old, (Join-Path $retired $file)) }
+            }
+            Write-DistributionStatus 'Configuración previa archivada. El esquema previo se conserva; el reintento empleará otro esquema vacío.'
+        } elseif (-not ($state -and $state.Installed -and $marker -cin @($state.Id,"managed:$($state.Id)"))) {
+            throw 'Se requiere revisión del estado de la instalación o actualización interrumpida.'
+        }
+        Remove-Item -LiteralPath $pending -Force
+    }
     if ($Action -eq 'Remove') {
         if (-not $state) { throw 'No se encontró una instalación gestionada.' }
         $phase = 'Desinstalación'
         Remove-DistributionServices (Get-KnownRelease $state.Id) (Get-KnownConfig $state.Id)
+        Remove-DistributionLabTrust
         foreach ($directory in Get-ChildItem -LiteralPath (Assert-SDPath $releaseRoot) -Directory) {
             if ($directory.Name -cnotmatch '^(?:[0-9a-f]{24}|(?:staging|retired)-[0-9a-f]{32})$') { continue }
             $target = Assert-SDChild $directory.FullName $releaseRoot
@@ -91,14 +117,18 @@ try {
     }
 
     $phase = 'Verificación del paquete'
-    foreach ($path in @($dataRoot,$releaseRoot)) {
+    foreach ($path in @($dataRoot,$releaseRoot,$PSScriptRoot)) {
         $null = Assert-SDPath $path
         if ([IO.DriveInfo]::new([IO.Path]::GetPathRoot($path)).AvailableFreeSpace -lt 3GB) {
             throw 'Se requieren al menos 3 GB libres en los volúmenes de instalación.'
         }
     }
-    $package = Join-Path ([IO.Path]::GetDirectoryName((Assert-SDPath $Payload))) 'payload'
+    $package = Join-Path ([IO.Path]::GetDirectoryName((Assert-SDPath $Payload))) "payload-$([guid]::NewGuid().ToString('N'))"
     [IO.Compression.ZipFile]::ExtractToDirectory($Payload, $package)
+    $phase = 'Navegador de renderizado'
+    $browserRelease = if ($state) { Get-KnownRelease $state.Id } else { $recoveredRelease }
+    Restore-DistributionBrowser $package $browserRelease
+    $phase = 'Verificación del paquete'
     $packageInfo = Test-DistributionPackage $package
     $release = Get-KnownRelease $packageInfo.Id
     $config = Get-KnownConfig $packageInfo.Id
@@ -116,9 +146,21 @@ try {
             if (Get-DistributionService $component $release $config) { throw 'El servicio ya está registrado.' }
         }
         $data = Get-DistributionInitialInput
-        Assert-DistributionInput $data
+        $managed = $data.Engine -eq 'MySQL dedicado de SistemaDocs'
+        if ($data.Profile -eq 'Laboratorio local') {
+            $phase = 'Certificado HTTPS de laboratorio'
+            $lab = Initialize-DistributionLabCertificate
+            $data.Pfx = $lab.Pfx
+            $data.PfxPassword = $lab.Password
+        }
+        if ($managed) { Assert-DistributionInput $data -BeforeDatabase }
+        else { Assert-DistributionInput $data }
     } else {
         $data = $state.Data
+        $managed = $data.PSObject.Properties['Engine'] -and $data.Engine -eq 'MySQL dedicado de SistemaDocs'
+        if ($data.PSObject.Properties['Profile'] -and $data.Profile -eq 'Laboratorio local') {
+            $null = Initialize-DistributionLabCertificate
+        }
         if ($state.Installed) {
             foreach ($component in $components) { $null = Get-DistributionService $component $previousRelease $previousConfig }
         } else {
@@ -126,11 +168,24 @@ try {
                 if (Get-DistributionService $component $release $config) { throw 'El servicio sigue registrado.' }
             }
         }
-        if ($switching) { $backupInput = Get-DistributionBackupInput }
+        if ($switching -and -not $managed) { $backupInput = Get-DistributionBackupInput }
     }
 
-    [IO.File]::WriteAllText($pending,$packageInfo.Id)
+    $markerValue = if ($fresh -and $managed) { "managed:$($packageInfo.Id)" } else { $packageInfo.Id }
+    $databaseService = if ($managed) { $mysqlServiceName } else { '' }
+    [IO.File]::WriteAllText($pending,$markerValue)
     try {
+        if ($managed) {
+            $phase = 'Instalación y arranque de MySQL dedicado'
+            $instance = Start-ManagedMySql
+            if ($fresh) {
+                $phase = 'Creación de la base exclusiva'
+                New-ManagedMySqlDatabase $instance $data
+                Assert-DistributionInput $data
+            } elseif ($switching) {
+                $backupInput = @{BinDirectory=(Join-Path $instance.Binary 'bin'); User=$data.BackupUser; Password=$data.BackupPassword}
+            }
+        }
         $phase = 'Preparación de binarios'
         $valid = $false
         if (Test-Path -LiteralPath $release) {
@@ -145,7 +200,12 @@ try {
         if ($fresh) {
             $phase = 'Migración y administrador inicial'
             Invoke-DistributionFresh $data $release $packageInfo.Browser $config
-            $data = $data | Select-Object Mode,Institution,WebUrl,ApiUrl,Bind,PfxPassword,DbHost,DbPort,Database,RuntimeUser,RuntimePassword
+            if ($managed) { Disable-ManagedMigrationAccount $instance $data }
+            $retained = @{}
+            foreach ($key in @('Mode','Profile','Engine','Institution','WebUrl','ApiUrl','Bind','PfxPassword','DbHost','DbPort','Database','RuntimeUser','RuntimePassword','BackupUser','BackupPassword')) {
+                if ($data.ContainsKey($key)) { $retained[$key] = $data[$key] }
+            }
+            $data = $retained
         } else {
             $phase = 'Comprobación del esquema existente'
             if (-not (Test-Path -LiteralPath $config)) { $null = Initialize-DistributionConfig $data $release $packageInfo.Browser $config }
@@ -161,7 +221,7 @@ try {
 
         $phase = 'Arranque y verificación HTTPS'
         $ownCandidate = $true
-        Start-DistributionServices $release $config
+        Start-DistributionServices $release $config $databaseService
         Test-DistributionHealth $data
         $phase = 'Registro de la versión activa'
         Save-DistributionState @{Schema=1; Id=$packageInfo.Id; Installed=$true; Data=$data}
@@ -175,7 +235,7 @@ try {
             Remove-DistributionServices $release $config
         }
         if ($recoverOld) {
-            Start-DistributionServices $previousRelease $previousConfig
+            Start-DistributionServices $previousRelease $previousConfig $databaseService
             Test-DistributionHealth $data
             Write-DistributionStatus 'Versión anterior recuperada'
         }
@@ -183,9 +243,19 @@ try {
         throw
     }
 } catch {
-    if ($lock) { Write-DistributionStatus ("Bloqueado en " + $phase + ' [' + $_.Exception.GetType().Name + ']') }
-    $hint = if (Test-Path -LiteralPath $pending) { ' Se conservó el marcador de recuperación.' } else { '' }
-    Show-DistributionMessage "No se completó la operación en «$phase».$hint Consulta la guía de administración y el registro en $logPath." 'Error'
+    $detail = $_.Exception.Message
+    $explicit = $_.FullyQualifiedErrorId.StartsWith($detail, [StringComparison]::Ordinal) -and $detail -match '^[^\r\n]{1,220}$' -and
+        $detail -match '^(?:La |El |Los |No |Revisa|Indica|Se |Faltan|Falta|Firma |Windows |Ya |Hay |PowerShell |Código |Tiempo |Comando |Usa )'
+    try {
+        $position = $_.InvocationInfo
+        if ($lock) {
+            $scriptName = if ($position.ScriptName) { Split-Path -Leaf $position.ScriptName } else { 'controlador' }
+            Write-DistributionStatus ("Fallo en {0} [{1}; {2}, línea {3}]" -f $phase, $_.Exception.GetType().Name, $scriptName, $position.ScriptLineNumber)
+            if ($explicit) { Write-DistributionStatus $detail }
+        }
+    } catch {}
+    $hint = if ($explicit) { "`r`n$detail" } else { '' }
+    Show-DistributionMessage "No se completó «$phase».$hint`r`nRegistro: $logPath" 'Error'
     exit 1
 } finally { if ($lock) { $lock.Dispose() } }
 

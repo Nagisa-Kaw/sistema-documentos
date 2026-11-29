@@ -16,7 +16,7 @@ function Get-DistributionDatabase([string]$Database) {
     return $Database
 }
 
-function Assert-DistributionCertificate([string]$Path, [string]$Password, [Uri[]]$Origins) {
+function Assert-DistributionCertificate([string]$Path, [string]$Password, [Uri[]]$Origins, [switch]$Lab) {
     $certificates = [Security.Cryptography.X509Certificates.X509Certificate2Collection]::new()
     $chain = [Security.Cryptography.X509Certificates.X509Chain]::new($true)
     try {
@@ -33,6 +33,7 @@ function Assert-DistributionCertificate([string]$Path, [string]$Password, [Uri[]
         $chain.ChainPolicy.ExtraStore.AddRange($certificates)
         $chain.ChainPolicy.ApplicationPolicy.Add([Security.Cryptography.Oid]::new('1.3.6.1.5.5.7.3.1')) | Out-Null
         $chain.ChainPolicy.UrlRetrievalTimeout = [TimeSpan]::FromSeconds(10)
+        if ($Lab) { $chain.ChainPolicy.RevocationMode = 'NoCheck' }
         if (-not $chain.Build($certificate)) { throw 'Windows no pudo verificar la cadena TLS de servidor. Revisa vigencia, CA y revocación.' }
     } finally {
         $chain.Dispose()

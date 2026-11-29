@@ -4,10 +4,12 @@ Add-Type -AssemblyName System.Drawing
 function Show-DistributionForm([string]$Title, [string]$Description, [object[]]$Fields) {
     $form = [Windows.Forms.Form]::new()
     $form.Text = $Title
-    $form.ClientSize = [Drawing.Size]::new(760, 630)
+    $height = [Math]::Clamp(180 + ($Fields.Count * 42), 300, 480)
+    $form.ClientSize = [Drawing.Size]::new(690, $height)
     $form.StartPosition = 'CenterScreen'
-    $form.MinimumSize = [Drawing.Size]::new(680, 500)
+    $form.MinimumSize = [Drawing.Size]::new(600, 300)
     $form.Font = [Drawing.Font]::new('Segoe UI', 10)
+    $form.TopMost = $true
 
     $intro = [Windows.Forms.Label]::new()
     $intro.Text = $Description
@@ -83,15 +85,29 @@ function Show-DistributionForm([string]$Title, [string]$Description, [object[]]$
 }
 
 function Get-DistributionInitialInput {
-    $site = Show-DistributionForm 'SistemaDocs · Servidor y HTTPS' 'Elige la modalidad, los orígenes que usarán los clientes y un PFX válido para ambos. Windows debe confiar en la CA.' @(
+    $profile = Show-DistributionForm 'SistemaDocs · Entorno' 'Laboratorio usa datos de prueba, HTTPS local y una CA temporal instalada en esta máquina. Institucional requiere DNS y un certificado de confianza.' (
+        ,@('Profile','Entorno',@('Laboratorio local','Institucional')))
+    $site = Show-DistributionForm 'SistemaDocs · Institución' 'Elige la modalidad y el nombre de la primera institución.' @(
         @('Mode','Modalidad',@('Independiente','Central')),
-        @('Institution','Nombre de la primera institución','text'),
+        @('Institution','Nombre de la primera institución','text'))
+    if ($profile.Profile -eq 'Laboratorio local') {
+        $tls = @{WebUrl='https://localhost:7443'; ApiUrl='https://localhost:7444'; Bind='127.0.0.1'}
+        $engine = @{Engine='MySQL dedicado de SistemaDocs'; ConfirmEmpty=$true}
+    } else {
+        $tls = Show-DistributionForm 'SistemaDocs · HTTPS institucional' 'Indica los orígenes que usarán los clientes y un PFX válido para ambos. Windows debe confiar en la CA.' @(
         @('WebUrl','Origen HTTPS de la Web','text'),
         @('ApiUrl','Origen HTTPS de la API','text'),
         @('Bind','Dirección IPv4 de escucha','text','127.0.0.1'),
         @('Pfx','Ruta absoluta del PFX','text'),
         @('PfxPassword','Contraseña del PFX','secret'))
-    $db = Show-DistributionForm 'SistemaDocs · MySQL' 'TI debe aprovisionar una base vacía exclusiva y dos cuentas con permisos distintos. Para MySQL remoto, proporciona la CA en PEM.' @(
+        $engine = Show-DistributionForm 'SistemaDocs · MySQL' 'La opción dedicada instala un servicio de MySQL en esta máquina y prepara una base vacía. Con un servidor de TI, autoriza el uso exclusivo de una base nueva y vacía.' @(
+            @('Engine','Base de datos',@('MySQL dedicado de SistemaDocs','MySQL gestionado por TI')),
+            @('ConfirmEmpty','Autorizo inicializar una base exclusiva vacía','check'))
+    }
+    if (-not $engine.ConfirmEmpty) { throw 'Se requiere autorización para inicializar una base exclusiva vacía.' }
+    $db = @{}
+    if ($engine.Engine -eq 'MySQL gestionado por TI') {
+        $db = Show-DistributionForm 'SistemaDocs · MySQL de TI' 'Proporciona la base vacía, dos cuentas dedicadas y, para MySQL remoto, la CA en formato PEM.' @(
         @('DbHost','Servidor MySQL','text','127.0.0.1'),
         @('DbPort','Puerto MySQL','text','3306'),
         @('Database','Base exclusiva con prefijo sd_','text'),
@@ -100,12 +116,13 @@ function Get-DistributionInitialInput {
         @('RuntimePassword','Contraseña de operación','secret'),
         @('MigrationUser','Usuario de migración','text'),
         @('MigrationPassword','Contraseña de migración','secret'))
-    $admin = Show-DistributionForm 'SistemaDocs · Administrador inicial' 'Esta cuenta podrá administrar todas las instituciones. Usa una cuenta nominativa. El sistema exigirá cambiar la contraseña temporal en el primer acceso.' @(
+    }
+    $admin = Show-DistributionForm 'SistemaDocs · Administrador inicial' 'La cuenta tiene acceso global. Usa 12 caracteres o más, con mayúscula, minúscula, número y símbolo. El sistema exigirá cambiar la contraseña temporal al ingresar.' @(
         @('AdminEmail','Correo del administrador','text'),
         @('AdminPassword','Contraseña temporal','secret'),
         @('RepeatPassword','Repite la contraseña temporal','secret'),
         @('ConfirmGlobal','Acceso global a las instituciones','check'))
-    return $site + $db + $admin
+    return $profile + $site + $tls + $engine + $db + $admin
 }
 
 function Get-DistributionBackupInput {

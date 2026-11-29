@@ -1,0 +1,20 @@
+{
+  "PowerShell": {
+    "File": "PowerShell-7.6.10-win-x64.msi",
+    "Url": "https://github.com/PowerShell/PowerShell/releases/download/v7.6.10/PowerShell-7.6.10-win-x64.msi",
+    "Sha256": "7D8DAEA48B450D4D62FCD1AC4D6FAA7AC2DB5E11ABA5061EE81B7496ADCA8C07",
+    "Signer": "^Microsoft Corporation$"
+  },
+  "VisualCpp": {
+    "File": "vc_redist.x64.exe",
+    "Url": "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe",
+    "Sha256": "9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9",
+    "Signer": "^Microsoft Corporation$"
+  },
+  "MySQL": {
+    "File": "mysql-8.4.13.1-winx64.msi",
+    "Url": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-winx64.msi",
+    "Sha256": "D226C769FBC9E2FDB3DA05ECDA1409C6E44B58A3404E01EF2F524EEFF2DB627C",
+    "Signer": "^Oracle America, Inc\\.$"
+  }
+}

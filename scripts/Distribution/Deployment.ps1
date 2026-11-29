@@ -1,5 +1,4 @@
-function Assert-DistributionInput($Data) {
-    $null = Get-DistributionDatabase $Data.Database
+function Assert-DistributionInput($Data, [switch]$BeforeDatabase) {
     $api = Get-DistributionOrigin $Data.ApiUrl
     $web = Get-DistributionOrigin $Data.WebUrl
     if ($api.Port -eq $web.Port) { throw 'API y Web deben usar puertos distintos en este servidor.' }
@@ -18,6 +17,15 @@ function Assert-DistributionInput($Data) {
         throw 'Revisa modalidad, nombre, confirmación del acceso global y coincidencia de contraseña (mínimo 12 caracteres).'
     }
     if ($Data.AdminEmail -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$' -or $Data.AdminEmail.Length -gt 254) { throw 'Indica un correo válido.' }
+    if ($Data.AdminPassword -cnotmatch '[a-z]' -or $Data.AdminPassword -cnotmatch '[A-Z]' -or
+        $Data.AdminPassword -notmatch '[0-9]' -or $Data.AdminPassword -notmatch '[^A-Za-z0-9]') {
+        throw 'La contraseña temporal debe incluir mayúscula, minúscula, número y símbolo.'
+    }
+    if ($BeforeDatabase) {
+        Assert-DistributionCertificate $Data.Pfx $Data.PfxPassword @($api,$web) -Lab:($Data.Profile -eq 'Laboratorio local')
+        return
+    }
+    $null = Get-DistributionDatabase $Data.Database
     if ($Data.DbHost -notmatch '^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$' -or $Data.DbPort -notmatch '^[0-9]{1,5}$' -or
         [int]$Data.DbPort -lt 1 -or [int]$Data.DbPort -gt 65535 -or $Data.RuntimeUser -notmatch '^sd_[a-z0-9_]{1,29}$' -or
         $Data.MigrationUser -notmatch '^sd_[a-z0-9_]{1,29}$' -or $Data.RuntimeUser -eq $Data.MigrationUser -or
@@ -33,7 +41,7 @@ function Assert-DistributionInput($Data) {
             throw 'Instala las familias Arial y Times New Roman y sus estilos antes de continuar.'
         }
     }
-    Assert-DistributionCertificate $Data.Pfx $Data.PfxPassword @($api,$web)
+    Assert-DistributionCertificate $Data.Pfx $Data.PfxPassword @($api,$web) -Lab:($Data -is [hashtable] -and $Data['Profile'] -eq 'Laboratorio local')
 }
 
 function Initialize-DistributionConfig($Data, [string]$Release, [string]$Browser, [string]$Config) {
@@ -118,5 +126,36 @@ function Repair-DistributionPackage([string]$Release, [string]$Package) {
         try { [IO.Directory]::Move($staged, $Release) }
         catch { [IO.Directory]::Move($quarantined, $Release); throw }
     } else { [IO.Directory]::Move($staged, $Release) }
+}
+
+function Restore-DistributionBrowser([string]$Package, [string]$PreviousRelease) {
+    $target = Join-Path $Package 'Browser'
+    $browser = Get-Content -LiteralPath (Join-Path $target 'manifest.json') -Raw | ConvertFrom-Json
+    $expected = "https://storage.googleapis.com/chrome-for-testing-public/$($browser.browserVersion)/win64/chrome-win64.zip"
+    if ($browser.provider -ne 'ChromeForTesting' -or $browser.browserVersion -cnotmatch '^\d+\.\d+\.\d+\.\d+$' -or
+        $browser.source -cne $expected -or $browser.archiveSha256 -cnotmatch '^[0-9a-f]{64}$') {
+        throw 'El manifiesto del navegador no identifica un ZIP oficial verificado.'
+    }
+    if ($PreviousRelease) {
+        try {
+            $null = Test-DistributionPackage $PreviousRelease
+            $existing = Join-Path $PreviousRelease 'Browser'
+            if ((Get-FileHash (Join-Path $existing 'manifest.json')).Hash -eq (Get-FileHash (Join-Path $target 'manifest.json')).Hash) {
+                Copy-SDTree (Join-Path $existing 'chrome-win64') (Join-Path $target 'chrome-win64')
+                return
+            }
+        } catch { Write-DistributionStatus 'Se descargará el navegador para reparar la copia local.' }
+    }
+    $archive = Join-Path $PSScriptRoot "chrome-$([guid]::NewGuid().ToString('N')).zip"
+    try {
+        Write-DistributionStatus 'Descargando Chrome for Testing fijado para Playwright'
+        Invoke-WebRequest -Uri $expected -OutFile $archive -TimeoutSec 900
+        if ((Get-FileHash -LiteralPath $archive).Hash.ToLowerInvariant() -cne $browser.archiveSha256) {
+            throw 'El SHA-256 del navegador no coincide.'
+        }
+        [IO.Compression.ZipFile]::ExtractToDirectory($archive, $target)
+    } finally {
+        if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
+    }
 }
 
