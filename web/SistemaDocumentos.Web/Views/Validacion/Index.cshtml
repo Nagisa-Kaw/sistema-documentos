@@ -1,115 +1,162 @@
+@model SistemaDocumentos.Web.Models.ValidacionPublicaViewModel
 @{
     ViewData["Title"] = "Validación QR";
+    // La cookie ya fue contrastada con la API por AccountCookieEvents.
+    // Nunca mostrar el shell privado con claims rechazados o acceso pendiente.
+    var usarPanelAdministrativo = User.Identity?.IsAuthenticated == true
+        && Context.Items["AuthUnavailable"] is not true
+        && Context.Items["DebeCambiarPassword"] is not true;
+    Layout = usarPanelAdministrativo ? "_Layout" : "_ValidacionPublicaLayout";
+    var resultado = Model.Resultado;
+    var estado = resultado?.Resultado ?? "";
+    var estilo = estado switch
+    {
+        "Valido" => "validation-result-valid",
+        "Vencido" => "validation-result-expired",
+        "Cancelado" or "Revocado" => "validation-result-expired",
+        _ => "validation-result-missing"
+    };
+    var icono = estado switch
+    {
+        "Valido" => "fa-circle-check",
+        "Vencido" or "Cancelado" or "Revocado" => "fa-circle-exclamation",
+        _ => "fa-circle-xmark"
+    };
+    var titulo = estado switch
+    {
+        "Valido" => "Documento válido",
+        "Vencido" => "Documento vencido",
+        "Cancelado" => "Documento cancelado",
+        "Revocado" => "Documento revocado",
+        _ => "Documento no encontrado"
+    };
+    var descripcion = estado switch
+    {
+        "Valido" => "La emisión se encuentra vigente en el sistema.",
+        "Vencido" => "La vigencia del documento ha terminado.",
+        "Cancelado" => "La emisión fue cancelada y ya no es válida.",
+        "Revocado" => "La emisión fue revocada y ya no es válida.",
+        _ => "No existe una emisión asociada a ese token o código. Revisa el valor completo."
+    };
 }
 
-<div class="validation-grid">
-
-    <section class="content-card validation-panel">
-
-        <div class="validation-heading">
-            <div class="stat-card-icon">
-                <i class="fa-solid fa-qrcode"></i>
+<div class="validation-workspace">
+    @if (usarPanelAdministrativo)
+    {
+        <div class="validation-section-heading">
+            <div>
+                <h2>Consulta de documentos</h2>
+                <p>Verifica el estado de una emisión sin salir del panel. La consulta muestra únicamente información pública.</p>
             </div>
+            <a class="btn btn-outline-primary" asp-controller="Validacion" asp-action="Index">
+                <i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i>
+                Validar otro documento
+            </a>
+        </div>
+    }
 
+<div class="validation-grid">
+    <section class="content-card validation-panel">
+        <div class="validation-heading">
+            <div class="stat-card-icon"><i class="fa-solid fa-qrcode" aria-hidden="true"></i></div>
             <div>
                 <h3>Validar documento</h3>
-                <p class="text-muted mb-0">Escanea el código QR o captura el folio manualmente.</p>
+                <p class="text-muted mb-0">Consulta una emisión mediante su enlace QR o código de validación.</p>
             </div>
         </div>
 
-        <div class="qr-reader" aria-label="Área para lector de código QR">
-            <div class="qr-reader-corners"></div>
-            <div class="qr-reader-content">
-                <i class="fa-solid fa-camera"></i>
-                <strong>Lector QR</strong>
-                <span>La cámara se habilitará al conectar el validador.</span>
+        <div class="validation-guidance">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+            <div>
+                <strong>Validación por enlace o código</strong>
+                <p>Abre el enlace del QR del documento o pega su código completo en el formulario.</p>
+                <small>Esta pantalla no activa la cámara ni funciona como lector de QR.</small>
             </div>
         </div>
 
-        <div class="validation-divider"><span>o captura el código</span></div>
+        <div class="validation-divider"><span>consulta manual</span></div>
 
-        <div class="validation-form">
-            <label class="form-label" for="codigoDocumento">Folio o código del documento</label>
-
+        <form class="validation-form" asp-controller="Validacion" asp-action="Consultar" method="post">
+            <label class="form-label" for="codigoDocumento">Código de validación o enlace QR</label>
             <div class="validation-input-row">
                 <div class="search-box">
-                    <i class="fa-solid fa-keyboard"></i>
+                    <i class="fa-solid fa-keyboard" aria-hidden="true"></i>
                     <input id="codigoDocumento"
+                           name="codigo"
                            type="text"
                            class="form-control"
-                           placeholder="Ej. DOC-000128" />
+                           value="@Model.CodigoIngresado"
+                           autocomplete="off"
+                           spellcheck="false"
+                           maxlength="256"
+                           placeholder="Pega el código completo"
+                           required />
                 </div>
-
-                <button type="button" class="btn btn-primary">
-                    <i class="fa-solid fa-magnifying-glass"></i>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                     Validar documento
                 </button>
             </div>
-        </div>
-
+            <p class="validation-help">La consulta es de solo lectura. El folio por sí solo no permite validar un documento.</p>
+        </form>
     </section>
 
-    <section class="content-card validation-results">
-
+    <section class="content-card validation-results" aria-live="polite">
         <div class="documents-header">
             <div>
                 <h3>Resultado de validación</h3>
-                <p class="text-muted mb-0">Ejemplos de los estados que mostrará el sistema.</p>
+                <p class="text-muted mb-0">Información de la emisión registrada, sin datos internos.</p>
             </div>
         </div>
 
-        <div class="validation-result-list">
-
-            <article class="validation-result-card validation-result-valid">
+        @if (!Model.ConsultaRealizada)
+        {
+            <div class="validation-empty-state">
+                <i class="fa-solid fa-file-circle-question" aria-hidden="true"></i>
+                <strong>Sin consulta todavía</strong>
+                <span>Ingresa un código o abre el enlace QR para ver el estado real del documento.</span>
+            </div>
+        }
+        else if (Model.ErrorServicio)
+        {
+            <article class="validation-result-card validation-result-missing" role="alert">
                 <div class="validation-result-status">
-                    <i class="fa-solid fa-circle-check"></i>
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                     <div>
-                        <strong>Documento válido</strong>
-                        <span>El documento se encuentra vigente.</span>
-                    </div>
-                </div>
-
-                <dl class="validation-details">
-                    <div><dt>Folio</dt><dd>DOC-000128</dd></div>
-                    <div><dt>Tipo de documento</dt><dd>Constancia</dd></div>
-                    <div><dt>Propietario</dt><dd>Juan Pérez</dd></div>
-                    <div><dt>Fecha de emisión</dt><dd>03/09/2026</dd></div>
-                    <div><dt>Vigencia</dt><dd>03/09/2027</dd></div>
-                    <div><dt>Estado</dt><dd><span class="status-badge status-active">Vigente</span></dd></div>
-                </dl>
-            </article>
-
-            <article class="validation-result-card validation-result-expired">
-                <div class="validation-result-status">
-                    <i class="fa-solid fa-circle-exclamation"></i>
-                    <div>
-                        <strong>Documento vencido</strong>
-                        <span>El documento existe, pero su vigencia terminó.</span>
-                    </div>
-                </div>
-
-                <dl class="validation-details">
-                    <div><dt>Folio</dt><dd>DOC-000126</dd></div>
-                    <div><dt>Tipo de documento</dt><dd>Constancia</dd></div>
-                    <div><dt>Propietario</dt><dd>Carlos Ramírez</dd></div>
-                    <div><dt>Fecha de emisión</dt><dd>25/08/2025</dd></div>
-                    <div><dt>Vigencia</dt><dd>25/08/2026</dd></div>
-                    <div><dt>Estado</dt><dd><span class="status-badge status-expired">Vencido</span></dd></div>
-                </dl>
-            </article>
-
-            <article class="validation-result-card validation-result-missing">
-                <div class="validation-result-status">
-                    <i class="fa-solid fa-circle-xmark"></i>
-                    <div>
-                        <strong>Documento no encontrado</strong>
-                        <span>No existe un documento registrado con el código proporcionado.</span>
+                        <strong>No se pudo completar la consulta</strong>
+                        <span>Intenta de nuevo en unos momentos. No se ha determinado el estado del documento.</span>
                     </div>
                 </div>
             </article>
+        }
+        else if (resultado is not null)
+        {
+            <article class="validation-result-card @estilo" role="status">
+                <div class="validation-result-status">
+                    <i class="fa-solid @icono" aria-hidden="true"></i>
+                    <div>
+                        <strong>@titulo</strong>
+                        <span>@descripcion</span>
+                    </div>
+                </div>
 
-        </div>
-
+                @if (estado != "NoEncontrado")
+                {
+                    <dl class="validation-details">
+                        <div><dt>Folio</dt><dd>@resultado.Folio</dd></div>
+                        <div><dt>Institución</dt><dd>@resultado.Institucion</dd></div>
+                        <div><dt>Tipo de documento</dt><dd>@resultado.TipoDocumento</dd></div>
+                        <div><dt>Fecha de emisión</dt><dd>@(resultado.EmitidoEn?.ToString("dd/MM/yyyy 'UTC'"))</dd></div>
+                        <div><dt>Vigencia</dt><dd>@(resultado.VenceEl?.ToString("dd/MM/yyyy 'UTC'") ?? "Sin fecha de vencimiento")</dd></div>
+                        <div><dt>Estado</dt><dd>@resultado.Estado</dd></div>
+                        @if (resultado.EstadoCambiadoEn.HasValue)
+                        {
+                            <div><dt>Fecha de invalidación</dt><dd>@resultado.EstadoCambiadoEn.Value.ToString("dd/MM/yyyy HH:mm 'UTC'")</dd></div>
+                        }
+                    </dl>
+                }
+            </article>
+        }
     </section>
-
+</div>
 </div>

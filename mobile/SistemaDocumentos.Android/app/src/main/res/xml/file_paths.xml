@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Retain the old path for URI grants issued by earlier app versions. -->
+    <cache-path name="official_pdf" path="official-pdf/" />
+    <cache-path name="shared_pdf" path="shared-pdf/" />
+</paths>

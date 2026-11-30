@@ -1,0 +1,5 @@
+# Mantener bytes/licencias de la distribución PDF.js, sin conversión CRLF al clonar.
+/backend/SistemaDocumentos.Api/RenderingAssets/pdfjs/** -text
+
+# Conservar bytes originales de Quill y sus avisos al clonar en Windows.
+/web/SistemaDocumentos.Web/wwwroot/lib/quill/** -text

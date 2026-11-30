@@ -4,6 +4,10 @@
     var isDashboard = currentController == "Home" && currentAction == "Index";
     var isConfiguration = currentController == "Configuracion";
     var isTemplates = currentController == "Plantillas";
+    var isAdmin = User.IsInRole("Administrador");
+    var canViewDocuments = isAdmin || User.IsInRole("Emisor") || User.IsInRole("Consulta");
+    var currentRole = isAdmin ? "Administrador" : User.IsInRole("Diseñador") ? "Diseñador" : User.IsInRole("Emisor") ? "Emisor" : "Consulta";
+    var currentEmail = User.Identity?.Name ?? "Usuario";
 }
 
 <!DOCTYPE html>
@@ -23,6 +27,8 @@
 </head>
 
 <body>
+
+    <a class="skip-link" href="#mainContent">Saltar al contenido</a>
 
     <div class="app-container">
 
@@ -53,15 +59,19 @@
 
                 </a>
 
-                <a class="sidebar-link @(currentController == "Documentos" ? "active" : "")"
+                @if (canViewDocuments)
+                {
+                <a class="sidebar-link @(currentController == "Documentos" && currentAction != "Buscar" ? "active" : "")"
                    asp-controller="Documentos"
                    asp-action="Index"
-                   aria-current="@(currentController == "Documentos" ? "page" : null)">
+                   aria-current="@(currentController == "Documentos" && currentAction != "Buscar" ? "page" : null)">
 
                     <i class="fa-solid fa-file-lines"></i>
                     <span>Documentos</span>
 
                 </a>
+                <a class="sidebar-link @(currentController == "Documentos" && currentAction == "Buscar" ? "active" : "")" asp-controller="Documentos" asp-action="Buscar" aria-current="@(currentController == "Documentos" && currentAction == "Buscar" ? "page" : null)"><i class="fa-solid fa-magnifying-glass"></i><span>Buscador</span></a>
+                }
 
                 <a class="sidebar-link @(isTemplates ? "active" : "")"
                    asp-controller="Plantillas"
@@ -73,6 +83,15 @@
 
                 </a>
 
+                @if (isAdmin)
+                {
+                <a class="sidebar-link @(currentController == "Auditoria" ? "active" : "")" asp-controller="Auditoria" asp-action="Index" aria-current="@(currentController == "Auditoria" ? "page" : null)"><i class="fa-solid fa-clock-rotate-left"></i><span>Auditoría</span></a>
+                <a class="sidebar-link @(currentController == "Instituciones" ? "active" : "")" asp-controller="Instituciones" asp-action="Index" aria-current="@(currentController == "Instituciones" ? "page" : null)"><i class="fa-solid fa-building-columns"></i><span>Instituciones</span></a>
+                <a class="sidebar-link @(currentController == "TiposDocumento" ? "active" : "")" asp-controller="TiposDocumento" asp-action="Index" aria-current="@(currentController == "TiposDocumento" ? "page" : null)"><i class="fa-solid fa-list-check"></i><span>Tipos de documento</span></a>
+                <a class="sidebar-link @(currentController == "Firmantes" ? "active" : "")"
+                   asp-controller="Firmantes" asp-action="Index" aria-current="@(currentController == "Firmantes" ? "page" : null)">
+                    <i class="fa-solid fa-file-signature"></i><span>Firmantes</span>
+                </a>
                 <a class="sidebar-link @(currentController == "Usuarios" ? "active" : "")"
                    asp-controller="Usuarios"
                    asp-action="Index"
@@ -82,6 +101,7 @@
                     <span>Usuarios</span>
 
                 </a>
+                }
 
                 <a class="sidebar-link @(currentController == "Validacion" ? "active" : "")"
                    asp-controller="Validacion"
@@ -93,6 +113,8 @@
 
                 </a>
 
+                @if (isAdmin)
+                {
                 <a class="sidebar-link @(isConfiguration ? "active" : "")"
                    asp-controller="Configuracion"
                    asp-action="Index"
@@ -102,7 +124,9 @@
                     <span>Configuración</span>
 
                 </a>
+                }
 
+                <a class="sidebar-link @(currentController == "Cuenta" ? "active" : "")" asp-controller="Cuenta" asp-action="CambiarPassword"><i class="fa-solid fa-key"></i><span>Cambiar contraseña</span></a>
             </nav>
 
             <div class="sidebar-footer">
@@ -114,8 +138,8 @@
                     </div>
 
                     <div>
-                        <strong>Administrador</strong>
-                        <span>admin@sistema.com</span>
+                        <strong>@currentRole</strong>
+                        <span>@currentEmail</span>
                     </div>
 
                 </div>
@@ -154,10 +178,6 @@
 
                 <div class="topbar-actions">
 
-                    <button class="topbar-button" type="button" aria-label="Notificaciones">
-                        <i class="fa-regular fa-bell"></i>
-                    </button>
-
                     <div class="topbar-user">
 
                         <div class="topbar-user-icon">
@@ -165,17 +185,23 @@
                         </div>
 
                         <div>
-                            <strong>Administrador</strong>
-                            <span>Administrador del sistema</span>
+                            <strong>@currentRole</strong>
+                            <span>@currentEmail</span>
                         </div>
 
                     </div>
+
+                    <form asp-controller="Cuenta" asp-action="Logout" method="post">
+                        <button class="topbar-button" type="submit" aria-label="Cerrar sesión" title="Cerrar sesión">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </button>
+                    </form>
 
                 </div>
 
             </header>
 
-            <main class="main-content">
+            <main class="main-content" id="mainContent" tabindex="-1">
                 @RenderBody()
             </main>
 
@@ -185,6 +211,7 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/interfaz.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Scripts", required: false)

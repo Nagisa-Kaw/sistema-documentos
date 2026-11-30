@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/SistemaDocumentos.Api/SistemaDocumentos.Api.csproj" />
+  </Folder>
+  <Folder Name="/web/">
+    <Project Path="web/SistemaDocumentos.Web/SistemaDocumentos.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EditorCierre/EditorCierre.csproj" />
+    <Project Path="tests/ConsultaDocumental/ConsultaDocumental.csproj" />
+    <Project Path="tests/Renderer/Renderer.csproj" />
+    <Project Path="tests/Oficios/Oficios.csproj" />
+    <Project Path="tests/Produccion/Produccion.csproj" />
+    <Project Path="tests/Exportaciones/Exportaciones.csproj" />
+    <Project Path="tests/LotesBackground/LotesBackground.csproj" />
+    <Project Path="tests/LotesExcel/LotesExcel.csproj" />
+    <Project Path="tests/ValidacionEstados/ValidacionEstados.csproj" />
+  </Folder>
+</Solution>

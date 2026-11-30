@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using SistemaDocumentos.Api.Security;
 
 namespace SistemaDocumentos.Api.Controllers
 {
     [ApiController]
     [Route("[controller]")]
-    public class WeatherForecastController : ControllerBase
+    [Authorize(Policy = DocumentAuthorization.AdminOnly)]
+    public class WeatherForecastController(IWebHostEnvironment environment) : ControllerBase
     {
         private static readonly string[] Summaries =
         [
@@ -12,8 +15,9 @@ namespace SistemaDocumentos.Api.Controllers
         ];
 
         [HttpGet(Name = "GetWeatherForecast")]
-        public IEnumerable<WeatherForecast> Get()
+        public ActionResult<IEnumerable<WeatherForecast>> Get()
         {
+            if (!environment.IsDevelopment()) return NotFound();
             return Enumerable.Range(1, 5).Select(index => new WeatherForecast
             {
                 Date = DateOnly.FromDateTime(DateTime.Now.AddDays(index)),

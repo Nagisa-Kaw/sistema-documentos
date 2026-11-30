@@ -1,349 +1,148 @@
-﻿@{
+@{
     ViewData["Title"] = "Documentos";
 }
 
-<div class="content-card">
-
-    <div class="documents-header">
-
-        <div>
-            <h3>Gestión de documentos</h3>
-
-            <p class="text-muted mb-0">
-                Consulta y administra los documentos generados por el sistema.
-            </p>
+<div id="documentosApp" data-api-base-url="@ViewData["ApiBaseUrl"]" data-manage-status="@User.IsInRole("Administrador").ToString().ToLowerInvariant()" data-can-issue="@((User.IsInRole("Administrador") || User.IsInRole("Emisor")).ToString().ToLowerInvariant())">
+    <section class="content-card">
+        <div class="documents-header">
+            <div>
+                <h3>Gestión de documentos</h3>
+                <p class="text-muted mb-0">Genera documentos desde plantillas publicadas y consulta sus PDF almacenados.</p>
+            </div>
+            <a class="btn btn-outline-primary" asp-action="Buscar"><i class="fa-solid fa-magnifying-glass"></i> Buscador documental</a>
+            @if (User.IsInRole("Administrador") || User.IsInRole("Emisor"))
+            {
+                <a class="btn btn-outline-primary" asp-controller="Documentos" asp-action="Masiva"><i class="fa-solid fa-file-excel"></i> Generación masiva</a>
+            }
+            <button class="btn btn-primary" id="openDocumentModal" type="button" data-bs-toggle="modal" data-bs-target="#nuevoDocumentoModal" hidden="@(!(User.IsInRole("Administrador") || User.IsInRole("Emisor")))">
+                <i class="fa-solid fa-plus"></i>
+                Nuevo documento
+            </button>
         </div>
 
-        <button class="btn btn-primary"
-                type="button"
-                data-bs-toggle="modal"
-                data-bs-target="#nuevoDocumentoModal">
-
-            <i class="fa-solid fa-plus"></i>
-            Nuevo documento
-
-        </button>
-
-    </div>
-
-    <div class="documents-filters">
-
-        <div class="search-box">
-
-            <i class="fa-solid fa-magnifying-glass"></i>
-
-            <input type="text"
-                   class="form-control"
-                   placeholder="Buscar por folio, propietario o tipo..." />
-
+        <div class="documents-filters">
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <label for="documentSearch" class="visually-hidden">Buscar por folio, propietario o plantilla</label>
+                <input id="documentSearch" type="search" class="form-control" placeholder="Buscar por folio, propietario o plantilla..." />
+            </div>
+            <select id="documentState" class="form-select" aria-label="Filtrar por estado">
+                <option value="">Todos los estados</option>
+                <option value="Vigente">Vigentes</option>
+                <option value="Vencido">Vencidos</option>
+                <option value="Cancelado">Cancelados</option>
+                <option value="Revocado">Revocados</option>
+            </select>
         </div>
 
-        <select class="form-select">
+        <div id="documentsNotice" class="document-notice" role="status" hidden></div>
 
-            <option selected>Todos los estados</option>
-            <option>Vigente</option>
-            <option>Vencido</option>
-            <option>Cancelado</option>
-
-        </select>
-
-    </div>
-
-    <div class="table-responsive">
-
-        <table class="table align-middle documents-table">
-
-            <thead>
-
-                <tr>
-                    <th>Folio</th>
-                    <th>Tipo</th>
-                    <th>Propietario</th>
-                    <th>Fecha de emisión</th>
-                    <th>Vigencia</th>
-                    <th>Estado</th>
-                    <th class="text-end">Acciones</th>
-                </tr>
-
-            </thead>
-
-            <tbody>
-
-                <tr>
-
-                    <td>DOC-000128</td>
-                    <td>Constancia</td>
-                    <td>Juan Pérez</td>
-                    <td>03/09/2026</td>
-                    <td>03/09/2027</td>
-
-                    <td>
-                        <span class="status-badge status-active">
-                            Vigente
-                        </span>
-                    </td>
-
-                    <td class="text-end">
-
-                        <button class="action-button" type="button" title="Ver" aria-label="Ver documento DOC-000128">
-                            <i class="fa-regular fa-eye"></i>
-                        </button>
-
-                        <button class="action-button" type="button" title="Descargar" aria-label="Descargar documento DOC-000128">
-                            <i class="fa-solid fa-download"></i>
-                        </button>
-
-                        <button class="action-button" type="button" title="Código QR" aria-label="Ver código QR de DOC-000128">
-                            <i class="fa-solid fa-qrcode"></i>
-                        </button>
-
-                    </td>
-
-                </tr>
-
-                <tr>
-
-                    <td>DOC-000127</td>
-                    <td>Certificado</td>
-                    <td>María González</td>
-                    <td>01/09/2026</td>
-                    <td>01/09/2027</td>
-
-                    <td>
-                        <span class="status-badge status-active">
-                            Vigente
-                        </span>
-                    </td>
-
-                    <td class="text-end">
-
-                        <button class="action-button" type="button" title="Ver" aria-label="Ver documento DOC-000127">
-                            <i class="fa-regular fa-eye"></i>
-                        </button>
-
-                        <button class="action-button" type="button" title="Descargar" aria-label="Descargar documento DOC-000127">
-                            <i class="fa-solid fa-download"></i>
-                        </button>
-
-                        <button class="action-button" type="button" title="Código QR" aria-label="Ver código QR de DOC-000127">
-                            <i class="fa-solid fa-qrcode"></i>
-                        </button>
-
-                    </td>
-
-                </tr>
-
-                <tr>
-
-                    <td>DOC-000126</td>
-                    <td>Constancia</td>
-                    <td>Carlos Ramírez</td>
-                    <td>25/08/2025</td>
-                    <td>25/08/2026</td>
-
-                    <td>
-                        <span class="status-badge status-expired">
-                            Vencido
-                        </span>
-                    </td>
-
-                    <td class="text-end">
-
-                        <button class="action-button" type="button" title="Ver" aria-label="Ver documento DOC-000126">
-                            <i class="fa-regular fa-eye"></i>
-                        </button>
-
-                        <button class="action-button" type="button" title="Descargar" aria-label="Descargar documento DOC-000126">
-                            <i class="fa-solid fa-download"></i>
-                        </button>
-
-                        <button class="action-button" type="button" title="Código QR" aria-label="Ver código QR de DOC-000126">
-                            <i class="fa-solid fa-qrcode"></i>
-                        </button>
-
-                    </td>
-
-                </tr>
-
-                <tr>
-
-                    <td>DOC-000125</td>
-                    <td>Oficio</td>
-                    <td>Ana Torres</td>
-                    <td>20/08/2026</td>
-                    <td>No aplica</td>
-
-                    <td>
-                        <span class="status-badge status-cancelled">
-                            Cancelado
-                        </span>
-                    </td>
-
-                    <td class="text-end">
-
-                        <button class="action-button" type="button" title="Ver" aria-label="Ver documento DOC-000125">
-                            <i class="fa-regular fa-eye"></i>
-                        </button>
-
-                        <button class="action-button" type="button" title="Descargar" aria-label="Descargar documento DOC-000125">
-                            <i class="fa-solid fa-download"></i>
-                        </button>
-
-                        <button class="action-button" type="button" title="Código QR" aria-label="Ver código QR de DOC-000125">
-                            <i class="fa-solid fa-qrcode"></i>
-                        </button>
-
-                    </td>
-
-                </tr>
-
-            </tbody>
-
-        </table>
-
-    </div>
-
+        <div class="table-responsive">
+            <table class="table align-middle documents-table">
+                <thead>
+                    <tr>
+                        <th>Folio</th>
+                        <th>Tipo</th>
+                        <th>Propietario</th>
+                        <th>Fecha de emisión</th>
+                        <th>Vigencia</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="documentsTableBody">
+                    <tr><td colspan="7" class="document-empty-state">Cargando documentos...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
 
-
-<!-- MODAL NUEVO DOCUMENTO -->
-
-<div class="modal fade"
-     id="nuevoDocumentoModal"
-     tabindex="-1"
-     aria-labelledby="nuevoDocumentoModalLabel"
-     aria-hidden="true">
-
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-
-        <div class="modal-content">
-
+<div class="modal fade" id="nuevoDocumentoModal" tabindex="-1" aria-labelledby="nuevoDocumentoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="newDocumentForm" novalidate>
             <div class="modal-header">
-
                 <div>
-
-                    <h5 class="modal-title"
-                        id="nuevoDocumentoModalLabel">
-                        Nuevo documento
-                    </h5>
-
-                    <small class="text-muted">
-                        Registra la información inicial del documento.
-                    </small>
-
+                    <h5 class="modal-title" id="nuevoDocumentoModalLabel">Generar documento</h5>
+                    <small class="text-muted">Solo aparecen versiones publicadas y activas. El PDF oficial se genera en el servidor.</small>
                 </div>
-
-                <button type="button"
-                        class="btn-close"
-                        data-bs-dismiss="modal"
-                        aria-label="Cerrar">
-                </button>
-
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-
             <div class="modal-body">
-
-                <form>
-
-                    <div class="row g-3">
-
-                        <div class="col-md-6">
-
-                            <label class="form-label" for="tipoDocumento">
-                                Tipo de documento
-                            </label>
-
-                            <select id="tipoDocumento" class="form-select">
-
-                                <option selected disabled>
-                                    Selecciona un tipo
-                                </option>
-
-                                <option>Constancia</option>
-                                <option>Certificado</option>
-                                <option>Reconocimiento</option>
-                                <option>Oficio</option>
-
-                            </select>
-
-                        </div>
-
-                        <div class="col-md-6">
-
-                            <label class="form-label" for="propietarioDocumento">
-                                Propietario
-                            </label>
-
-                            <input id="propietarioDocumento"
-                                   type="text"
-                                   class="form-control"
-                                   placeholder="Nombre del propietario" />
-
-                        </div>
-
-                        <div class="col-md-6">
-
-                            <label class="form-label" for="fechaEmisionDocumento">
-                                Fecha de emisión
-                            </label>
-
-                            <input id="fechaEmisionDocumento"
-                                   type="date"
-                                   class="form-control" />
-
-                        </div>
-
-                        <div class="col-md-6">
-
-                            <label class="form-label" for="fechaVigenciaDocumento">
-                                Fecha de vigencia
-                            </label>
-
-                            <input id="fechaVigenciaDocumento"
-                                   type="date"
-                                   class="form-control" />
-
-                        </div>
-
-                        <div class="col-12">
-
-                            <label class="form-label" for="observacionesDocumento">
-                                Observaciones
-                            </label>
-
-                            <textarea id="observacionesDocumento"
-                                      class="form-control"
-                                      rows="4"
-                                      placeholder="Observaciones opcionales"></textarea>
-
-                        </div>
-
+                <section id="reissueOptions" class="alert alert-warning" hidden>
+                    <h6 id="reissueSource"></h6>
+                    <p>Se creará otro documento con nuevos folio, PDF y QR. El PDF anterior nunca se modifica. Revisa los datos y la publicación antes de continuar.</p>
+                    <div class="form-check mb-2"><input type="checkbox" id="reissueCancelOriginal" class="form-check-input"><label for="reissueCancelOriginal" class="form-check-label">Cancelar el original únicamente al confirmar el sustituto</label></div>
+                    <label for="reissueReason" class="form-label">Motivo obligatorio</label><select id="reissueReason" class="form-select"></select>
+                    <label for="reissueObservation" class="form-label mt-2">Observación administrativa (obligatoria para Otro)</label><textarea id="reissueObservation" class="form-control" maxlength="2000" rows="2"></textarea>
+                    <div class="form-check mt-2"><input type="checkbox" id="reissueConfirmed" class="form-check-input"><label for="reissueConfirmed" class="form-check-label">Confirmo la nueva emisión y la opción seleccionada para el original.</label></div>
+                    <button id="resumeReissue" class="btn btn-outline-primary mt-2" type="button" hidden>Reanudar operación pendiente sin duplicar</button>
+                    <button id="restartReissue" class="btn btn-outline-secondary mt-2" type="button" hidden>Descartar preparación y editar de nuevo</button>
+                </section>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label" for="publicationSelect">Plantilla publicada</label>
+                        <select id="publicationSelect" class="form-select" required>
+                            <option value="">Cargando publicaciones...</option>
+                        </select>
+                        <div class="form-text" id="publicationHelp">Selecciona la plantilla que se utilizará para esta emisión.</div>
                     </div>
-
-                </form>
-
+                    <div class="col-12">
+                        <div class="document-variable-heading">
+                            <div>
+                                <h6>Datos del documento</h6>
+                                <span>Los campos se crean según las variables de la versión publicada.</span>
+                            </div>
+                            <span class="document-auto-chip"><i class="fa-solid fa-wand-magic-sparkles"></i> Folio y código automáticos · QR según plantilla</span>
+                        </div>
+                        <div id="documentVariableFields" class="row g-3">
+                            <div class="col-12 document-variable-placeholder">Selecciona una plantilla para ver sus campos.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="documentExpiresAt">Fecha de vencimiento</label>
+                        <input id="documentExpiresAt" type="date" class="form-control" />
+                        <div class="form-text">Opcional. Si se omite, el documento no vence.</div>
+                    </div>
+                </div>
+                <div id="generationStatus" class="document-generation-status" role="alert" hidden></div>
             </div>
-
             <div class="modal-footer">
-
-                <button type="button"
-                        class="btn btn-light"
-                        data-bs-dismiss="modal">
-                    Cancelar
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="generateDocumentButton">
+                    <i class="fa-solid fa-file-circle-plus"></i>
+                    Generar documento
                 </button>
-
-                <button type="button"
-                        class="btn btn-primary">
-
-                    <i class="fa-solid fa-floppy-disk"></i>
-                    Guardar documento
-
-                </button>
-
             </div>
-
-        </div>
-
+        </form>
     </div>
-
 </div>
+
+<div class="modal fade" id="documentStateModal" tabindex="-1" aria-labelledby="documentStateTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form id="documentStateForm" class="modal-content">
+        <div class="modal-header"><h5 id="documentStateTitle" class="modal-title">Cambiar estado</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body">
+            <p id="documentStateSummary"></p><p id="documentStateWarning" class="alert alert-warning"></p>
+            <label for="documentStateReason" class="form-label">Motivo obligatorio</label><select id="documentStateReason" class="form-select" required></select>
+            <label for="documentStateObservation" class="form-label mt-3">Observación administrativa (obligatoria para Otro)</label><textarea id="documentStateObservation" class="form-control" maxlength="2000" rows="3"></textarea>
+            <div class="form-check mt-3"><input id="documentStateConfirmed" type="checkbox" class="form-check-input" required><label class="form-check-label" for="documentStateConfirmed">Confirmo invalidar este documento y conservar su PDF e historial.</label></div>
+            <div id="documentStateError" class="text-danger mt-3" role="alert"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Volver</button><button id="confirmDocumentState" type="submit" class="btn btn-danger">Confirmar</button></div>
+    </form></div>
+</div>
+<div class="modal fade" id="documentHistoryModal" tabindex="-1" aria-labelledby="documentHistoryTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h5 id="documentHistoryTitle" class="modal-title">Documento e historial</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div id="documentHistoryContent" class="modal-body"></div>
+    </div></div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/fabric/fabric.min.js" asp-append-version="true"></script>
+    <script src="~/lib/qrcode/qrcode.js" asp-append-version="true"></script>
+    <script src="~/lib/jspdf/jspdf.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/documento-renderer.js" asp-append-version="true"></script>
+    <script src="~/js/documento-layout.js" asp-append-version="true"></script>
+    <script src="~/js/documentos-api.js" asp-append-version="true"></script>
+}

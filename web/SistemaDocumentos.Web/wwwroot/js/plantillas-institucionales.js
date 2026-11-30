@@ -13,26 +13,26 @@ window.initializeInstitutionalEditor = (editor) => {
     const panel = document.createElement("div");
     panel.className = "institutional-elements";
     panel.innerHTML = `
-        <details open><summary>Institucional</summary><div class="institutional-buttons">
-            <button type="button" data-institution="signature">✍ Firma</button>
-            <button type="button" data-institution="stamp">◉ Sello</button>
-            <button type="button" data-institution="qr">▦ QR real</button>
-            <button type="button" data-institution="header">Encabezado</button>
-            <button type="button" data-institution="footer">Pie de página</button>
-        </div><small>Encabezado y pie son grupos: desagrupa para editar texto o incorporar imágenes y líneas.</small></details>
-        <details><summary>Formas y tablas</summary><div class="institutional-buttons">
-            <button type="button" data-institution="line">Línea</button>
-            <button type="button" data-institution="rect">Rectángulo</button>
-            <button type="button" data-institution="circle">Círculo</button>
+        <details class="sd-disclosure" open><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Institucional</span></summary><div class="sd-disclosure-body"><div class="institutional-buttons">
+            <button class="sd-tool-button" type="button" data-institution="signature"><i class="fa-solid fa-signature" aria-hidden="true"></i><span>Imagen de firma</span></button>
+            <button class="sd-tool-button" type="button" data-institution="stamp"><i class="fa-solid fa-stamp" aria-hidden="true"></i><span>Imagen de sello</span></button>
+            <button class="sd-tool-button" type="button" data-institution="qr"><i class="fa-solid fa-qrcode" aria-hidden="true"></i><span>Código QR</span></button>
+            <button class="sd-tool-button" type="button" data-institution="header"><i class="fa-solid fa-heading" aria-hidden="true"></i><span>Encabezado</span></button>
+            <button class="sd-tool-button" type="button" data-institution="footer"><i class="fa-solid fa-align-center" aria-hidden="true"></i><span>Pie de página</span></button>
+        </div><small>Encabezado y pie son grupos: desagrupa para editar texto o incorporar imágenes y líneas.</small></div></details>
+        <details class="sd-disclosure"><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Formas y tablas</span></summary><div class="sd-disclosure-body"><div class="institutional-buttons">
+            <button class="sd-tool-button" type="button" data-institution="line"><i class="fa-solid fa-minus" aria-hidden="true"></i><span>Línea</span></button>
+            <button class="sd-tool-button" type="button" data-institution="rect"><i class="fa-solid fa-vector-square" aria-hidden="true"></i><span>Rectángulo</span></button>
+            <button class="sd-tool-button" type="button" data-institution="circle"><i class="fa-regular fa-circle" aria-hidden="true"></i><span>Círculo</span></button>
         </div><div class="template-property-grid">
             <label>Filas<input id="tableRows" class="form-control form-control-sm" type="number" min="1" max="12" value="3"></label>
             <label>Columnas<input id="tableColumns" class="form-control form-control-sm" type="number" min="1" max="8" value="3"></label>
-        </div><button type="button" class="btn btn-light btn-sm" data-institution="table">Insertar tabla</button></details>
-        <details><summary>Archivo</summary><div class="institutional-buttons">
-            <button type="button" id="downloadTemplateJson">Descargar JSON</button>
-            <button type="button" id="importTemplateJson">Importar JSON</button>
-            <button type="button" id="exportTemplatePdf">Exportar PDF</button>
-        </div><small>El PDF es una copia visual de prueba; las variables conservan su texto.</small></details>
+        </div><button type="button" class="sd-tool-button" data-institution="table"><i class="fa-solid fa-table" aria-hidden="true"></i><span>Insertar tabla</span></button></div></details>
+        <details class="sd-disclosure"><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Archivo</span></summary><div class="sd-disclosure-body"><div class="institutional-buttons">
+            <button class="sd-tool-button" type="button" id="downloadTemplateJson"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i><span>Descargar JSON</span></button>
+            <button class="sd-tool-button" type="button" id="importTemplateJson"><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i><span>Importar JSON</span></button>
+            <button class="sd-tool-button" type="button" id="exportTemplatePdf"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span>Exportar PDF</span></button>
+        </div><small>Exporta una copia visual del diseño; no emite un documento oficial.</small></div></details>
         <input id="institutionImage" type="file" accept="image/png,image/jpeg,image/webp" hidden>
         <input id="institutionJson" type="file" accept=".json,application/json" hidden>`;
     root.querySelector(".template-future-note").before(panel);
@@ -44,11 +44,11 @@ window.initializeInstitutionalEditor = (editor) => {
         <div id="institutionQrFields" hidden>
             <label>Contenido del QR<textarea id="institutionQrContent" maxlength="1000" rows="3" class="form-control form-control-sm"></textarea></label>
             <button type="button" id="updateInstitutionQr" class="btn btn-light btn-sm">Actualizar QR</button>
-            <small>Se guarda como variable {{QR}} con un valor de prueba editable.</small>
+            <small>El contenido sirve para editar el diseño. El QR oficial de cada documento se resuelve en el servidor al emitir.</small>
         </div>
         <div id="institutionShapeFields" hidden>
             <label>Relleno<input id="institutionFill" type="color" class="form-control form-control-color" value="#dbeafe"></label>
-            <label><input id="institutionNoFill" type="checkbox"> Sin relleno</label>
+            <label class="editor-check"><input id="institutionNoFill" class="form-check-input" type="checkbox"> Sin relleno</label>
             <label>Borde<input id="institutionStroke" type="color" class="form-control form-control-color" value="#1e3a5f"></label>
             <label>Grosor<input id="institutionStrokeWidth" type="number" min="0" max="30" step="1" class="form-control form-control-sm"></label>
         </div>
@@ -179,7 +179,7 @@ window.initializeInstitutionalEditor = (editor) => {
         byId("institutionFill").value = /^#[0-9a-f]{6}$/i.test(object.fill) ? object.fill : "#dbeafe";
         byId("institutionNoFill").checked = !object.fill;
         byId("institutionStroke").value = /^#[0-9a-f]{6}$/i.test(object.stroke) ? object.stroke : "#1e3a5f";
-        byId("institutionStrokeWidth").value = object.strokeWidth || 0;
+        editor.setNumericFieldValue(byId("institutionStrokeWidth"), object.strokeWidth || 0);
         byId("institutionTableText").value = data.cells?.map((row) => row.join(" | ")).join("\n") || "";
         properties.querySelectorAll("input, textarea, button").forEach((field) => field.disabled = isObjectLocked(object) || busy);
         if (data.kind === "qr") {
@@ -225,9 +225,11 @@ window.initializeInstitutionalEditor = (editor) => {
             throw new Error("Conserva " + rows + " filas y " + columns + " columnas.");
         replace(object, makeTable(rows, columns, cells));
     }));
-    ["institutionFill", "institutionNoFill", "institutionStroke", "institutionStrokeWidth"].forEach((id) => byId(id).addEventListener("change", () => {
+    const applyShapeProperties = () => {
         const object = selected();
-        if (!object || isObjectLocked(object)) return;
+        if (!object || isObjectLocked(object)) return false;
+        const field = byId("institutionStrokeWidth");
+        if (!field.value || !field.checkValidity()) { showStatus("Revisa el grosor del borde (0 a 30).", "error"); return false; }
         flushPendingHistory();
         object.set({ fill: byId("institutionNoFill").checked ? null : byId("institutionFill").value,
             stroke: byId("institutionStroke").value,
@@ -236,7 +238,9 @@ window.initializeInstitutionalEditor = (editor) => {
         object.setCoords();
         keepObjectsInsidePage([object]);
         commitCanvasChange();
-    }));
+    };
+    ["institutionFill", "institutionNoFill", "institutionStroke"].forEach(id => byId(id).addEventListener("change", applyShapeProperties));
+    editor.bindNumericInput(byId("institutionStrokeWidth"), applyShapeProperties, { sync: refresh });
     // QR cuadrado incluso al editar las dimensiones o usar Shift al redimensionar.
     const squareQr = (object, useHeight = false) => {
         if (object?.data?.kind !== "qr") return;
@@ -247,12 +251,7 @@ window.initializeInstitutionalEditor = (editor) => {
         keepObjectsInsidePage([object]);
     };
     canvas.on("object:scaling", ({ target }) => squareQr(target));
-    ["propertyWidth", "propertyHeight"].forEach((id) => byId(id).addEventListener("input", () => {
-        const object = selected();
-        if (object?.data?.kind !== "qr" || isObjectLocked(object)) return;
-        squareQr(object, id === "propertyHeight");
-        commitCanvasChange();
-    }));
+    // La edición numérica confirmada conserva la proporción en el editor principal.
     const download = async (blob, name) => {
         const id = name.endsWith(".pdf") ? "lastPdfDownload" : "lastJsonDownload";
         const link = byId(id) || document.createElement("a");
@@ -275,6 +274,7 @@ window.initializeInstitutionalEditor = (editor) => {
         if (!file) return;
         if (file.size > 15 * 1024 * 1024) throw new Error("El JSON supera 15 MB.");
         const parsed = JSON.parse(await file.text()), snapshot = parsed.snapshot || parsed;
+        window.DocumentoLayout.validate(snapshot);
         if (!snapshot.canvas || !Array.isArray(snapshot.canvas.objects)) throw new Error("El archivo no es una plantilla válida.");
         let count = 0;
         const validate = (objects) => objects.forEach((object) => {
@@ -298,6 +298,7 @@ window.initializeInstitutionalEditor = (editor) => {
         const output = new fabric.StaticCanvas(document.createElement("canvas"), { width: state.pageWidth, height: state.pageHeight });
         try {
             await output.loadFromJSON(JSON.parse(createSnapshot()).canvas);
+            window.DocumentoLayout.applyCanvas(output);
             output.renderAll();
             const pdf = new window.jspdf.jsPDF({ unit: "pt", format: [state.pageWidth, state.pageHeight],
                 orientation: state.orientation === "landscape" ? "landscape" : "portrait" });

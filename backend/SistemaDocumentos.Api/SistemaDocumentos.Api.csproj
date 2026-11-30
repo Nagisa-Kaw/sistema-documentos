@@ -8,17 +8,41 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.0.0" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.0">
+    <EmbeddedResource Include="../../web/SistemaDocumentos.Web/wwwroot/lib/fabric/fabric.min.js" LogicalName="Rendering.fabric.js" />
+    <EmbeddedResource Include="../../web/SistemaDocumentos.Web/wwwroot/lib/qrcode/qrcode.js" LogicalName="Rendering.qrcode.js" />
+    <EmbeddedResource Include="../../web/SistemaDocumentos.Web/wwwroot/lib/jspdf/jspdf.umd.min.js" LogicalName="Rendering.jspdf.js" />
+    <EmbeddedResource Include="../../web/SistemaDocumentos.Web/wwwroot/js/documento-renderer.js" LogicalName="Rendering.documento-renderer.js" />
+    <EmbeddedResource Include="../../web/SistemaDocumentos.Web/wwwroot/js/documento-layout.js" LogicalName="Rendering.documento-layout.js" />
+    <EmbeddedResource Include="../../web/SistemaDocumentos.Web/wwwroot/js/oficio-layout.js" LogicalName="Rendering.oficio-layout.js" />
+    <Compile Include="../../shared/Hosting/*.cs" Link="Hosting/%(Filename)%(Extension)" />
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
+    <PackageReference Include="ExcelDataReader" Version="3.9.0" />
+    <PackageReference Include="OpenMcdf" Version="3.3.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.0.20" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+    <PackageReference Include="Microsoft.OpenApi" Version="2.12.2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.20">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.0">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.20">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.Playwright" Version="1.63.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.12" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.12" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
+    <PackageReference Include="MySqlConnector" Version="2.6.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Remove="App_Data/**/*" />
+    <None Remove="App_Data/**/*" />
+    <Content Remove="RenderingAssets/pdfjs/**/*" />
+    <Content Include="RenderingAssets/pdfjs/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

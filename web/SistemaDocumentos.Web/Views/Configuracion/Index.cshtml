@@ -1,42 +1,54 @@
+@model SistemaDocumentos.Web.Models.OperationalViewModel
 @{
     ViewData["Title"] = "Configuración";
+    string State(bool value) => value ? "Disponible" : "No disponible";
 }
-
+@if (ViewData["DiagnosticAvailable"] is false)
+{
+    <section class="content-card system-message-card" role="alert">
+        <div class="stat-card-icon"><i class="fa-solid fa-plug-circle-exclamation" aria-hidden="true"></i></div>
+        <h2>Diagnóstico no disponible</h2>
+        <p>No pudimos consultar el servidor. No se muestran límites ni estados operativos sin verificar.</p>
+        <a class="btn btn-primary" asp-action="Diagnostico">Reintentar consulta</a>
+    </section>
+}
+else
+{
 <div class="settings-grid">
-
     <section class="content-card">
         <div class="dashboard-section-header">
-            <div>
-                <h3>Preferencias del sistema</h3>
-                <p>Opciones visuales y de operación disponibles próximamente.</p>
-            </div>
+            <div><h3>Diagnóstico operativo</h3><p>Información del servidor, solo para Administrador. No modifica configuración.</p></div>
+            <a class="btn btn-outline-primary" asp-action="Diagnostico">Actualizar</a>
         </div>
-
-        <div class="settings-list">
-            <div class="settings-item">
-                <div class="settings-item-icon"><i class="fa-solid fa-building"></i></div>
-                <div><strong>Información institucional</strong><span>Nombre, logotipo y datos de la organización.</span></div>
-                <span class="settings-tag">Próximamente</span>
-            </div>
-
-            <div class="settings-item">
-                <div class="settings-item-icon"><i class="fa-solid fa-bell"></i></div>
-                <div><strong>Notificaciones</strong><span>Configura avisos sobre vigencias y documentos.</span></div>
-                <span class="settings-tag">Próximamente</span>
-            </div>
-
-            <div class="settings-item">
-                <div class="settings-item-icon"><i class="fa-solid fa-shield-halved"></i></div>
-                <div><strong>Seguridad y acceso</strong><span>Define políticas de usuarios y contraseñas.</span></div>
-                <span class="settings-tag">Próximamente</span>
-            </div>
-        </div>
+        <dl class="settings-list">
+            <div class="settings-item"><dt>Entorno</dt><dd>@Model.Environment</dd></div>
+            <div class="settings-item"><dt>Versión / build</dt><dd class="text-break">@Model.Version</dd></div>
+            <div class="settings-item"><dt>MySQL</dt><dd>@State(Model.DatabaseAvailable)</dd></div>
+            <div class="settings-item"><dt>Almacenamiento</dt><dd>@State(Model.StorageAvailable)</dd></div>
+            <div class="settings-item"><dt>PDF oficial</dt><dd>@State(Model.Rendering?.Available == true)</dd></div>
+            @if (Model.Rendering is { } renderer)
+            {
+                <div class="settings-item"><dt>Motor PDF</dt><dd class="text-break">@renderer.Engine · @renderer.Version</dd></div>
+                <div class="settings-item"><dt>Render / cola</dt><dd>@renderer.Active activos / @renderer.Waiting pendientes · límite @renderer.MaxConcurrency</dd></div>
+                <div class="settings-item"><dt>Render medido</dt><dd>@renderer.Completed correctos / @renderer.Failed fallos · promedio @renderer.AverageMs.ToString("N0") ms / máximo @renderer.MaximumMs.ToString("N0") ms</dd></div>
+            }
+            <div class="settings-item"><dt>Migraciones</dt><dd>@(Model.PendingMigrations switch { true => "Pendientes: intervención del operador", false => "Al día", _ => "No se pudo comprobar" })</dd></div>
+            <div class="settings-item"><dt>URL pública</dt><dd class="text-break">@Model.PublicBaseUrl</dd></div>
+            <div class="settings-item"><dt>Claves de protección</dt><dd>@(Model.DataProtectionExplicit ? "Persistencia explícita configurada · " + State(Model.KeyRingAvailable) : "Estrategia local del perfil (Development); verificar respaldo")</dd></div>
+        </dl>
+        <p class="text-muted">La URL localhost funciona solo desde esta computadora. Una instalación real requiere URL HTTPS y configuración del servidor.</p>
     </section>
-
     <aside class="content-card settings-info-card">
-        <div class="stat-card-icon"><i class="fa-solid fa-circle-info"></i></div>
-        <h3>Configuración en preparación</h3>
-        <p>Estas opciones se activarán cuando la API y la administración de usuarios estén conectadas.</p>
+        <h3>Límites y administración</h3>
+        <p>Excel: @(Model.MaxExcelBytes / 1024 / 1024) MB · @Model.MaxExcelRows filas · .xlsx y .xls, sin cálculo de fórmulas.</p>
+        <p>PDF: @(Model.MaxPdfBytes / 1024 / 1024) MB. Diseño JSON: @(Model.MaxDesignBytes / 1024 / 1024) MB.</p>
+        <p>Firmas / logos: @(Model.MaxImageBytes / 1024 / 1024) MB por imagen.</p>
+        <p>Credenciales, rutas, cookies y claves se gestionan fuera de esta pantalla. Las migraciones nunca se aplican desde aquí.</p>
+        <a asp-controller="Instituciones" asp-action="Index">Administrar instituciones y tipos de documento</a>
+        <hr />
+        <a asp-controller="Usuarios" asp-action="Index">Administrar usuarios y roles</a>
+        <hr />
+        <a asp-controller="Auditoria" asp-action="Index">Consultar auditoría</a>
     </aside>
-
 </div>
+}

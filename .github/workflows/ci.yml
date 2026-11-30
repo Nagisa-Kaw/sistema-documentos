@@ -1,0 +1,91 @@
+name: SistemaDocs CI
+
+on:
+  push:
+    branches: [develop, 'ci/**']
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  candidate-security:
+    name: Candidate security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.14'
+      - name: Inspect exact candidate
+        run: python scripts/ci/verify_candidate.py --output "$RUNNER_TEMP/candidate.json"
+
+  dotnet-pure:
+    name: Dotnet pure regression
+    needs: candidate-security
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.302'
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+      - name: Build, pure tests, vulnerability check and local artifact hashes
+        shell: pwsh
+        run: ./scripts/ci/dotnet.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'sistemadocs-ci')
+
+  android:
+    name: Android build unit lint
+    needs: candidate-security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile/SistemaDocumentos.Android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '25.0.5+8'
+          cache: gradle
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.14'
+      - name: Configure Android command-line tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          cmdline-tools-version: '15859902'
+          packages: ''
+          log-accepted-android-sdk-licenses: false
+      - name: Install exact SDK packages
+        run: sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0'
+      - name: Build debug and unsigned release, lint
+        run: bash gradlew --no-daemon assembleDebug assembleRelease lintDebug
+      - name: Run unit tests serially after builds
+        run: bash gradlew --no-daemon testDebugUnitTest --rerun-tasks
+      - name: Verify ephemeral APKs and test evidence
+        run: python ../../scripts/ci/android_integrity.py "$RUNNER_TEMP/android-integrity.json"
+      - name: Resolve release dependencies
+        run: bash gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/android-dependencies.txt"
+      - name: Check Android and identified browser advisories
+        run: python ../../scripts/ci/check_runtime_dependencies.py --graph "$RUNNER_TEMP/android-dependencies.txt" --output "$RUNNER_TEMP/osv.json"

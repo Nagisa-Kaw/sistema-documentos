@@ -13,6 +13,10 @@ Centralizar la emisión, consulta y validación de documentos institucionales me
 - `database/`: modelo de datos, migraciones y scripts.
 - `docs/`: requerimientos, arquitectura, diagramas y decisiones técnicas.
 
+## Distribución Windows
+
+Consulta la [guía de instalación y administración](docs/distribucion-windows-1.0.md) para el instalador de servidor y las modalidades independiente y central.
+
 ## Flujo de trabajo
 
 - `main`: rama estable. No se trabaja directamente aquí.

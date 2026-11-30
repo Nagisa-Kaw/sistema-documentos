@@ -1,38 +1,95 @@
 @{
-    ViewData["Title"] = "Editor de plantillas";
+    var oficioEditor = ViewData["OficioEditor"] is true;
+    var canManageTemplates = User.IsInRole("Administrador") || User.IsInRole("Diseñador");
+    ViewData["Title"] = oficioEditor ? "Editor de Oficios" : "Editor de plantillas";
 }
 
-<div class="template-editor" id="templateEditor" data-storage-key="sistema-documentos.editor-plantillas.v1">
+<div class="template-editor" id="templateEditor"
+     data-storage-key="sistema-documentos.editor-plantillas.v1"
+     data-api-base-url="@ViewData["ApiBaseUrl"]" data-can-manage="@canManageTemplates.ToString().ToLowerInvariant()" data-editor-mode="@(oficioEditor ? "oficio-v1" : "visual")">
 
     <section class="content-card template-editor-heading">
         <div>
             <div class="template-editor-kicker">
                 <i class="fa-solid fa-pen-ruler"></i>
-                Editor visual
+                @(oficioEditor ? "Oficios / texto enriquecido" : "Editor visual")
             </div>
-            <h2>Diseña una plantilla institucional</h2>
-            <p>Crea el diseño visual del documento. Por ahora se guarda únicamente en este navegador.</p>
+            <h2>@(oficioEditor ? "Redacta un oficio institucional" : "Diseña una plantilla institucional")</h2>
+            <a href="@(oficioEditor ? "/Plantillas" : "/Plantillas/Oficios")">@(oficioEditor ? "Ir al editor visual" : "Ir al editor de Oficios")</a>
+            <p>Crea versiones reales y recupera el diseño completo desde la API. Vista previa y exportación de diseño no son una emisión oficial; los documentos oficiales se generan en el servidor.</p>
         </div>
 
         <div class="template-editor-heading-actions">
+            <button class="btn btn-outline-light" id="newTemplate" type="button" hidden="@(!canManageTemplates)">
+                <i class="fa-solid fa-plus"></i>
+                Nueva plantilla
+            </button>
+
             <button class="btn btn-light" id="previewTemplate" type="button">
                 <i class="fa-regular fa-eye"></i>
                 Vista previa
             </button>
 
-            <button class="btn btn-primary" id="saveTemplate" type="button">
+            <button class="btn btn-primary" id="saveTemplate" type="button" hidden="@(!canManageTemplates)">
                 <i class="fa-solid fa-floppy-disk"></i>
-                Guardar plantilla
+                Guardar
+            </button>
+
+            <button class="btn btn-outline-light" id="saveNewVersion" type="button" disabled hidden="@(!canManageTemplates)">
+                <i class="fa-solid fa-code-branch"></i>
+                Nueva versión
+            </button>
+
+            <button class="btn btn-success" id="publishTemplateVersion" type="button" disabled hidden="@(!canManageTemplates)">
+                <i class="fa-solid fa-paper-plane"></i>
+                Publicar
             </button>
         </div>
     </section>
 
+    @if (!canManageTemplates)
+    {
+        <p class="alert alert-info" role="status">Tu rol permite consultar diseños y su vista previa. Guardar, duplicar, restaurar o publicar plantillas requiere Administrador o Diseñador.</p>
+    }
+
+    <section class="content-card template-library-bar" aria-label="Plantillas guardadas">
+        <button class="btn btn-outline-secondary btn-sm" id="templateHistory" type="button" disabled>Historial / Duplicar / Restaurar</button>
+        <div class="template-library-field">
+            <label for="storedTemplateSelect">Plantilla</label>
+            <select class="form-select form-select-sm" id="storedTemplateSelect">
+                <option value="">Diseño local sin asociar</option>
+            </select>
+        </div>
+        <div class="template-library-field">
+            <label for="storedVersionSelect">Versión</label>
+            <select class="form-select form-select-sm" id="storedVersionSelect" disabled>
+                <option value="">Sin versiones</option>
+            </select>
+        </div>
+        <button class="btn btn-outline-primary btn-sm" id="openStoredTemplate" type="button" disabled>
+            <i class="fa-regular fa-folder-open"></i>
+            Abrir versión
+        </button>
+        <div class="template-api-state" id="templateApiState" role="status" aria-live="polite">
+            <span class="template-api-dot"></span>
+            Conectando con la API…
+        </div>
+    </section>
+
+    @if (oficioEditor)
+    {
+        <partial name="_OficioWorkspace" />
+    }
+    else
+    {
     <section class="template-editor-toolbar" aria-label="Herramientas del editor">
         <div class="template-toolbar-group template-paper-controls">
             <label for="paperFormat">Formato</label>
             <select class="form-select form-select-sm" id="paperFormat">
                 <option value="letter" selected>Carta</option>
                 <option value="a4">A4</option>
+                <option value="oficio">Oficio (216 × 340 mm)</option>
+                <option value="custom">Personalizado</option>
             </select>
 
             <label for="paperOrientation">Orientación</label>
@@ -154,18 +211,22 @@
                     <i class="fa-solid fa-plus template-element-add"></i>
                 </button>
 
+            </div>
+            <details class="sd-disclosure">
+                <summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Fondo</span></summary>
+                <div class="sd-disclosure-body">
                 <button class="template-element-button" type="button" data-editor-action="set-background">
                     <span class="template-element-icon"><i class="fa-solid fa-panorama"></i></span>
                     <span><strong>Fondo</strong><small>Imagen de la hoja</small></span>
                     <i class="fa-solid fa-plus template-element-add"></i>
                 </button>
-            </div>
-
-            <div class="template-variables-section">
-                <div class="template-panel-heading template-panel-heading-compact">
-                    <h3>Variables dinámicas</h3>
-                    <p>Se reemplazarán al generar el documento.</p>
                 </div>
+            </details>
+
+            <details class="template-variables-section sd-disclosure" open>
+                <summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Variables dinámicas</span></summary>
+                <div class="sd-disclosure-body">
+                <p class="sd-help">Se reemplazarán al generar el documento.</p>
 
                 <div class="template-variable-list">
                     <button class="template-variable-button" type="button" data-variable="{{NOMBRE}}">{{NOMBRE}}</button>
@@ -174,11 +235,15 @@
                     <button class="template-variable-button" type="button" data-variable="{{FOLIO}}">{{FOLIO}}</button>
                     <button class="template-variable-button" type="button" data-variable="{{NUMERO_DOCUMENTO}}">{{NUMERO_DOCUMENTO}}</button>
                     <button class="template-variable-button" type="button" data-variable="{{QR}}">{{QR}}</button>
+                    <button class="template-variable-button" type="button" data-variable="{{INSTITUCION}}">{{INSTITUCION}}</button>
+                    <button class="template-variable-button" type="button" data-variable="{{SIGLAS_INSTITUCION}}">{{SIGLAS_INSTITUCION}}</button>
+                    <button class="template-variable-button" type="button" data-variable="{{TIPO_DOCUMENTO}}">{{TIPO_DOCUMENTO}}</button>
                 </div>
-            </div>
+                </div>
+            </details>
 
             <div class="template-future-note">
-                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
                 <p>Usa Shift para seleccionar varios elementos. Las variables se reemplazarán al generar documentos.</p>
             </div>
 
@@ -192,7 +257,7 @@
                     <strong>Área de diseño</strong>
                     <span id="canvasHint">Arrastra, redimensiona o rota los elementos.</span>
                 </div>
-                <span class="template-local-badge"><i class="fa-solid fa-laptop"></i> Guardado local</span>
+                <span class="template-local-badge" id="templatePersistenceBadge"><i class="fa-solid fa-cloud"></i> Sin guardar en API</span>
             </div>
 
             <div class="template-canvas-viewport" id="templateCanvasViewport">
@@ -213,23 +278,36 @@
                 <p id="selectedElementLabel">Selecciona un elemento del lienzo.</p>
             </div>
 
+            <details class="template-property-group template-page-settings sd-disclosure">
+                <summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Página y ayudas de diseño</span></summary>
+                <div class="sd-disclosure-body">
+                <div class="template-property-grid">
+                    <label for="paperWidthMm">Ancho (mm)<input class="form-control form-control-sm" id="paperWidthMm" type="number" min="25.4" max="705.55" step="any" /></label>
+                    <label for="paperHeightMm">Alto (mm)<input class="form-control form-control-sm" id="paperHeightMm" type="number" min="25.4" max="705.55" step="any" /></label>
+                    <label for="gridSpacing">Cuadrícula (pt)<input class="form-control form-control-sm" id="gridSpacing" type="number" min="5" max="100" step="1" value="24" /></label>
+                    <label for="snapToGrid" class="editor-check template-property-full"><input id="snapToGrid" class="form-check-input" type="checkbox" /> Ajustar a cuadrícula</label>
+                </div>
+                <small>Mostrar cuadrícula y ajustar son independientes. Guías de hoja/elementos tienen prioridad.</small>
+                </div>
+            </details>
+            <p class="template-layout-warning" id="pageOverflowWarning" role="status" hidden></p>
             <fieldset class="template-property-group">
                 <legend>Posición y tamaño</legend>
                 <div class="template-property-grid">
                     <label for="propertyX">X (centro)
-                        <input class="form-control form-control-sm" id="propertyX" type="number" step="1" disabled />
+                        <input class="form-control form-control-sm" id="propertyX" type="number" step="any" disabled />
                     </label>
                     <label for="propertyY">Y (centro)
-                        <input class="form-control form-control-sm" id="propertyY" type="number" step="1" disabled />
+                        <input class="form-control form-control-sm" id="propertyY" type="number" step="any" disabled />
                     </label>
                     <label for="propertyWidth">Ancho
-                        <input class="form-control form-control-sm" id="propertyWidth" type="number" min="1" step="1" disabled />
+                        <input class="form-control form-control-sm" id="propertyWidth" type="number" min="1" step="any" disabled />
                     </label>
                     <label for="propertyHeight">Alto
-                        <input class="form-control form-control-sm" id="propertyHeight" type="number" min="1" step="1" disabled />
+                        <input class="form-control form-control-sm" id="propertyHeight" type="number" min="1" step="any" disabled />
                     </label>
                     <label class="template-property-full" for="propertyRotation">Rotación
-                        <input class="form-control form-control-sm" id="propertyRotation" type="number" step="1" disabled />
+                        <input class="form-control form-control-sm" id="propertyRotation" type="number" step="any" disabled />
                     </label>
                 </div>
             </fieldset>
@@ -241,12 +319,39 @@
                 </label>
                 <div class="template-property-grid">
                     <label for="propertyFontSize">Tamaño
-                        <input class="form-control form-control-sm" id="propertyFontSize" type="number" min="8" max="160" step="1" disabled />
+                        <input class="form-control form-control-sm" id="propertyFontSize" type="number" min="1" max="160" step="any" disabled />
                     </label>
                     <label for="propertyColor">Color
                         <input class="form-control form-control-color" id="propertyColor" type="color" value="#1f2937" disabled />
                     </label>
                 </div>
+                <details class="template-text-details sd-disclosure">
+                    <summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Tipografía y espaciado</span></summary>
+                    <div class="sd-disclosure-body">
+                    <div class="template-property-grid">
+                        <label for="propertyFontFamily">Fuente<select class="form-select form-select-sm" id="propertyFontFamily"><option>Arial</option><option>Times New Roman</option></select></label>
+                        <label for="propertyTextAlign">Alineación<select class="form-select form-select-sm" id="propertyTextAlign"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option><option value="justify">Justificar</option></select></label>
+                        <label for="propertyBold" class="editor-check"><input id="propertyBold" class="form-check-input" type="checkbox" /> Negrita</label>
+                        <label for="propertyItalic" class="editor-check"><input id="propertyItalic" class="form-check-input" type="checkbox" /> Cursiva</label>
+                        <label for="propertyUnderline" class="editor-check"><input id="propertyUnderline" class="form-check-input" type="checkbox" /> Subrayado</label>
+                        <label for="propertyOpacity">Opacidad<input class="form-control form-control-sm" id="propertyOpacity" type="number" min="0" max="1" step="0.05" /></label>
+                        <label for="propertyLineHeight">Interlineado<input class="form-control form-control-sm" id="propertyLineHeight" type="number" min="0.5" max="3" step="any" /></label>
+                        <label for="propertyCharSpacing" title="Milésimas del tamaño de fuente">Espaciado (‰ em)<input class="form-control form-control-sm" id="propertyCharSpacing" type="number" min="-100" max="1000" step="10" /></label>
+                        <label class="template-property-full" for="propertyTextTransform">Transformación<select class="form-select form-select-sm" id="propertyTextTransform"><option value="normal">Normal</option><option value="uppercase">MAYÚSCULAS</option><option value="lowercase">minúsculas</option></select></label>
+                    </div>
+                    </div>
+                </details>
+                <details class="template-text-details sd-disclosure">
+                    <summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Ajuste dentro del área de texto</span></summary>
+                    <div class="sd-disclosure-body">
+                    <div class="template-property-grid">
+                        <label for="propertyAutoFit" class="editor-check template-property-full"><input id="propertyAutoFit" class="form-check-input" type="checkbox" /> Ajustar texto (AutoFit)</label>
+                        <label for="propertyAutoCenter" class="editor-check template-property-full"><input id="propertyAutoCenter" class="form-check-input" type="checkbox" /> Centrar en su área</label>
+                        <label for="propertyMinFontSize">Tamaño mínimo<input class="form-control form-control-sm" id="propertyMinFontSize" type="number" min="1" max="160" step="any" /></label>
+                    </div>
+                    <small>El tamaño diseñado es el máximo. Si no cabe al mínimo, se conserva el texto y se avisa.</small>
+                    </div>
+                </details>
             </fieldset>
 
             <div class="template-properties-empty" id="propertiesEmpty">
@@ -286,6 +391,90 @@
             </section>
         </aside>
     </div>
+    }
+</div>
+
+<div class="modal fade" id="templateHistoryModal" tabindex="-1" aria-labelledby="templateHistoryTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="templateHistoryTitle">Historial de versiones</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body"><p class="text-muted">Duplicar crea otra plantilla. Restaurar crea una versión nueva sin borrar las posteriores. Ninguna acción publica ni modifica documentos emitidos. Los cambios sin guardar del editor no se incluyen.</p>
+            <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Versión / fecha</th><th>Autor</th><th>Estado</th><th>Notas</th><th>Acciones</th></tr></thead><tbody id="templateHistoryRows"></tbody></table></div>
+            <form id="templateEvolutionForm" class="border-top pt-3" hidden>
+                <h6 id="templateEvolutionTitle"></h6><label for="templateEvolutionValue" class="form-label" id="templateEvolutionLabel">Nombre</label>
+                <input class="form-control" id="templateEvolutionValue" required maxlength="1000" />
+                <p class="form-text">Se creará un borrador independiente. Ábrelo, revisa su vista previa y publica explícitamente si corresponde.</p>
+                <button class="btn btn-primary" id="templateEvolutionSubmit" type="submit">Confirmar</button>
+            </form><div class="text-danger mt-3" id="templateHistoryError" role="alert"></div>
+        </div>
+    </div></div>
+</div>
+<div class="modal fade" id="newTemplateModal" tabindex="-1" aria-labelledby="newTemplateModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="newTemplateForm">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="newTemplateModalLabel">Nueva plantilla</h5>
+                    <small class="text-muted">Se creará la plantilla; el diseño se guarda al crear su primera versión.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="newTemplateName">Nombre</label>
+                <input class="form-control" id="newTemplateName" maxlength="150" required />
+                <label class="form-label mt-3" for="newTemplateMode">Tipo de editor</label>
+                <select class="form-select" id="newTemplateMode">
+                    @if (oficioEditor) { <option value="oficio-v1" selected>Oficio / texto enriquecido</option><option value="visual">Diseño visual</option> }
+                    else { <option value="visual" selected>Diseño visual</option><option value="oficio-v1">Oficio / texto enriquecido</option> }
+                </select>
+                <label class="form-label mt-3" for="newTemplateDescription">Descripción</label>
+                <textarea class="form-control" id="newTemplateDescription" maxlength="500" rows="3"></textarea>
+                <div class="alert alert-danger mt-3 mb-0" id="newTemplateError" hidden></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="createTemplateSubmit">Crear plantilla</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="newVersionModal" tabindex="-1" aria-labelledby="newVersionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="newVersionForm">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="newVersionModalLabel">Guardar versión</h5>
+                    <small class="text-muted">El lienzo completo se almacenará como un recurso JSON.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-sm-4">
+                        <label class="form-label" for="newVersionNumber">Versión</label>
+                        <input class="form-control" id="newVersionNumber" type="number" readonly />
+                    </div>
+                    <div class="col-sm-8">
+                        <label class="form-label" for="newVersionDocumentType">Tipo de documento</label>
+                        <select class="form-select" id="newVersionDocumentType" required></select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="newVersionInstitution">Institución</label>
+                        <select class="form-select" id="newVersionInstitution" required></select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="newVersionNotes">Notas de cambio</label>
+                        <textarea class="form-control" id="newVersionNotes" maxlength="4000" rows="3" placeholder="Ej. Se agregó el logotipo y se ajustó el pie de página."></textarea>
+                    </div>
+                </div>
+                <div class="alert alert-danger mt-3 mb-0" id="newVersionError" hidden></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="createVersionSubmit">Guardar versión</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <div class="modal fade" id="templatePreviewModal" tabindex="-1" aria-labelledby="templatePreviewModalLabel" aria-hidden="true">
@@ -299,16 +488,31 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body template-preview-body">
-                <img id="templatePreviewImage" alt="Vista previa de la plantilla diseñada" />
+                @if (oficioEditor) { <div id="oficioPreviewPages" aria-label="Páginas de vista previa"></div> }
+                else { <img id="templatePreviewImage" alt="Vista previa de la plantilla diseñada" /> }
             </div>
         </div>
     </div>
 </div>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/fabric@7.4.0/dist/index.min.js"></script>
+    @if (oficioEditor) { <link rel="stylesheet" href="~/lib/quill/quill.snow.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/oficios.css" asp-append-version="true" /> }
+    <script src="~/lib/fabric/fabric.min.js" asp-append-version="true"></script>
+    <script src="~/js/documento-layout.js" asp-append-version="true"></script>
     <script src="~/lib/qrcode/qrcode.js" asp-append-version="true"></script>
     <script src="~/lib/jspdf/jspdf.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/oficio-layout.js" asp-append-version="true"></script>
+    @if (oficioEditor)
+    {
+        <script src="~/lib/quill/quill.js" asp-append-version="true"></script>
+        <script src="~/js/plantillas-api.js" asp-append-version="true"></script>
+        <script src="~/js/oficio-editor.js" asp-append-version="true"></script>
+    }
+    else
+    {
     <script src="~/js/plantillas-institucionales.js" asp-append-version="true"></script>
+    <script src="~/js/plantillas-firmantes.js" asp-append-version="true"></script>
+    <script src="~/js/plantillas-api.js" asp-append-version="true"></script>
     <script src="~/js/plantillas-editor.js" asp-append-version="true"></script>
+    }
 }

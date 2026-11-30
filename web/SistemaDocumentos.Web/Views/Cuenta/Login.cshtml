@@ -1,0 +1,19 @@
+@model SistemaDocumentos.Web.Models.LoginViewModel
+@{
+    ViewData["Title"] = "Iniciar sesión";
+    Layout = "_AuthLayout";
+}
+<section class="auth-card">
+    <div class="auth-brand"><span class="sidebar-logo"><i class="fa-solid fa-file-shield"></i></span><div><strong>SistemaDocs</strong><span>Gestión documental institucional</span></div></div>
+    <h1>Iniciar sesión</h1>
+    <p>Accede con tu cuenta institucional para administrar plantillas y documentos.</p>
+    <form asp-controller="Cuenta" asp-action="Login" method="post">
+        <input asp-for="ReturnUrl" type="hidden" />
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3" role="alert"></div>
+        <div class="mb-3"><label asp-for="Email" class="form-label">Correo</label><input asp-for="Email" class="form-control" autocomplete="username" /><span asp-validation-for="Email" class="text-danger"></span></div>
+        <div class="mb-4"><label asp-for="Password" class="form-label">Contraseña</label><input asp-for="Password" class="form-control" autocomplete="current-password" /><span asp-validation-for="Password" class="text-danger"></span></div>
+        <button type="submit" class="btn btn-primary w-100">Entrar</button>
+    </form>
+    <a class="auth-public-link" asp-controller="Validacion" asp-action="Index"><i class="fa-solid fa-qrcode"></i> Consultar un documento sin iniciar sesión</a>
+</section>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

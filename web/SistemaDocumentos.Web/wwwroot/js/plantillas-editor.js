@@ -75,23 +75,27 @@
             rotation: document.getElementById("propertyRotation"),
             text: document.getElementById("propertyText"),
             fontSize: document.getElementById("propertyFontSize"),
-            color: document.getElementById("propertyColor")
+            color: document.getElementById("propertyColor"),
+            fontFamily: document.getElementById("propertyFontFamily"),
+            textAlign: document.getElementById("propertyTextAlign"),
+            bold: document.getElementById("propertyBold"),
+            italic: document.getElementById("propertyItalic"),
+            underline: document.getElementById("propertyUnderline"),
+            opacity: document.getElementById("propertyOpacity"),
+            lineHeight: document.getElementById("propertyLineHeight"),
+            charSpacing: document.getElementById("propertyCharSpacing"),
+            textTransform: document.getElementById("propertyTextTransform"),
+            autoFit: document.getElementById("propertyAutoFit"),
+            autoCenter: document.getElementById("propertyAutoCenter"),
+            minFontSize: document.getElementById("propertyMinFontSize")
         };
-
-        const paperFormats = {
-            letter: {
-                label: "Carta",
-                width: 612,
-                height: 792,
-                dimensions: "8.5 × 11 pulg."
-            },
-            a4: {
-                label: "A4",
-                width: 595.28,
-                height: 841.89,
-                dimensions: "210 × 297 mm"
-            }
-        };
+        const layout = window.DocumentoLayout;
+        layout.install(fabric);
+        const paperFormats = layout.formats;
+        const pageWidthInput = document.getElementById("paperWidthMm");
+        const pageHeightInput = document.getElementById("paperHeightMm");
+        const gridSpacingInput = document.getElementById("gridSpacing");
+        const snapGridInput = document.getElementById("snapToGrid");
 
         const storageKey = root.dataset.storageKey || "sistema-documentos.editor-plantillas.v1";
         const maximumHistoryEntries = 25;
@@ -116,6 +120,7 @@
             showGrid: false,
             snappingEnabled: true,
             gridSize: 24,
+            snapToGrid: false,
             activeGuides: []
         };
 
@@ -128,7 +133,15 @@
         });
 
         const clamp = (value, minimum, maximum) => Math.min(Math.max(value, minimum), maximum);
-        const roundValue = (value) => Math.round(Number(value) || 0);
+        const roundValue = (value) => Math.round((Number(value) || 0) * 100) / 100;
+        const numericEdits = new WeakMap();
+        // Un refresco del lienzo no debe reemplazar el borrador que se está tecleando.
+        const setNumericFieldValue = (field, value) => {
+            const edit = numericEdits.get(field);
+            if (edit && !edit.committing && document.activeElement === field
+                && (!edit.selectionScoped || edit.object === getSelectedObject())) return;
+            field.value = value;
+        };
         const hasType = (object, types) => {
             const currentType = String(object?.type || "").toLowerCase();
             return types.some((type) => currentType === type.toLowerCase() || object?.isType?.(type));
@@ -173,7 +186,29 @@
         const updatePaperSummary = () => {
             const paper = paperFormats[state.format];
             const orientationLabel = state.orientation === "portrait" ? "Vertical" : "Horizontal";
-            paperSummary.textContent = `${paper.label} · ${orientationLabel} · ${paper.dimensions}`;
+            paperSummary.textContent = `${paper?.label || "Personalizado"} · ${orientationLabel} · ${layout.ptToMm(state.pageWidth).toFixed(1)} × ${layout.ptToMm(state.pageHeight).toFixed(1)} mm`;
+            setNumericFieldValue(pageWidthInput, layout.ptToMm(state.pageWidth).toFixed(3));
+            setNumericFieldValue(pageHeightInput, layout.ptToMm(state.pageHeight).toFixed(3));
+        };
+
+        const updateOverflowWarning = () => {
+            const outside = canvas.getObjects().filter(o => !o.isBackground && !isObjectHidden(o)).filter(o => {
+                const b = o.getBoundingRect();
+                return b.left < -.1 || b.top < -.1 || b.left + b.width > state.pageWidth + .1 || b.top + b.height > state.pageHeight + .1;
+            });
+            const warning = document.getElementById("pageOverflowWarning");
+            let overflowingText = 0;
+            const inspect = objects => objects.forEach(o => {
+                if (isObjectHidden(o)) return;
+                if (o.__textOverflow) overflowingText++;
+                if (o.getObjects) inspect(o.getObjects());
+            });
+            inspect(canvas.getObjects());
+            warning.hidden = !outside.length && !overflowingText;
+            warning.textContent = [
+                outside.length ? `${outside.length} elemento(s) fuera de la hoja. No se movieron ni escalaron: ajusta la página o sus posiciones.` : "",
+                overflowingText ? `${overflowingText} texto(s) exceden su área al tamaño mínimo. Amplía la caja o revisa el contenido; no se ocultó.` : ""
+            ].filter(Boolean).join(" ");
         };
 
         const resizeBackground = () => {
@@ -226,7 +261,9 @@
 
             canvasOverlay.replaceChildren();
             canvasOverlay.classList.toggle("is-grid-visible", state.showGrid);
-            canvasOverlay.style.setProperty("--template-grid-size", `${Math.max(8, state.gridSize * state.zoom)}px`);
+            canvasOverlay.style.setProperty("--template-grid-size", `${state.gridSize * state.zoom}px`);
+            setNumericFieldValue(gridSpacingInput, state.gridSize);
+            snapGridInput.checked = state.snapToGrid;
             addOverlayGuide("vertical", state.pageWidth / 2, true);
             addOverlayGuide("horizontal", state.pageHeight / 2, true);
 
@@ -265,12 +302,13 @@
         const applyPageSize = () => {
             const paper = paperFormats[state.format];
             const isPortrait = state.orientation === "portrait";
-
-            state.pageWidth = isPortrait ? paper.width : paper.height;
-            state.pageHeight = isPortrait ? paper.height : paper.width;
+            if (paper) {
+                state.pageWidth = isPortrait ? paper.width : paper.height;
+                state.pageHeight = isPortrait ? paper.height : paper.width;
+            }
             updatePaperSummary();
-            resizeBackground();
             applyCanvasViewport();
+            updateOverflowWarning();
         };
 
         const fitCanvas = () => {
@@ -415,8 +453,12 @@
             schemaVersion: 4,
             format: state.format,
             orientation: state.orientation,
+            pageWidth: state.pageWidth,
+            pageHeight: state.pageHeight,
             showGrid: state.showGrid,
             snappingEnabled: state.snappingEnabled,
+            gridSize: state.gridSize,
+            snapToGrid: state.snapToGrid,
             canvas: canvas.toObject(["id", "data", "isBackground"]),
             objectMetadata: canvas.getObjects().map((object) => ({
                 id: object.id,
@@ -540,6 +582,8 @@
 
             const kind = inferObjectKind(object);
 
+            if (kind === "firmante") return "fa-file-signature";
+
             if (kind === "image") {
                 return "fa-image";
             }
@@ -617,7 +661,7 @@
             selectionActionButtons.distributeHorizontal.disabled = !canTransform || selectionObjects.length < 3;
             selectionActionButtons.distributeVertical.disabled = !canTransform || selectionObjects.length < 3;
             selectionActionButtons.groupSelection.disabled = !canTransform;
-            selectionActionButtons.ungroupSelection.disabled = !isSingleGroup || isObjectLocked(selected);
+            selectionActionButtons.ungroupSelection.disabled = !isSingleGroup || isObjectLocked(selected) || selected?.data?.kind === "firmante";
         };
 
         const renderLayers = () => {
@@ -731,22 +775,37 @@
                     field.disabled = true;
                 });
             }
-            propertyFields.x.value = roundValue(selected.left);
-            propertyFields.y.value = roundValue(selected.top);
-            propertyFields.width.value = roundValue(selected.getScaledWidth());
-            propertyFields.height.value = roundValue(selected.getScaledHeight());
-            propertyFields.rotation.value = roundValue(selected.angle);
+            setNumericFieldValue(propertyFields.x, roundValue(selected.left));
+            setNumericFieldValue(propertyFields.y, roundValue(selected.top));
+            setNumericFieldValue(propertyFields.width, roundValue(selected.getScaledWidth()));
+            setNumericFieldValue(propertyFields.height, roundValue(selected.getScaledHeight()));
+            setNumericFieldValue(propertyFields.rotation, roundValue(selected.angle));
 
             if (selectedIsText) {
-                propertyFields.text.value = selected.text || "";
-                propertyFields.fontSize.value = roundValue(selected.fontSize || 16);
+                const p = selected.data?.textLayout;
+                propertyFields.text.value = p?.sourceText ?? selected.text ?? "";
+                setNumericFieldValue(propertyFields.fontSize, p?.baseFontSize ?? roundValue(selected.fontSize || 16));
                 propertyFields.color.value = normalizeColor(selected.fill, "#1f2937");
+                propertyFields.fontFamily.value = p?.fontFamily ?? selected.fontFamily;
+                propertyFields.textAlign.value = p?.textAlign ?? selected.textAlign;
+                propertyFields.bold.checked = ["bold", "700", 700].includes(selected.fontWeight);
+                propertyFields.italic.checked = selected.fontStyle === "italic";
+                propertyFields.underline.checked = Boolean(selected.underline);
+                setNumericFieldValue(propertyFields.opacity, selected.opacity);
+                setNumericFieldValue(propertyFields.lineHeight, selected.lineHeight);
+                setNumericFieldValue(propertyFields.charSpacing, selected.charSpacing);
+                propertyFields.textTransform.value = p?.textTransform ?? "normal";
+                propertyFields.autoFit.checked = Boolean(p?.autoFit);
+                propertyFields.autoCenter.checked = Boolean(p?.autoCenter);
+                propertyFields.minFontSize.max = String(p?.baseFontSize ?? selected.fontSize);
+                setNumericFieldValue(propertyFields.minFontSize, p?.minFontSize ?? Math.min(10, selected.fontSize));
             }
         };
 
         const refreshEditorUi = () => {
             updateProperties();
             renderLayers();
+            updateOverflowWarning();
             root.dispatchEvent(new CustomEvent("editor:selection"));
         };
 
@@ -769,11 +828,13 @@
             return fallback;
         };
 
-        const renderSelectedObject = () => {
+        const renderSelectedObject = (constrain = true) => {
             const selected = getSelectedObject();
 
-            if (selected && !isActiveSelection(selected)) {
+            selected?.setCoords();
+            if (constrain && selected && !isActiveSelection(selected)) {
                 fitObjectInsidePage(selected, 0);
+                selected.setCoords();
                 keepObjectsInsidePage([selected]);
             }
 
@@ -968,8 +1029,16 @@
                 return;
             }
 
-            const horizontalMatch = findSnapOffset(bounds, selectedObjects, "x");
-            const verticalMatch = findSnapOffset(bounds, selectedObjects, "y");
+            // Hoja/centros/bordes de elementos tienen prioridad; grid completa los ejes sin guía.
+            const gridMatch = (axis) => {
+                if (!state.snapToGrid) return null;
+                const position = axis === "x" ? bounds.left : bounds.top;
+                const snapped = Math.round(position / state.gridSize) * state.gridSize;
+                return Math.abs(snapped - position) <= 8 / state.zoom
+                    ? { offset: snapped - position, orientation: axis === "x" ? "vertical" : "horizontal", position: snapped } : null;
+            };
+            const horizontalMatch = findSnapOffset(bounds, selectedObjects, "x") || gridMatch("x");
+            const verticalMatch = findSnapOffset(bounds, selectedObjects, "y") || gridMatch("y");
             const offsetX = horizontalMatch?.offset || 0;
             const offsetY = verticalMatch?.offset || 0;
 
@@ -1361,7 +1430,7 @@
         const ungroupSelection = () => {
             const group = getSelectedObject();
 
-            if (!isGroupObject(group) || isObjectLocked(group)) {
+            if (!isGroupObject(group) || isObjectLocked(group) || group?.data?.kind === "firmante") {
                 return;
             }
 
@@ -1398,7 +1467,8 @@
         };
 
         const addText = (content, kind = "text") => {
-            const text = assignObjectMetadata(new fabric.IText(content, {
+            const text = assignObjectMetadata(new fabric.Textbox(content, {
+                width: 280,
                 left: state.pageWidth / 2,
                 top: state.pageHeight * 0.32,
                 originX: "center",
@@ -1538,6 +1608,21 @@
                 if (isActiveSelection(selected)) canvas.discardActiveObject();
                 const duplicates = await Promise.all(objects.map((object) => object.clone()));
                 const prepareDuplicate = (duplicate, source) => {
+                    const renewSignerKeys = object => {
+                        if (object.data?.kind === "firmante") {
+                            const previousKey = object.data.marcador;
+                            const marker = "FIRMA_" + crypto.randomUUID().slice(0, 8).toUpperCase();
+                            setObjectData(object, { marcador: marker, name: "Firmante · " + marker });
+                            object.getObjects?.().forEach(child => {
+                                if (previousKey && typeof child.text === "string" && child.text.startsWith(previousKey + "\n")) {
+                                    child.set("text", marker + child.text.slice(previousKey.length));
+                                }
+                            });
+                            object.set("dirty", true);
+                        }
+                        object.getObjects?.().forEach(renewSignerKeys);
+                    };
+                    renewSignerKeys(duplicate);
                     assignObjectMetadata(duplicate, source.data?.kind || inferObjectKind(source));
                     setObjectData(duplicate, { hidden: false });
                     setObjectLocked(duplicate, false);
@@ -1577,19 +1662,47 @@
             }
         };
 
+        const normalizeSerializedCanvas = (serializedCanvas) => {
+            const normalized = structuredClone(serializedCanvas || {});
+            const normalizeObject = (object) => {
+                if (!object || typeof object !== "object") return;
+
+                // Fabric 7 registra IText con este nombre. Algunos JSON importados
+                // usan FabricText aunque el objeto se creó como texto editable.
+                if (object.type === "FabricText") {
+                    object.type = "IText";
+                    object.originX ??= "left";
+                    object.originY ??= "top";
+                }
+                (object.objects || []).forEach(normalizeObject);
+            };
+
+            (normalized.objects || []).forEach(normalizeObject);
+            return normalized;
+        };
+
         const restoreSnapshot = async (snapshotText) => {
             const snapshot = JSON.parse(snapshotText);
+            layout.validate(snapshot);
             state.isRestoring = true;
 
             try {
-                state.format = paperFormats[snapshot.format] ? snapshot.format : "letter";
-                state.orientation = snapshot.orientation === "landscape" ? "landscape" : "portrait";
+                // Dimensiones del JSON son autoridad. No recalcular presets históricos/importados.
+                const format = snapshot.format || snapshot.pageFormat;
+                state.format = paperFormats[format] ? format : "custom";
+                state.orientation = snapshot.pageWidth > snapshot.pageHeight ? "landscape" : "portrait";
+                state.pageWidth = snapshot.pageWidth;
+                state.pageHeight = snapshot.pageHeight;
                 state.showGrid = Boolean(snapshot.showGrid);
                 state.snappingEnabled = snapshot.snappingEnabled !== false;
+                state.gridSize = snapshot.gridSize ?? 24;
+                state.snapToGrid = Boolean(snapshot.snapToGrid);
                 formatSelect.value = state.format;
                 orientationSelect.value = state.orientation;
-                applyPageSize();
-                await canvas.loadFromJSON(snapshot.canvas || {});
+                updatePaperSummary();
+                applyCanvasViewport();
+                await canvas.loadFromJSON(normalizeSerializedCanvas(snapshot.canvas));
+                layout.applyCanvas(canvas);
 
                 const objectMetadata = Array.isArray(snapshot.objectMetadata) ? snapshot.objectMetadata : [];
 
@@ -1630,7 +1743,6 @@
 
                 if (state.backgroundObject) {
                     lockBackground(state.backgroundObject);
-                    resizeBackground();
                     sendObjectToBack(state.backgroundObject);
                 }
 
@@ -1681,17 +1793,42 @@
 
         const saveTemplate = () => {
             try {
+                if (root.querySelector("input:invalid")) throw Error("Revisa los campos numéricos antes de guardar.");
                 const payload = {
                     schemaVersion: 4,
                     savedAt: new Date().toISOString(),
-                    snapshot: JSON.parse(createSnapshot())
+                    snapshot: layout.validate(JSON.parse(createSnapshot()))
                 };
 
                 window.localStorage.setItem(storageKey, JSON.stringify(payload));
                 showStatus("Plantilla guardada temporalmente en este navegador.", "success");
             } catch (error) {
-                showStatus("No fue posible guardar. Las imágenes muy pesadas pueden exceder el espacio local del navegador.", "error");
+                showStatus(error.name === "QuotaExceededError"
+                    ? "No fue posible guardar: las imágenes exceden el espacio local del navegador."
+                    : error.message || "No fue posible guardar la plantilla.", "error");
             }
+        };
+
+        const replaceDocument = async (snapshot) => {
+            await restoreSnapshot(JSON.stringify(snapshot));
+            state.history = [createSnapshot()];
+            state.historyIndex = 0;
+            updateHistoryControls();
+        };
+
+        const newDocument = async () => {
+            const blank = JSON.parse(createSnapshot());
+            blank.format = "letter";
+            blank.orientation = "portrait";
+            blank.pageWidth = paperFormats.letter.width;
+            blank.pageHeight = paperFormats.letter.height;
+            blank.showGrid = false;
+            blank.snappingEnabled = true;
+            blank.gridSize = 24;
+            blank.snapToGrid = false;
+            blank.canvas.objects = [];
+            blank.objectMetadata = [];
+            await replaceDocument(blank);
         };
 
         const showPreview = () => {
@@ -1715,38 +1852,179 @@
             }
         };
 
-        const bindNumericProperty = (field, updateObject) => {
-            field.addEventListener("input", () => {
-                const selected = getSelectedObject();
-                const value = Number(field.value);
-
-                if (!selected || selected.isBackground || isObjectLocked(selected) || isActiveSelection(selected) || Number.isNaN(value)) {
+        const bindNumericInput = (field, apply, { sync = updateProperties, selectionScoped = true } = {}) => {
+            const begin = () => {
+                const edit = { object: getSelectedObject(), selectionScoped, dirty: false, committing: false };
+                numericEdits.set(field, edit);
+                return edit;
+            };
+            const label = () => field.labels?.[0]?.childNodes[0]?.textContent.trim() || "Valor";
+            const reset = () => {
+                numericEdits.delete(field);
+                field.removeAttribute("aria-invalid");
+                sync();
+                if (document.activeElement === field) begin();
+            };
+            const commit = (restoreInvalid = false) => {
+                const edit = numericEdits.get(field);
+                if (!edit?.dirty || edit.committing) return;
+                const object = getSelectedObject();
+                if (field.disabled || (selectionScoped && (edit.object !== object || !object
+                    || object.isBackground || isObjectLocked(object) || isActiveSelection(object)))) {
+                    reset();
                     return;
                 }
-
-                updateObject(selected, value);
-                renderSelectedObject();
+                const value = field.valueAsNumber;
+                if (field.value.trim() === "" || !Number.isFinite(value) || !field.checkValidity()) {
+                    field.setAttribute("aria-invalid", "true");
+                    const reason = field.validationMessage || "Escribe un número completo.";
+                    if (restoreInvalid) reset();
+                    showStatus(`${label()}: ${reason} No se aplicó el cambio.`, "error");
+                    return;
+                }
+                edit.committing = true;
+                try {
+                    flushPendingHistory();
+                    const result = apply(value);
+                    if (result === false) { reset(); return; }
+                    sync();
+                    flushPendingHistory();
+                    field.removeAttribute("aria-invalid");
+                    const actual = field.valueAsNumber;
+                    const adjusted = Number.isFinite(actual) && Math.abs(actual - value) > 0.01;
+                    if (!result?.statusHandled) showStatus(adjusted
+                        ? `${label()}: valor ajustado a ${field.value} para mantener el elemento dentro de la hoja.`
+                        : `${label()}: valor aplicado ${field.value}.${result?.positionAdjusted ? " Posición ajustada para mantener el elemento dentro de la hoja." : ""}`, "success");
+                } catch (error) {
+                    reset();
+                    showStatus(error.message || "No se pudo aplicar el valor numérico.", "error");
+                } finally {
+                    if (document.activeElement === field) begin();
+                    else numericEdits.delete(field);
+                }
+            };
+            const describedBy = new Set((field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+            describedBy.add(statusElement.id);
+            field.setAttribute("aria-describedby", [...describedBy].join(" "));
+            field.addEventListener("focus", begin);
+            field.addEventListener("input", () => {
+                const edit = numericEdits.get(field) || begin();
+                edit.dirty = true;
+                field.removeAttribute("aria-invalid");
+            });
+            field.addEventListener("change", () => commit(true));
+            field.addEventListener("blur", () => { commit(true); numericEdits.delete(field); });
+            field.addEventListener("keydown", event => {
+                if (event.key === "Enter") { event.preventDefault(); commit(); }
+                else if (event.key === "Escape") { event.preventDefault(); reset(); showStatus("Edición numérica cancelada; se conserva el valor anterior.", "info"); }
             });
         };
+
+        const bindNumericProperty = (field, updateObject, constrain = true) => {
+            bindNumericInput(field, value => {
+                const selected = getSelectedObject();
+                const before = { left: selected.left, top: selected.top };
+                updateObject(selected, value);
+                renderSelectedObject(constrain);
+                return { positionAdjusted: field !== propertyFields.x && field !== propertyFields.y
+                    && (Math.abs(selected.left - before.left) > 0.01 || Math.abs(selected.top - before.top) > 0.01) };
+            });
+        };
+
+        const typographyChange = (field, action) => {
+            const apply = () => {
+                let o = getSelectedObject();
+                if (!isTextObject(o) || isObjectLocked(o)) return false;
+                if (!field.checkValidity() || (field.type === "number" && !field.value)) {
+                    showStatus("Valor de texto inválido. Revisa los límites del control.", "error"); return false;
+                }
+                if (field === propertyFields.minFontSize && Number(field.value) > (o.data?.textLayout?.baseFontSize ?? o.fontSize)) {
+                    showStatus("El mínimo no puede superar el tamaño base.", "error"); return false;
+                }
+                flushPendingHistory();
+                if (!(o instanceof fabric.Textbox)) {
+                    const old = o, index = canvas.getObjects().indexOf(old);
+                    o = new fabric.Textbox(old.text, { ...old.toObject(["id", "data", "isBackground"]), type: "Textbox" });
+                    canvas.remove(old); canvas.add(o); moveObjectTo(o, index); canvas.setActiveObject(o);
+                }
+                const p = layout.enableText(o);
+                action(o, p);
+                layout.applyText(o);
+                canvas.requestRenderAll(); refreshEditorUi(); scheduleHistory();
+                if (o.__textOverflow) {
+                    showStatus("El texto no cabe al tamaño mínimo. Amplía su área: el contenido no se ocultó.", "error");
+                    return { statusHandled: true };
+                }
+                if (!layout.hasFont(p.fontFamily)) {
+                    showStatus(`Fuente ${p.fontFamily} no instalada: se usa el fallback ${layout.resolveFont(p.fontFamily)}. Revisa la vista previa.`, "info");
+                    return { statusHandled: true };
+                }
+            };
+            if (field.type === "number") bindNumericInput(field, apply);
+            else field.addEventListener("change", apply);
+        };
+        typographyChange(propertyFields.fontFamily, (o, p) => { p.fontFamily = propertyFields.fontFamily.value; });
+        typographyChange(propertyFields.textAlign, (o, p) => { p.textAlign = propertyFields.textAlign.value; });
+        typographyChange(propertyFields.bold, o => o.set("fontWeight", propertyFields.bold.checked ? "bold" : "normal"));
+        typographyChange(propertyFields.italic, o => o.set("fontStyle", propertyFields.italic.checked ? "italic" : "normal"));
+        typographyChange(propertyFields.underline, o => o.set("underline", propertyFields.underline.checked));
+        typographyChange(propertyFields.opacity, o => o.set("opacity", Number(propertyFields.opacity.value)));
+        typographyChange(propertyFields.lineHeight, o => o.set("lineHeight", Number(propertyFields.lineHeight.value)));
+        typographyChange(propertyFields.charSpacing, o => o.set("charSpacing", Number(propertyFields.charSpacing.value)));
+        typographyChange(propertyFields.textTransform, (o, p) => { p.textTransform = propertyFields.textTransform.value; });
+        typographyChange(propertyFields.autoFit, (o, p) => { p.autoFit = propertyFields.autoFit.checked; });
+        typographyChange(propertyFields.autoCenter, (o, p) => { p.autoCenter = propertyFields.autoCenter.checked; });
+        typographyChange(propertyFields.minFontSize, (o, p) => { p.minFontSize = Number(propertyFields.minFontSize.value); });
+
+        [pageWidthInput, pageHeightInput].forEach(field => bindNumericInput(field, () => {
+            const width = layout.mmToPt(layout.finite(Number(pageWidthInput.value), 25.4, 705.55, "Ancho (mm)"));
+            const height = layout.mmToPt(layout.finite(Number(pageHeightInput.value), 25.4, 705.55, "Alto (mm)"));
+            flushPendingHistory();
+            state.format = "custom"; state.pageWidth = width; state.pageHeight = height;
+            state.orientation = width > height ? "landscape" : "portrait";
+            formatSelect.value = "custom"; orientationSelect.value = state.orientation;
+            applyPageSize(); scheduleHistory();
+        }, { sync: updatePaperSummary, selectionScoped: false }));
+        bindNumericInput(gridSpacingInput, () => {
+            const value = layout.finite(Number(gridSpacingInput.value), 5, 100, "Cuadrícula (pt)");
+            flushPendingHistory(); state.gridSize = value; updateCanvasOverlay(); scheduleHistory();
+        }, { sync: updateCanvasOverlay, selectionScoped: false });
+        snapGridInput.addEventListener("change", () => {
+            flushPendingHistory(); state.snapToGrid = snapGridInput.checked; scheduleHistory();
+        });
 
         bindNumericProperty(propertyFields.x, (object, value) => object.set("left", value));
         bindNumericProperty(propertyFields.y, (object, value) => object.set("top", value));
         bindNumericProperty(propertyFields.width, (object, value) => {
+            if (object.data?.textLayout) {
+                object.data.textLayout.boxWidth = Math.max(1, object.width + (value - object.getScaledWidth()) / Math.abs(object.scaleX || 1)); layout.applyText(object); return;
+            }
             if (object.width) {
-                object.set("scaleX", Math.max(1, value) / object.width);
+                const stroke = object.strokeWidth || 0;
+                object.set("scaleX", Math.max(0.0001, (value - (object.strokeUniform ? stroke : 0)) / (object.width + (object.strokeUniform ? 0 : stroke))));
+                if (["firmante", "qr"].includes(object.data?.kind)) object.set("scaleY", object.scaleX);
             }
         });
         bindNumericProperty(propertyFields.height, (object, value) => {
+            if (object.data?.textLayout) {
+                object.data.textLayout.boxHeight = Math.max(1, object.height + (value - object.getScaledHeight()) / Math.abs(object.scaleY || 1)); layout.applyText(object); return;
+            }
             if (object.height) {
-                object.set("scaleY", Math.max(1, value) / object.height);
+                const stroke = object.strokeWidth || 0;
+                object.set("scaleY", Math.max(0.0001, (value - (object.strokeUniform ? stroke : 0)) / (object.height + (object.strokeUniform ? 0 : stroke))));
+                if (["firmante", "qr"].includes(object.data?.kind)) object.set("scaleX", object.scaleY);
             }
         });
         bindNumericProperty(propertyFields.rotation, (object, value) => object.set("angle", value));
         bindNumericProperty(propertyFields.fontSize, (object, value) => {
             if (isTextObject(object)) {
-                object.set("fontSize", clamp(value, 8, 160));
+                object.set("fontSize", clamp(value, 1, 160));
+                if (object.data?.textLayout) {
+                    const p = object.data.textLayout;
+                    p.baseFontSize = value; p.minFontSize = Math.min(p.minFontSize, value); layout.applyText(object);
+                }
             }
-        });
+        }, false);
 
         propertyFields.text.addEventListener("input", () => {
             const selected = getSelectedObject();
@@ -1756,7 +2034,8 @@
             }
 
             selected.set("text", propertyFields.text.value);
-            renderSelectedObject();
+            if (selected.data?.textLayout) { selected.data.textLayout.sourceText = propertyFields.text.value; layout.applyText(selected); }
+            renderSelectedObject(false);
         });
 
         propertyFields.color.addEventListener("input", () => {
@@ -1767,7 +2046,7 @@
             }
 
             selected.set("fill", propertyFields.color.value);
-            renderSelectedObject();
+            renderSelectedObject(false);
         });
 
         canvas.on({
@@ -1792,6 +2071,10 @@
                 }
             },
             "object:scaling": ({ target }) => {
+                if (target?.data?.kind === "firmante") {
+                    const scale = Math.min(Math.abs(target.scaleX), Math.abs(target.scaleY));
+                    target.set({ scaleX: scale, scaleY: scale });
+                }
                 constrainTransformedSelection(target);
                 clearTemporaryGuides();
             },
@@ -1816,7 +2099,8 @@
                 refreshEditorUi();
                 scheduleHistory();
             },
-            "text:changed": () => {
+            "text:changed": ({ target }) => {
+                if (target?.data?.textLayout) { target.data.textLayout.sourceText = target.text; layout.applyText(target); }
                 refreshEditorUi();
                 scheduleHistory();
             }
@@ -1859,6 +2143,7 @@
         });
 
         formatSelect.addEventListener("change", () => {
+            flushPendingHistory();
             state.format = formatSelect.value;
             applyPageSize();
             scheduleHistory();
@@ -1866,6 +2151,9 @@
         });
 
         orientationSelect.addEventListener("change", () => {
+            flushPendingHistory();
+            if (state.format === "custom" && state.orientation !== orientationSelect.value)
+                [state.pageWidth, state.pageHeight] = [state.pageHeight, state.pageWidth];
             state.orientation = orientationSelect.value;
             applyPageSize();
             scheduleHistory();
@@ -1883,7 +2171,14 @@
         });
 
         document.getElementById("fitCanvas").addEventListener("click", fitCanvas);
-        document.getElementById("saveTemplate").addEventListener("click", saveTemplate);
+        document.getElementById("saveTemplate").addEventListener("click", () => {
+            if (window.SistemaDocumentosPlantillasApi?.isReady) {
+                window.SistemaDocumentosPlantillasApi.saveCurrent();
+                return;
+            }
+
+            saveTemplate();
+        });
         document.getElementById("previewTemplate").addEventListener("click", showPreview);
         undoButton.addEventListener("click", () => moveHistory(-1));
         redoButton.addEventListener("click", () => moveHistory(1));
@@ -1895,14 +2190,18 @@
         layerActionButtons.sendToBack.addEventListener("click", () => changeLayerOrder("back"));
         layerActionButtons.toggleLock.addEventListener("click", toggleSelectedObjectLock);
         toggleGridButton.addEventListener("click", () => {
+            flushPendingHistory();
             state.showGrid = !state.showGrid;
             updateCanvasOverlay();
+            scheduleHistory();
             showStatus(state.showGrid ? "Cuadrícula activada." : "Cuadrícula ocultada.", "success");
         });
         toggleSnappingButton.addEventListener("click", () => {
+            flushPendingHistory();
             state.snappingEnabled = !state.snappingEnabled;
             clearTemporaryGuides();
             updateCanvasOverlay();
+            scheduleHistory();
             showStatus(state.snappingEnabled ? "Alineación automática activada." : "Alineación automática desactivada.", "success");
         });
         selectionActionButtons.alignLeft.addEventListener("click", () => alignSelection("left"));
@@ -1977,12 +2276,21 @@
             assignObjectMetadata, setObjectData, setObjectLocked, isObjectLocked,
             fitObjectInsidePage, keepObjectsInsidePage, getNextElementPosition,
             flushPendingHistory, commitCanvasChange, createSnapshot, restoreSnapshot,
-            addText, imageFromUrl, readFileAsDataUrl
+            addText, imageFromUrl, readFileAsDataUrl, bindNumericInput, setNumericFieldValue
+        });
+        window.initializeSignerEditor?.({
+            root, canvas, fabric, state, showStatus, getSelectedObject, assignObjectMetadata,
+            setObjectData, isObjectLocked, fitObjectInsidePage, keepObjectsInsidePage,
+            getNextElementPosition, flushPendingHistory, commitCanvasChange
         });
         applyPageSize();
         refreshEditorUi();
         window.requestAnimationFrame(fitCanvas);
-        restoreSavedTemplate();
+        restoreSavedTemplate().then(() => {
+            window.SistemaDocumentosPlantillasApi?.initialize({
+                root, state, showStatus, createSnapshot, replaceDocument, newDocument
+            });
+        });
     };
 
     if (document.readyState === "loading") {

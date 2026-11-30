@@ -1,0 +1,28 @@
+@{ ViewData["Title"] = "Cambio masivo de firmante"; }
+<div id="bulkSignersApp" data-api-base-url="@ViewData["ApiBaseUrl"]">
+    <section class="content-card">
+        <div class="documents-header"><div><h2>Cambio masivo de firmante</h2><p class="text-muted">Solo para futuras emisiones. Se crean versiones nuevas en borrador: nunca se reemplazan firmas de documentos emitidos ni se publica automáticamente.</p></div><a class="btn btn-light align-self-start" asp-action="Index">Volver a firmantes</a></div>
+        <form id="bulkSignerFilter" class="row g-3">
+            <div class="col-md-6"><label class="form-label" for="bulkOldSigner">Firmante anterior (incluye historial)</label><select class="form-select" id="bulkOldSigner" required></select></div>
+            <div class="col-md-6"><label class="form-label" for="bulkNewSignature">Firmante nuevo y versión de firma vigente</label><select class="form-select" id="bulkNewSignature" required></select></div>
+            <div class="col-md-3"><label class="form-label" for="bulkInstitution">Institución</label><select class="form-select" id="bulkInstitution"></select></div>
+            <div class="col-md-3"><label class="form-label" for="bulkType">Tipo documental</label><select class="form-select" id="bulkType"></select></div>
+            <div class="col-md-3"><label class="form-label" for="bulkName">Nombre de plantilla</label><input class="form-control" id="bulkName" maxlength="150"></div>
+            <div class="col-md-3"><label class="form-label" for="bulkActive">Publicación</label><select class="form-select" id="bulkActive"><option value="">Todas</option><option value="true">Publicada y activa</option><option value="false">Borrador / inactiva</option></select></div>
+            <div class="col-12"><button class="btn btn-outline-primary" type="submit" id="bulkPreview">Revisar impacto</button><button class="btn btn-light ms-2" type="button" id="bulkNext" hidden>Siguiente página</button></div>
+        </form>
+        <p class="form-text">Se revisa la última versión de cada plantilla. Destino y plantilla deben coincidir en versión institucional; las incompatibles no se reasignan silenciosamente. Hasta 100 configuraciones por confirmación.</p>
+        <div id="bulkSignerNotice" class="document-notice" role="status" hidden></div>
+    </section>
+    <section class="content-card mt-3" id="bulkSignerImpact" hidden>
+        <h3>Vista previa del impacto</h3><p id="bulkSignerCount"></p>
+        <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Seleccionar</th><th>Plantilla / versión</th><th>Institución / tipo</th><th>Antes</th><th>Después</th></tr></thead><tbody id="bulkSignerRows"></tbody></table></div>
+        <form id="bulkSignerConfirm" class="row g-3">
+            <div class="col-md-8"><label class="form-label" for="bulkReason">Motivo obligatorio</label><textarea class="form-control" id="bulkReason" minlength="3" maxlength="1000" required rows="2"></textarea></div>
+            <div class="col-md-4"><label class="form-label" for="bulkConfirmCount">Escribe el número exacto de configuraciones seleccionadas</label><input class="form-control" id="bulkConfirmCount" type="number" min="1" max="100" required></div>
+            <div class="col-12 form-check ms-2"><input class="form-check-input" type="checkbox" id="bulkConfirmed" required><label class="form-check-label" for="bulkConfirmed">Confirmo crear nuevos borradores. Revisaré y publicaré cada versión por separado.</label></div>
+            <div class="col-12"><button class="btn btn-primary" type="submit" id="bulkApply">Crear versiones nuevas</button></div>
+        </form><div id="bulkSignerResults" class="mt-3" role="status"></div>
+    </section>
+</div>
+@section Scripts { <script src="~/js/firmantes-cambio-masivo.js" asp-append-version="true"></script> }

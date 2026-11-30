@@ -1,0 +1,23 @@
+@{ ViewData["Title"]="Auditoría"; }
+<div id="auditApp" data-api-base-url="@ViewData["ApiBaseUrl"]" aria-busy="true"><section class="content-card">
+    <div class="documents-header"><div><h3>Auditoría central</h3><p class="text-muted mb-0">Consulta de actividad administrativa y documental. Solo lectura; fechas en UTC.</p></div></div>
+    <form id="auditFilters" class="row g-3 mb-4">
+        <div class="col-md-3"><label for="auditFrom" class="form-label">Desde (UTC)</label><input id="auditFrom" class="form-control" type="datetime-local"></div>
+        <div class="col-md-3"><label for="auditTo" class="form-label">Hasta (UTC)</label><input id="auditTo" class="form-control" type="datetime-local"></div>
+        <div class="col-md-3"><label for="auditUser" class="form-label">Usuario</label><select id="auditUser" class="form-select"><option value="">Todos</option></select></div>
+        <div class="col-md-3"><label for="auditAction" class="form-label">Acción</label><select id="auditAction" class="form-select"><option value="">Todas</option></select></div>
+        <div class="col-md-3"><label for="auditEntity" class="form-label">Módulo / entidad</label><select id="auditEntity" class="form-select"><option value="">Todos</option></select></div>
+        <div class="col-md-3"><label for="auditResult" class="form-label">Resultado</label><select id="auditResult" class="form-select"><option value="">Todos</option></select></div>
+        <div class="col-md-4"><label for="auditSearch" class="form-label">Texto / referencia</label><input id="auditSearch" class="form-control" type="search" maxlength="120" placeholder="Folio, cuenta, acción o referencia..."></div>
+        <div class="col-md-2"><label for="auditSize" class="form-label">Por página</label><select id="auditSize" class="form-select"><option>25</option><option>50</option><option>100</option></select></div>
+        <div class="col-12 d-flex flex-wrap gap-2"><button class="btn btn-primary" type="submit">Aplicar filtros / Actualizar</button><button id="auditClear" type="button" class="btn btn-light">Limpiar</button></div>
+    </form>
+    <div id="auditNotice" class="alert alert-danger" role="alert" hidden></div>
+    <div class="table-responsive"><table class="table align-middle documents-table"><thead><tr><th>Fecha UTC</th><th>Usuario</th><th>Acción</th><th>Módulo</th><th>Referencia</th><th>Resultado</th><th>Detalle</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><span id="auditPage" role="status"></span><div><button id="auditPrevious" type="button" class="btn btn-light">Anterior</button> <button id="auditNext" type="button" class="btn btn-light">Siguiente</button></div></div>
+    <p class="small text-muted mt-3 mb-0" id="auditCutoff"></p>
+</section></div>
+<div class="modal fade" id="auditDetailModal" tabindex="-1" aria-labelledby="auditDetailTitle" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 id="auditDetailTitle">Detalle del evento</h5><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div id="auditDetail" class="modal-body text-break"></div>
+</div></div></div>
+@section Scripts { <script src="~/js/auditoria.js" asp-append-version="true"></script> }

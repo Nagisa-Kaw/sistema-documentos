@@ -1,0 +1,32 @@
+[
+  {
+    "Name": "Development HTTPS - Web + API",
+    "Projects": [
+      {
+        "Path": "backend\\SistemaDocumentos.Api\\SistemaDocumentos.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "web\\SistemaDocumentos.Web\\SistemaDocumentos.Web.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      }
+    ]
+  },
+  {
+    "Name": "Development HTTP - Web + API",
+    "Projects": [
+      {
+        "Path": "backend\\SistemaDocumentos.Api\\SistemaDocumentos.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "web\\SistemaDocumentos.Web\\SistemaDocumentos.Web.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      }
+    ]
+  }
+]

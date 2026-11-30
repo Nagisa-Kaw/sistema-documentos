@@ -12,6 +12,10 @@ dist/
 web/SistemaDocumentos.Web/wwwroot/lib/jquery-validation/dist/*
 !web/SistemaDocumentos.Web/wwwroot/lib/jquery-validation/dist/jquery.validate.min.js
 build/
+artifacts/
+publish/
+*.sdc
+**/installation-runtime/
 coverage/
 
 # Logs
@@ -28,6 +32,14 @@ Thumbs.db
 
 # Mobile
 .expo/
+.gradle/
+.kotlin/
+**/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+**/.cxx/
 
 # Temporary files
 *.tmp
@@ -39,5 +51,17 @@ Thumbs.db
 **/.vs/
 *.user
 
+# Runtime resources persisted outside MySQL
+backend/SistemaDocumentos.Api/App_Data/
+
 # Local configuration and credentials
 **/secrets.json
+
+# Protection keys, private certificates and accidental local QA/backups
+**/DataProtection-Keys/
+*.pfx
+*.p12
+backup-*.sql
+*_pre-*.sql
+App_Data*.zip
+**/Verificaciones/

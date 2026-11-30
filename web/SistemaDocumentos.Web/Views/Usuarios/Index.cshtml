@@ -1,184 +1,44 @@
-@{
-    ViewData["Title"] = "Usuarios";
-}
-
-<div class="content-card">
-
-    <div class="documents-header">
-
-        <div>
-            <h3>Gestión de usuarios</h3>
-
-            <p class="text-muted mb-0">
-                Administra los usuarios y los permisos de acceso al sistema.
-            </p>
-        </div>
-
-        <button class="btn btn-primary"
-                type="button"
-                data-bs-toggle="modal"
-                data-bs-target="#nuevoUsuarioModal">
-
-            <i class="fa-solid fa-plus"></i>
-            Nuevo usuario
-
-        </button>
-
-    </div>
-
-    <div class="documents-filters">
-
-        <div class="search-box">
-
-            <i class="fa-solid fa-magnifying-glass"></i>
-
-            <input type="text"
-                   class="form-control"
-                   placeholder="Buscar por nombre o correo..." />
-
-        </div>
-
-        <select class="form-select">
-            <option selected>Todos los roles</option>
-            <option>Administrador</option>
-            <option>Gestor de documentos</option>
-            <option>Consulta</option>
-        </select>
-
-    </div>
-
-    <div class="table-responsive">
-
-        <table class="table align-middle documents-table">
-
-            <thead>
-                <tr>
-                    <th>Nombre</th>
-                    <th>Correo</th>
-                    <th>Rol</th>
-                    <th>Estado</th>
-                    <th>Último acceso</th>
-                    <th class="text-end">Acciones</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                <tr>
-                    <td>María González</td>
-                    <td>maria.gonzalez@sistema.com</td>
-                    <td>Administradora</td>
-                    <td><span class="status-badge status-active">Activo</span></td>
-                    <td>03/09/2026, 09:42</td>
-                    <td class="text-end">
-                        <button class="action-button" type="button" title="Editar usuario" aria-label="Editar usuario María González"><i class="fa-solid fa-pen"></i></button>
-                        <button class="action-button" type="button" title="Restablecer contraseña" aria-label="Restablecer contraseña de María González"><i class="fa-solid fa-key"></i></button>
-                    </td>
-                </tr>
-
-                <tr>
-                    <td>Juan Pérez</td>
-                    <td>juan.perez@sistema.com</td>
-                    <td>Gestor de documentos</td>
-                    <td><span class="status-badge status-active">Activo</span></td>
-                    <td>02/09/2026, 16:18</td>
-                    <td class="text-end">
-                        <button class="action-button" type="button" title="Editar usuario" aria-label="Editar usuario Juan Pérez"><i class="fa-solid fa-pen"></i></button>
-                        <button class="action-button" type="button" title="Restablecer contraseña" aria-label="Restablecer contraseña de Juan Pérez"><i class="fa-solid fa-key"></i></button>
-                    </td>
-                </tr>
-
-                <tr>
-                    <td>Carlos Ramírez</td>
-                    <td>carlos.ramirez@sistema.com</td>
-                    <td>Consulta</td>
-                    <td><span class="status-badge status-inactive">Inactivo</span></td>
-                    <td>28/08/2026, 11:05</td>
-                    <td class="text-end">
-                        <button class="action-button" type="button" title="Editar usuario" aria-label="Editar usuario Carlos Ramírez"><i class="fa-solid fa-pen"></i></button>
-                        <button class="action-button" type="button" title="Restablecer contraseña" aria-label="Restablecer contraseña de Carlos Ramírez"><i class="fa-solid fa-key"></i></button>
-                    </td>
-                </tr>
-            </tbody>
-
-        </table>
-
-    </div>
-
+@{ ViewData["Title"]="Usuarios"; }
+<div id="usersApp" data-api-base-url="@ViewData["ApiBaseUrl"]" data-current-user-id="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value" aria-busy="true">
+    <section class="content-card">
+        <div class="documents-header"><div><h3>Gestión de usuarios</h3><p class="text-muted mb-0">Cuentas reales, roles y seguridad de acceso. No se eliminan registros históricos.</p></div><button id="newUser" class="btn btn-primary" type="button">Nuevo usuario</button></div>
+        <form id="usersFilters" class="row g-2 mb-3">
+            <div class="col-md-4"><label for="usersSearch" class="form-label">Correo</label><input id="usersSearch" class="form-control" type="search" maxlength="120" placeholder="Buscar correo..."></div>
+            <div class="col-md-3"><label for="usersRole" class="form-label">Rol</label><select id="usersRole" class="form-select"><option value="">Todos</option></select></div>
+            <div class="col-md-3"><label for="usersState" class="form-label">Estado</label><select id="usersState" class="form-select"><option value="">Todos</option><option value="true">Activo</option><option value="false">Inactivo</option></select></div>
+            <div class="col-md-2 d-flex align-items-end"><button class="btn btn-outline-primary w-100" type="submit">Buscar</button></div>
+        </form>
+        <div id="usersNotice" class="alert alert-info" role="status" hidden></div>
+        <div class="table-responsive"><table class="table align-middle documents-table"><caption class="visually-hidden">Cuentas y permisos de acceso</caption><thead><tr><th scope="col">Correo / cuenta</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Último acceso UTC</th><th scope="col">Acciones</th></tr></thead><tbody id="usersRows"><tr><td colspan="5">Consultando cuentas…</td></tr></tbody></table></div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2"><span id="usersPage" role="status"></span><div><button id="usersPrevious" type="button" class="btn btn-light">Anterior</button> <button id="usersNext" type="button" class="btn btn-light">Siguiente</button></div></div>
+    </section>
 </div>
-
-<div class="modal fade"
-     id="nuevoUsuarioModal"
-     tabindex="-1"
-     aria-labelledby="nuevoUsuarioModalLabel"
-     aria-hidden="true">
-
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-
-        <div class="modal-content">
-
-            <div class="modal-header">
-                <div>
-                    <h5 class="modal-title" id="nuevoUsuarioModalLabel">Nuevo usuario</h5>
-                    <small class="text-muted">Registra un usuario para que pueda acceder al sistema.</small>
-                </div>
-
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </div>
-
-            <div class="modal-body">
-
-                <form>
-                    <div class="row g-3">
-
-                        <div class="col-md-6">
-                            <label class="form-label" for="nombreUsuario">Nombre</label>
-                            <input id="nombreUsuario" type="text" class="form-control" placeholder="Nombre completo" />
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label" for="correoUsuario">Correo</label>
-                            <input id="correoUsuario" type="email" class="form-control" placeholder="correo@ejemplo.com" />
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label" for="rolUsuario">Rol</label>
-                            <select id="rolUsuario" class="form-select">
-                                <option selected disabled>Selecciona un rol</option>
-                                <option>Administradora</option>
-                                <option>Gestor de documentos</option>
-                                <option>Consulta</option>
-                            </select>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label" for="estadoUsuario">Estado</label>
-                            <select id="estadoUsuario" class="form-select">
-                                <option selected>Activo</option>
-                                <option>Inactivo</option>
-                            </select>
-                        </div>
-
-                        <div class="col-12">
-                            <label class="form-label" for="contrasenaTemporal">Contraseña temporal</label>
-                            <input id="contrasenaTemporal" type="password" class="form-control" placeholder="Escribe una contraseña temporal" />
-                            <div class="form-text">El usuario deberá cambiarla al iniciar sesión por primera vez.</div>
-                        </div>
-
-                    </div>
-                </form>
-
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-primary">
-                    <i class="fa-solid fa-user-plus"></i>
-                    Guardar usuario
-                </button>
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
+<div class="modal fade" id="userCreateModal" tabindex="-1" aria-labelledby="userCreateTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" id="userCreateForm">
+    <div class="modal-header"><h5 id="userCreateTitle">Crear cuenta</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body"><p>El servidor generará una contraseña temporal. Se mostrará una sola vez y deberá cambiarse al iniciar sesión.</p>
+        <div class="mb-3"><label for="userEmail" class="form-label">Correo</label><input id="userEmail" class="form-control" type="email" maxlength="254" autocomplete="off" required></div>
+        <div class="mb-3"><label for="userRole" class="form-label">Rol principal</label><select id="userRole" class="form-select" required></select></div>
+        <div class="mb-3"><label for="userInstitution" class="form-label">Institución</label><select id="userInstitution" class="form-select"></select><div class="form-text">Una sola institución. Sin asignación, la cuenta no puede consultar ni emitir documentos.</div></div>
+        <div class="form-check mb-3"><input id="userGlobal" type="checkbox" class="form-check-input"><label for="userGlobal" class="form-check-label">Autorizo explícitamente acceso global (requiere Administrador).</label></div>
+        <div class="form-check"><input id="userActive" type="checkbox" class="form-check-input" checked><label for="userActive" class="form-check-label">Cuenta activa</label></div>
+        <div id="userCreateError" class="text-danger mt-3" role="alert"></div>
+    </div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button id="userCreateSave" class="btn btn-primary" type="submit">Crear cuenta</button></div>
+</form></div></div>
+<div class="modal fade" id="userDetailModal" tabindex="-1" aria-labelledby="userDetailTitle" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 id="userDetailTitle">Detalle de cuenta</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body"><div id="userDetail"></div><div id="userActions">
+        <label for="userEditRole" class="form-label">Rol principal</label><select id="userEditRole" class="form-select mb-3"></select>
+        <label for="userEditInstitution" class="form-label">Institución única</label><select id="userEditInstitution" class="form-select mb-3"></select>
+        <div class="form-check mb-3"><input id="userEditGlobal" type="checkbox" class="form-check-input"><label for="userEditGlobal" class="form-check-label">Acceso administrativo global autorizado explícitamente</label></div>
+        <p class="small">Sin institución ni autorización global se deniega el acceso documental. Este cambio no clasifica documentos históricos.</p>
+        <div class="form-check mb-3"><input id="userConfirmed" type="checkbox" class="form-check-input"><label for="userConfirmed" class="form-check-label">Confirmo el cambio y la invalidación de las sesiones existentes. Si modifico mis permisos puedo perder acceso.</label></div>
+        <div class="d-flex flex-wrap gap-2"><button id="userSaveInstitution" class="btn btn-outline-primary" type="button">Guardar acceso institucional</button><button id="userSaveRole" class="btn btn-outline-primary" type="button">Cambiar rol</button><button id="userToggle" class="btn btn-outline-secondary" type="button">Cambiar estado</button><button id="userReset" class="btn btn-outline-danger" type="button">Restablecer acceso</button></div>
+    </div><div id="userDetailError" class="text-danger mt-3" role="alert"></div><h6 class="mt-4">Actividad administrativa reciente</h6><div id="userHistory"></div><a id="userAuditLink" asp-controller="Auditoria" asp-action="Index">Ver historial en Auditoría</a></div>
+</div></div></div>
+<div class="modal fade" id="userSecretModal" tabindex="-1" aria-labelledby="userSecretTitle" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 id="userSecretTitle">Acceso temporal · una sola visualización</h5></div><div class="modal-body">
+        <p id="userSecretEmail"></p><p>Entrega esta contraseña de forma privada. Al cerrar, no podrás consultarla de nuevo. Si se pierde, restablece el acceso.</p>
+        <label for="userTemporaryPassword" class="form-label">Contraseña temporal</label><input id="userTemporaryPassword" class="form-control font-monospace" type="text" readonly autocomplete="off" spellcheck="false">
+    </div><div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">Entendido, cerrar</button></div>
+</div></div></div>
+@section Scripts { <script src="~/js/usuarios-admin.js" asp-append-version="true"></script> }

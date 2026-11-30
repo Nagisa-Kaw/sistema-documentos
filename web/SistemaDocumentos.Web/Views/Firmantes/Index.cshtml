@@ -1,0 +1,51 @@
+@{ ViewData["Title"] = "Firmantes institucionales"; }
+<div id="firmantesApp" data-api-base-url="@ViewData["ApiBaseUrl"]">
+    <section class="content-card">
+        <div class="documents-header mb-3">
+            <div><h2>Firmantes institucionales</h2><p class="text-muted mb-0">Personas, nombramientos y firmas visuales con historial.</p></div>
+            <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" asp-action="CambioMasivo">Cambio masivo en plantillas</a><button class="btn btn-primary" id="newSigner" type="button">Nuevo firmante</button></div>
+        </div>
+        <p class="small text-muted">Una firma visual controlada no es firma electrónica avanzada ni criptográfica. Cambiar una publicación requiere una nueva versión de plantilla.</p>
+        <div id="signerNotice" class="document-notice" role="status" hidden></div>
+        <div class="table-responsive"><table class="table align-middle signer-table">
+            <thead><tr><th>Nombre</th><th>Cargo / institución</th><th>Estado</th><th>Vigencia</th><th>Firma</th><th>Acciones</th></tr></thead>
+            <tbody id="signerRows"><tr><td colspan="6">Cargando…</td></tr></tbody>
+        </table></div>
+    </section>
+    <section class="content-card mt-3" id="signerDetail" hidden>
+        <h3 id="signerDetailTitle">Detalle e historial</h3>
+        <p id="signerDetailText"></p>
+        <div id="signerHistory" class="table-responsive"></div>
+        <hr>
+        <form id="signatureForm" class="row g-3">
+            <div class="col-md-5"><label for="signatureFile" class="form-label">Nueva versión de firma (PNG/JPEG, hasta 2 MB)</label><input id="signatureFile" class="form-control" type="file" accept="image/png,image/jpeg" required></div>
+            <div class="col-md-4"><label for="sealFile" class="form-label">Sello opcional (PNG/JPEG)</label><input id="sealFile" class="form-control" type="file" accept="image/png,image/jpeg"></div>
+            <div class="col-md-3 align-self-end"><button class="btn btn-primary" type="submit">Guardar nueva firma</button></div>
+        </form>
+        <p class="small text-muted mt-2">Se recomienda PNG transparente. La versión anterior no se reemplaza ni se elimina. Las plantillas publicadas mantienen la firma que eligieron.</p>
+        <details class="sd-disclosure"><summary><i class="fa-solid fa-chevron-right sd-chevron" aria-hidden="true"></i><span>Reemplazo hacia futuro</span></summary><div class="sd-disclosure-body">
+            <form id="replaceSignerForm" class="row g-3 mt-1">
+                <div class="col-md-6"><label class="form-label" for="replacementSigner">Nuevo firmante</label><select class="form-select" id="replacementSigner" required></select></div>
+                <div class="col-md-3"><label class="form-label" for="replacementDate">Fecha de entrada</label><input class="form-control" id="replacementDate" type="date" required></div>
+                <div class="col-md-3 align-self-end"><button class="btn btn-outline-primary" type="submit">Programar reemplazo</button></div>
+            </form><p class="small text-muted mt-2">Mismo cargo e institución. El nuevo nombramiento debe iniciar en esa fecha y tener firma. Cierra la vigencia anterior; no reasigna publicaciones ni documentos.</p>
+        </div></details>
+    </section>
+</div>
+<div class="modal fade" id="signerModal" tabindex="-1" aria-labelledby="signerModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" id="signerForm">
+        <div class="modal-header"><h5 class="modal-title" id="signerModalTitle">Nuevo firmante</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body"><div class="row g-3">
+            <div class="col-md-2"><label class="form-label" for="signerTitle">Tratamiento</label><input class="form-control" id="signerTitle" maxlength="50" placeholder="Dr."></div>
+            <div class="col-md-4"><label class="form-label" for="signerName">Nombre</label><input class="form-control" id="signerName" maxlength="200" required></div>
+            <div class="col-md-3"><label class="form-label" for="signerLastName">Apellido paterno</label><input class="form-control" id="signerLastName" maxlength="100"></div>
+            <div class="col-md-3"><label class="form-label" for="signerSecondName">Apellido materno</label><input class="form-control" id="signerSecondName" maxlength="100"></div>
+            <div class="col-md-6"><label class="form-label" for="signerInstitution">Versión institucional</label><select class="form-select" id="signerInstitution" required></select></div>
+            <div class="col-md-6"><label class="form-label" for="signerPosition">Cargo</label><input class="form-control" id="signerPosition" maxlength="150" required></div>
+            <div class="col-md-6"><label class="form-label" for="signerStart">Vigente desde (UTC)</label><input class="form-control" id="signerStart" type="date" required></div>
+            <div class="col-md-6"><label class="form-label" for="signerEnd">Hasta, inclusive (opcional)</label><input class="form-control" id="signerEnd" type="date"></div>
+        </div><p class="small text-muted mt-3">Editar crea un nuevo nombramiento histórico. Después carga su firma y configura una nueva versión de plantilla; no se sobrescribe el historial.</p><div id="signerFormError" class="text-danger" role="alert"></div></div>
+        <div class="modal-footer"><button class="btn btn-light" type="button" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" type="submit">Guardar nombramiento</button></div>
+    </form></div>
+</div>
+@section Scripts { <script src="~/js/firmantes.js" asp-append-version="true"></script> }
