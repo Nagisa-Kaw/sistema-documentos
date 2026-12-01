@@ -120,7 +120,7 @@ public sealed class LotesService(ApplicationDbContext db, CurrentUserAccessor cu
     {
         var user = await currentUser.GetRequiredUserIdAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var lot = (await db.Lotes.FromSqlInterpolated($"SELECT * FROM Lote WHERE Id={id} FOR UPDATE").ToListAsync(ct)).SingleOrDefault();
+        var lot = (await db.Lotes.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `Lote` WHERE `Id`={id} FOR UPDATE")).ToListAsync(ct)).SingleOrDefault();
         if (lot is null || lot.CreadoPorUsuarioId != user) throw PlantillasApiException.NotFound("El lote no existe.");
         var now = DateTime.UtcNow;
         switch (action)

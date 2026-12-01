@@ -46,7 +46,9 @@ public static class InstallationCommands
             {
                 await db.Database.OpenConnectionAsync();
                 await using var inspect = db.Database.GetDbConnection().CreateCommand();
-                inspect.CommandText = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()";
+                inspect.CommandText = db.Database.IsNpgsql()
+                    ? "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'sistemadocs'"
+                    : "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()";
                 if (Convert.ToInt64(await inspect.ExecuteScalarAsync()) != 0)
                     throw new InvalidOperationException("La instalación nueva requiere una base vacía y exclusiva.");
             }
@@ -56,12 +58,11 @@ public static class InstallationCommands
         }
         await db.Database.OpenConnectionAsync();
         var key = "SistemaDocumentos:bootstrap:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(db.Database.GetDbConnection().Database)))[..24];
-        await using var command = db.Database.GetDbConnection().CreateCommand();
-        command.CommandText = "SELECT GET_LOCK(@name, 30)";
-        var parameter = command.CreateParameter(); parameter.ParameterName = "@name"; parameter.Value = key; command.Parameters.Add(parameter);
-        if (Convert.ToInt32(await command.ExecuteScalarAsync()) != 1) throw new InvalidOperationException("Bootstrap ocupado; reintenta después.");
         try
         {
+            await using var bootstrapLock = new DatabaseNamedLock(db, key);
+            if (!await bootstrapLock.TryAcquireAsync(30, CancellationToken.None))
+                throw new InvalidOperationException("Bootstrap ocupado; reintenta después.");
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             if (global)
@@ -126,7 +127,6 @@ public static class InstallationCommands
         }
         finally
         {
-            command.CommandText = "SELECT RELEASE_LOCK(@name)"; await command.ExecuteScalarAsync();
             Environment.SetEnvironmentVariable("SISTEMADOCS_BOOTSTRAP_PASSWORD", null);
         }
     }

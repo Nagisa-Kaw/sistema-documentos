@@ -40,10 +40,7 @@ builder.Services.AddExceptionHandler<PlantillasExceptionHandler>();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
-var connectionString = OperationalSetup.ValidateConfiguration(builder);
-
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 0, 0))));
+OperationalSetup.ConfigureDatabaseAndStorage(builder);
 
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
@@ -186,7 +183,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages(async ctx => await Results.Problem(statusCode: ctx.HttpContext.Response.StatusCode, extensions: new Dictionary<string, object?> { ["correlationId"] = ctx.HttpContext.TraceIdentifier }).ExecuteAsync(ctx.HttpContext));
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.MapOperationalHealth();
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue("DevelopmentUsers:SeedEnabled", true))
 {
     await DevelopmentIdentitySeeder.SeedAsync(app.Services, app.Configuration);
 }

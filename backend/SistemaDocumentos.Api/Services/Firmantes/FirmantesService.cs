@@ -43,11 +43,11 @@ public sealed class FirmantesService(ApplicationDbContext db, CurrentUserAccesso
         if (previousId.HasValue)
         {
             var previous = await FindAsync(previousId.Value, ct);
-            person = (await db.Personas.FromSqlInterpolated($"SELECT * FROM `Persona` WHERE `Id` = {previous.PersonaVersion.PersonaId} FOR UPDATE").ToListAsync(ct)).Single();
+            person = (await db.Personas.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `Persona` WHERE `Id` = {previous.PersonaVersion.PersonaId} FOR UPDATE")).ToListAsync(ct)).Single();
         }
         else { person = new Persona { CreadoEn = DateTime.UtcNow }; db.Personas.Add(person); await db.SaveChangesAsync(ct); }
         // Lectura actual bloqueante para no reutilizar un número tras esperar otra edición.
-        var versions = await db.PersonaVersiones.FromSqlInterpolated($"SELECT * FROM `PersonaVersion` WHERE `PersonaId` = {person.Id} FOR UPDATE").ToListAsync(ct);
+        var versions = await db.PersonaVersiones.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `PersonaVersion` WHERE `PersonaId` = {person.Id} FOR UPDATE")).ToListAsync(ct);
         var version = new PersonaVersion { PersonaId = person.Id, Numero = versions.Select(x => x.Numero).DefaultIfEmpty().Max() + 1,
             Nombre = request.Nombre.Trim(), ApellidoPaterno = Clean(request.ApellidoPaterno), ApellidoMaterno = Clean(request.ApellidoMaterno),
             Tratamiento = Clean(request.Tratamiento), CreadoEn = DateTime.UtcNow };
@@ -71,7 +71,7 @@ public sealed class FirmantesService(ApplicationDbContext db, CurrentUserAccesso
             if (!signer.Activo) throw PlantillasApiException.Conflict("Activa el firmante antes de agregar una firma.");
             image = await storage.SaveAsync(file, ct);
             if (seal is not null) sealImage = await storage.SaveAsync(seal, ct);
-            var previous = await db.Firmas.FromSqlInterpolated($"SELECT * FROM `Firma` WHERE `FirmanteId` = {id} FOR UPDATE").ToListAsync(ct);
+            var previous = await db.Firmas.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `Firma` WHERE `FirmanteId` = {id} FOR UPDATE")).ToListAsync(ct);
             var signature = new Firma { FirmanteId = id, Numero = previous.Select(x => x.Numero).DefaultIfEmpty().Max() + 1,
                 Recurso = image, SelloRecurso = sealImage, CreadoEn = DateTime.UtcNow };
             db.Firmas.Add(signature); await db.SaveChangesAsync(ct);
@@ -119,7 +119,7 @@ public sealed class FirmantesService(ApplicationDbContext db, CurrentUserAccesso
     }
 
     private async Task<Firmante> LockAsync(long id, CancellationToken ct) =>
-        (await db.Firmantes.FromSqlInterpolated($"SELECT * FROM `Firmante` WHERE `Id` = {id} FOR UPDATE").ToListAsync(ct)).SingleOrDefault()
+        (await db.Firmantes.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `Firmante` WHERE `Id` = {id} FOR UPDATE")).ToListAsync(ct)).SingleOrDefault()
         ?? throw PlantillasApiException.NotFound("El firmante no existe.");
 
     public async Task<FirmaImagen> ReadImageAsync(long firmaId, bool seal, CancellationToken ct)

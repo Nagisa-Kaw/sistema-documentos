@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MySqlConnector;
+using Npgsql;
 using SistemaDocumentos.Api.Data;
 using SistemaDocumentos.Api.Services.Documentos;
 using SistemaDocumentos.Api.Services.Plantillas;
@@ -10,16 +11,35 @@ namespace SistemaDocumentos.Api.Operations;
 
 public static class OperationalSetup
 {
-    public static string ValidateConfiguration(WebApplicationBuilder builder)
+    public static void ConfigureDatabaseAndStorage(WebApplicationBuilder builder)
     {
         var c = builder.Configuration;
         var production = !builder.Environment.IsDevelopment();
         var connection = c.GetConnectionString("DefaultConnection");
         HostingSetup.Require(!string.IsNullOrWhiteSpace(connection), "ConnectionStrings:DefaultConnection");
+        var provider = c["Database:Provider"] ?? "MySql";
+        var postgres = provider.Equals("PostgreSql", StringComparison.OrdinalIgnoreCase);
+        HostingSetup.Require(postgres || provider.Equals("MySql", StringComparison.OrdinalIgnoreCase), "Database:Provider (MySql o PostgreSql)");
         try
         {
-            var parsed = new MySqlConnectionStringBuilder(connection!);
-            HostingSetup.Require(!string.IsNullOrWhiteSpace(parsed.Server) && !string.IsNullOrWhiteSpace(parsed.Database) && !string.IsNullOrWhiteSpace(parsed.UserID) && (!production || !string.IsNullOrWhiteSpace(parsed.Password)), "ConnectionStrings:DefaultConnection");
+            if (postgres)
+            {
+                var parsed = new NpgsqlConnectionStringBuilder(connection!);
+                HostingSetup.Require(!string.IsNullOrWhiteSpace(parsed.Host) && !string.IsNullOrWhiteSpace(parsed.Database)
+                    && !string.IsNullOrWhiteSpace(parsed.Username) && !parsed.Multiplexing
+                    && (!production || (!string.IsNullOrWhiteSpace(parsed.Password) && parsed.SslMode == SslMode.VerifyFull)),
+                    "ConnectionStrings:DefaultConnection (PostgreSQL; en producción requiere SSL Mode=VerifyFull)");
+                var postgresConnection = parsed.ConnectionString;
+                builder.Services.AddDbContext<ApplicationDbContext, PostgreSqlDbContext>(options =>
+                    PostgreSqlDbContext.Configure(options, postgresConnection));
+            }
+            else
+            {
+                var parsed = new MySqlConnectionStringBuilder(connection!);
+                HostingSetup.Require(!string.IsNullOrWhiteSpace(parsed.Server) && !string.IsNullOrWhiteSpace(parsed.Database) && !string.IsNullOrWhiteSpace(parsed.UserID) && (!production || !string.IsNullOrWhiteSpace(parsed.Password)), "ConnectionStrings:DefaultConnection");
+                builder.Services.AddDbContext<ApplicationDbContext>(options =>
+                    options.UseMySql(connection, new MySqlServerVersion(new Version(8, 0, 0))));
+            }
         }
         catch (ArgumentException) { HostingSetup.Require(false, "ConnectionStrings:DefaultConnection (formato)"); }
         var docs = c.GetSection("Documentos").Get<DocumentosOptions>() ?? new();
@@ -33,7 +53,6 @@ public static class OperationalSetup
         builder.Services.AddSingleton<ResourceStorage>();
         builder.Services.AddHostedService<PendingFileCleanup>();
         builder.Services.AddScoped<OperationalReadiness>();
-        return connection!;
     }
 
     public static void MapOperationalHealth(this WebApplication app)

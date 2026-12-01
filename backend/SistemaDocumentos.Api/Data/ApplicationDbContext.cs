@@ -7,10 +7,17 @@ using SistemaDocumentos.Api.Models.Firmantes;
 
 namespace SistemaDocumentos.Api.Data;
 
-public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options,
-    SistemaDocumentos.Api.Security.InstitutionAccessScope? institutionAccess = null)
-    : IdentityDbContext<ApplicationUser>(options)
+public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 {
+    private readonly SistemaDocumentos.Api.Security.InstitutionAccessScope? institutionAccess;
+
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options,
+        SistemaDocumentos.Api.Security.InstitutionAccessScope? institutionAccess = null)
+        : this((DbContextOptions)options, institutionAccess) { }
+
+    protected ApplicationDbContext(DbContextOptions options, SistemaDocumentos.Api.Security.InstitutionAccessScope? institutionAccess)
+        : base(options) => this.institutionAccess = institutionAccess;
+
     public DbSet<Plantilla> Plantillas => Set<Plantilla>();
     public DbSet<PlantillaVersion> PlantillaVersiones => Set<PlantillaVersion>();
     public DbSet<Recurso> Recursos => Set<Recurso>();
@@ -70,7 +77,7 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
     {
         base.OnModelCreating(builder);
 
-        builder.HasCharSet("utf8mb4");
+        if (Database.IsMySql()) builder.HasCharSet("utf8mb4");
         builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
         ConfigureInstitutions(builder);
     }

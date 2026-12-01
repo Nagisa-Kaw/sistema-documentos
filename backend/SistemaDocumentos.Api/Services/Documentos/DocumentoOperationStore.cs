@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
+using Npgsql;
 using SistemaDocumentos.Api.Data;
 using SistemaDocumentos.Api.Models.Documentos;
 using SistemaDocumentos.Api.Services.Plantillas;
@@ -64,7 +65,7 @@ public sealed class DocumentoOperationStore(ApplicationDbContext db, IDataProtec
     // serialize in MySQL, including clients/processes which share no in-memory semaphore.
     public async Task<long?> LockForGenerationAsync(Guid id, string userId, CancellationToken ct)
     {
-        var rows = await db.DocumentoOperaciones.FromSqlInterpolated($"SELECT * FROM `DocumentoOperacion` WHERE `Id`={id} AND `UsuarioId`={userId} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+        var rows = await db.DocumentoOperaciones.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `DocumentoOperacion` WHERE `Id`={id} AND `UsuarioId`={userId} FOR UPDATE")).AsNoTracking().ToListAsync(ct);
         locked = rows.SingleOrDefault() ?? throw PlantillasApiException.NotFound("La operación no existe para esta cuenta.");
         AttachFresh(locked);
         if (locked.DocumentoId is { } document) return document;
@@ -88,7 +89,7 @@ public sealed class DocumentoOperationStore(ApplicationDbContext db, IDataProtec
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
-            var rows = await db.DocumentoOperaciones.FromSqlInterpolated($"SELECT * FROM `DocumentoOperacion` WHERE `Id`={id} AND `UsuarioId`={userId} FOR UPDATE NOWAIT").AsNoTracking().ToListAsync(ct);
+            var rows = await db.DocumentoOperaciones.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `DocumentoOperacion` WHERE `Id`={id} AND `UsuarioId`={userId} FOR UPDATE NOWAIT")).AsNoTracking().ToListAsync(ct);
             var operation = rows.Single();
             AttachFresh(operation);
             if (operation.DocumentoId is { } document)
@@ -123,7 +124,8 @@ public sealed class DocumentoOperationStore(ApplicationDbContext db, IDataProtec
             await transaction.CommitAsync(ct);
             return new(id, "Preparada", null, true, false);
         }
-        catch (MySqlException ex) when (ex.Number == 3572)
+        catch (System.Data.Common.DbException ex) when (ex is MySqlException { Number: 3572 }
+            or PostgresException { SqlState: PostgresErrorCodes.LockNotAvailable })
         {
             await transaction.RollbackAsync(CancellationToken.None);
             return new(id, "EnProceso", null, false, false);

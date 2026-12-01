@@ -63,17 +63,17 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
         var now = DateTime.UtcNow;
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         // Una asignación por lote, round-robin. La BD arbitra entre instancias.
-        var lots = await db.Lotes.FromSqlInterpolated($@"SELECT l.* FROM Lote l WHERE l.Estado='Procesando'
-            AND EXISTS (SELECT 1 FROM LoteDetalle d WHERE d.LoteId=l.Id AND d.DocumentoId IS NULL
-            AND ((d.Estado='Pendiente' AND (d.ProximoIntentoEn IS NULL OR d.ProximoIntentoEn<={now}))
-            OR (d.Estado='Procesando' AND (d.LeaseHasta IS NULL OR d.LeaseHasta<={now}))))
-            ORDER BY COALESCE(l.UltimaAsignacionEn,l.CreadoEn),l.Id LIMIT 1 FOR UPDATE SKIP LOCKED").ToListAsync(ct);
+        var lots = await db.Lotes.FromSqlInterpolated(db.SelectSql($@"SELECT l.* FROM `Lote` l WHERE l.`Estado`='Procesando'
+            AND EXISTS (SELECT 1 FROM `LoteDetalle` d WHERE d.`LoteId`=l.`Id` AND d.`DocumentoId` IS NULL
+            AND ((d.`Estado`='Pendiente' AND (d.`ProximoIntentoEn` IS NULL OR d.`ProximoIntentoEn`<={now}))
+            OR (d.`Estado`='Procesando' AND (d.`LeaseHasta` IS NULL OR d.`LeaseHasta`<={now}))))
+            ORDER BY COALESCE(l.`UltimaAsignacionEn`,l.`CreadoEn`),l.`Id` LIMIT 1 FOR UPDATE SKIP LOCKED")).ToListAsync(ct);
         var lot = lots.SingleOrDefault(); if (lot is null) return null;
         var active = await db.LoteDetalles.Where(x => x.Estado == "Procesando" && x.LeaseHasta > now && x.DocumentoId == null).Select(x => x.LoteId).Distinct().ToListAsync(ct);
         if (active.Count >= config.MaxConcurrentLots && !active.Contains(lot.Id)) return null;
-        var row = (await db.LoteDetalles.FromSqlInterpolated($@"SELECT * FROM LoteDetalle WHERE LoteId={lot.Id} AND DocumentoId IS NULL
-            AND ((Estado='Pendiente' AND (ProximoIntentoEn IS NULL OR ProximoIntentoEn<={now})) OR (Estado='Procesando' AND (LeaseHasta IS NULL OR LeaseHasta<={now})))
-            ORDER BY Fila LIMIT 1 FOR UPDATE SKIP LOCKED").ToListAsync(ct)).SingleOrDefault();
+        var row = (await db.LoteDetalles.FromSqlInterpolated(db.SelectSql($@"SELECT * FROM `LoteDetalle` WHERE `LoteId`={lot.Id} AND `DocumentoId` IS NULL
+            AND ((`Estado`='Pendiente' AND (`ProximoIntentoEn` IS NULL OR `ProximoIntentoEn`<={now})) OR (`Estado`='Procesando' AND (`LeaseHasta` IS NULL OR `LeaseHasta`<={now})))
+            ORDER BY `Fila` LIMIT 1 FOR UPDATE SKIP LOCKED")).ToListAsync(ct)).SingleOrDefault();
         if (row is null) return null;
         row.ProcesamientoToken = Guid.NewGuid(); row.LeaseHasta = now.AddSeconds(config.LeaseSeconds); row.Estado = "Procesando";
         row.Intentos++; row.IniciadoEn ??= now; row.Error = null; lot.UltimaAsignacionEn = now;
@@ -134,7 +134,7 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
 
     private static async Task<LoteDetalle> LockedRowAsync(ApplicationDbContext db, LoteClaim claim, CancellationToken ct)
     {
-        var row = (await db.LoteDetalles.FromSqlInterpolated($"SELECT * FROM LoteDetalle WHERE Id={claim.RowId} FOR UPDATE").ToListAsync(ct)).Single();
+        var row = (await db.LoteDetalles.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `LoteDetalle` WHERE `Id`={claim.RowId} FOR UPDATE")).ToListAsync(ct)).Single();
         if (!row.DocumentoId.HasValue && (row.ProcesamientoToken != claim.Token || row.Estado != "Procesando"))
             throw PlantillasApiException.Conflict("La reserva de procesamiento ya no pertenece a este worker.");
         return row;
@@ -144,7 +144,7 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
     {
         await using var scope = scopes.CreateAsyncScope(); scope.ServiceProvider.GetRequiredService<InstitutionAccessScope>().ForQueueMaintenance(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var row = (await db.LoteDetalles.FromSqlInterpolated($"SELECT * FROM LoteDetalle WHERE Id={claim.RowId} FOR UPDATE").ToListAsync(ct)).Single();
+        var row = (await db.LoteDetalles.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `LoteDetalle` WHERE `Id`={claim.RowId} FOR UPDATE")).ToListAsync(ct)).Single();
         // Respuesta perdida después del commit: nunca convertir éxito en error.
         if (row.DocumentoId.HasValue || row.ProcesamientoToken != claim.Token) return;
         var retryable = ex is not PlantillasApiException error || error.StatusCode is 429 or 503 or 504;
@@ -162,7 +162,7 @@ public sealed class LotesWorker(IServiceScopeFactory scopes, IOptions<LotesOptio
     {
         await using var scope = scopes.CreateAsyncScope(); scope.ServiceProvider.GetRequiredService<InstitutionAccessScope>().ForQueueMaintenance(); var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        var lot = (await db.Lotes.FromSqlInterpolated($"SELECT * FROM Lote WHERE Id={id} FOR UPDATE").ToListAsync(ct)).Single();
+        var lot = (await db.Lotes.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `Lote` WHERE `Id`={id} FOR UPDATE")).ToListAsync(ct)).Single();
         if (lot.Estado != "Procesando" || await db.LoteDetalles.AnyAsync(x => x.LoteId == id && (x.Estado == "Pendiente" || x.Estado == "Procesando"), ct)) return;
         var success = await db.LoteDetalles.CountAsync(x => x.LoteId == id && x.Estado == "Exitoso", ct);
         var total = await db.LoteDetalles.CountAsync(x => x.LoteId == id, ct);

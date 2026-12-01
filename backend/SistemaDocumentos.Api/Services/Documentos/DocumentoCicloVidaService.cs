@@ -17,7 +17,7 @@ public sealed class DocumentoCicloVidaService(ApplicationDbContext db, Documento
     CurrentUserAccessor users, IHttpContextAccessor http)
 {
     private async Task<Documento> LockAsync(long id, CancellationToken ct) =>
-        (await db.Documentos.FromSqlInterpolated($"SELECT * FROM `Documento` WHERE `Id`={id} FOR UPDATE").ToListAsync(ct)).SingleOrDefault()
+        (await db.Documentos.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `Documento` WHERE `Id`={id} FOR UPDATE")).ToListAsync(ct)).SingleOrDefault()
         ?? throw PlantillasApiException.NotFound("El documento no existe.");
 
     private async Task<EstadoDocumento> StateAsync(Documento document, CancellationToken ct) =>
@@ -142,7 +142,7 @@ public sealed class DocumentoCicloVidaService(ApplicationDbContext db, Documento
             async token =>
             {
                 original = await LockAsync(id, token);
-                operation = (await db.ReemisionSolicitudes.FromSqlInterpolated($"SELECT * FROM `ReemisionSolicitud` WHERE `Id`={request.Idempotencia} FOR UPDATE").ToListAsync(token)).Single();
+                operation = (await db.ReemisionSolicitudes.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `ReemisionSolicitud` WHERE `Id`={request.Idempotencia} FOR UPDATE")).ToListAsync(token)).Single();
                 if (operation.DocumentoDestinoId.HasValue) return operation.DocumentoDestinoId;
                 if (operation.ExpiraEn <= DateTime.UtcNow || request.PreparacionId != preparation.Preparation.Id)
                     throw PlantillasApiException.Conflict("La preparación no corresponde o expiró.");

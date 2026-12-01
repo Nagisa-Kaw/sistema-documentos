@@ -48,14 +48,11 @@ public sealed class CatalogosService(ApplicationDbContext db, CurrentUserAccesso
     private async Task<long> WriteAsync(Func<Task<long>> change, CancellationToken ct, Action? beforeCommit = null)
     {
         await db.Database.OpenConnectionAsync(ct);
-        var connection = db.Database.GetDbConnection();
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT GET_LOCK('SistemaDocumentos.catalogos', 10)";
-        var taken = false;
         try
         {
-            taken = Convert.ToInt32(await command.ExecuteScalarAsync(ct)) == 1;
-            if (!taken) throw PlantillasApiException.Conflict("El catálogo está ocupado; vuelve a intentar.");
+            await using var writeLock = new DatabaseNamedLock(db, "SistemaDocumentos.catalogos");
+            if (!await writeLock.TryAcquireAsync(10, ct))
+                throw PlantillasApiException.Conflict("El catálogo está ocupado; vuelve a intentar.");
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             var result = await change(); await db.SaveChangesAsync(ct);
             beforeCommit?.Invoke();
@@ -63,9 +60,7 @@ public sealed class CatalogosService(ApplicationDbContext db, CurrentUserAccesso
         }
         finally
         {
-            command.CommandText = "SELECT RELEASE_LOCK('SistemaDocumentos.catalogos')";
-            try { if (taken) await command.ExecuteScalarAsync(CancellationToken.None); }
-            finally { await db.Database.CloseConnectionAsync(); }
+            await db.Database.CloseConnectionAsync();
         }
     }
     private async Task AuditAsync(string entity, long id, string action, object details, CancellationToken ct) =>
@@ -205,8 +200,8 @@ public sealed class CatalogosService(ApplicationDbContext db, CurrentUserAccesso
     {
         // Lecturas actuales, no el snapshot anterior de Repeatable Read; serializan
         // desactivaciones con la confirmación sin tocar las referencias históricas.
-        var institution = (await db.Instituciones.FromSqlInterpolated($"SELECT * FROM `Institucion` WHERE `Id`={institutionId} FOR SHARE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
-        var type = (await db.TiposDocumento.FromSqlInterpolated($"SELECT * FROM `TipoDocumento` WHERE `Id`={typeId} FOR SHARE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+        var institution = (await db.Instituciones.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `Institucion` WHERE `Id`={institutionId} FOR SHARE")).AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+        var type = (await db.TiposDocumento.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `TipoDocumento` WHERE `Id`={typeId} FOR SHARE")).AsNoTracking().ToListAsync(ct)).SingleOrDefault();
         if (institution?.Activa != true || type?.Activo != true) throw PlantillasApiException.Conflict("La institución o el tipo están inactivos.");
     }
     private static InstitucionAdministrativaDto Map(Institucion x) => new(x.Id, x.Activa, x.CreadoEn,

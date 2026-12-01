@@ -150,7 +150,7 @@ public sealed class PlantillaEvolutionService(ApplicationDbContext db, DisenoSto
                 // Locks the operative target signer for the complete version transaction, excluding concurrent deactivation.
                 var signerId = await db.Firmas.Where(x => x.Id == request.FirmaNuevaId).Select(x => (long?)x.FirmanteId).SingleOrDefaultAsync(ct)
                     ?? throw PlantillasApiException.NotFound("La firma destino no existe.");
-                await db.Firmantes.FromSqlInterpolated($"SELECT * FROM `Firmante` WHERE `Id` = {signerId} FOR SHARE").AsNoTracking().ToListAsync(ct);
+                await db.Firmantes.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `Firmante` WHERE `Id` = {signerId} FOR SHARE")).AsNoTracking().ToListAsync(ct);
                 await signers.ValidateAsync(design, source.InstitucionVersionId, ct);
                 var created = await CopyAsync(source, source.PlantillaId, latest + 1, design, $"Cambio masivo de firmante. {reason}", user, value => saved = value, ct);
                 Audit("CambioMasivoFirmante", key, user, new { Huella = fingerprint, Numero = created.Numero, VersionOrigenId = source.Id,

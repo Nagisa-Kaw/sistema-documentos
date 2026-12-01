@@ -203,12 +203,20 @@ public sealed class DocumentosService(
     private async Task<long?> FindConfirmedPreparationAsync(Guid preparationId, string userId, CancellationToken ct)
     {
         var marker = preparationId.ToString();
-        var events = await dbContext.Bitacoras.FromSqlInterpolated($"""
+        FormattableString lookup = dbContext.Database.IsNpgsql()
+            ? $"""
+            SELECT * FROM sistemadocs."Bitacora"
+            WHERE "UsuarioId" = {userId} AND "Entidad" = 'Documento'
+                AND "Accion" = 'DocumentoRenderizadoServidor'
+                AND "DatosNuevos" ->> 'Operacion' = {marker}
+            """
+            : (FormattableString)$"""
             SELECT * FROM `Bitacora`
             WHERE `UsuarioId` = {userId} AND `Entidad` = 'Documento'
                 AND `Accion` = 'DocumentoRenderizadoServidor'
                 AND JSON_UNQUOTE(JSON_EXTRACT(`DatosNuevos`, '$.Operacion')) = {marker}
-            """).AsNoTracking()
+            """;
+        var events = await dbContext.Bitacoras.FromSqlInterpolated(lookup).AsNoTracking()
             .Select(x => new { x.EntidadId, x.DatosNuevos }).ToListAsync(ct);
         var candidates = new List<long>();
         foreach (var item in events)

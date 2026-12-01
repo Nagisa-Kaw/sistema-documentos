@@ -21,7 +21,7 @@ public sealed class DocumentoClasificacionController(ApplicationDbContext db):Co
     {
         if(!request.Confirmado)throw PlantillasApiException.BadRequest("Confirma la clasificación explícita del documento histórico.");
         await using var transaction=await db.Database.BeginTransactionAsync(ct);
-        var document=(await db.Documentos.FromSqlInterpolated($"SELECT * FROM Documento WHERE Id={id} FOR UPDATE").ToListAsync(ct)).SingleOrDefault()
+        var document=(await db.Documentos.FromSqlInterpolated(db.SelectSql($"SELECT * FROM `Documento` WHERE `Id`={id} FOR UPDATE")).ToListAsync(ct)).SingleOrDefault()
             ?? throw PlantillasApiException.NotFound("El documento no existe.");
         if(document.InstitucionId is { } previous && previous!=request.InstitucionId)
             throw PlantillasApiException.Conflict("El documento ya está clasificado; esta operación no cambia su institución.");
