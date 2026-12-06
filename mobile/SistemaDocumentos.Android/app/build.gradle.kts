@@ -2,6 +2,7 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.MessageDigest
 import java.net.URI
+import java.util.Properties
 
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose") }
 fun endpoint(property: String, production: Boolean = false): String {
@@ -15,6 +16,15 @@ fun endpoint(property: String, production: Boolean = false): String {
 val productionEndpoint = endpoint("productionApiUrl", true)
 val developmentEndpoint = endpoint("developmentApiUrl")
 val qaEndpoint = endpoint("qaApiUrl")
+// Release signing lives outside the repository: -PreleaseSigningFile=<path to a .properties file with
+// storeFile, storePassword, keyAlias, keyPassword>. Without it the release APK stays unsigned.
+val releaseSigning = providers.gradleProperty("releaseSigningFile").orNull?.let { path ->
+    val source = file(path)
+    require(source.isFile) { "releaseSigningFile not found: $path" }
+    Properties().apply { source.inputStream().use { load(it) } }.also { values ->
+        require(listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !values.getProperty(it).isNullOrBlank() }) { "releaseSigningFile requires storeFile, storePassword, keyAlias and keyPassword." }
+    }
+}
 val instrumentationVariant = providers.gradleProperty("instrumentationVariant").orElse("debug").get()
 require(instrumentationVariant in listOf("debug", "qa"))
 android {
@@ -26,12 +36,18 @@ android {
         manifestPlaceholders["appLabel"] = "SistemaDocs"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.0.1"
         testInstrumentationRunner = "org.sistemadocumentos.android.GuardedQaRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
     testBuildType = instrumentationVariant
+    if (releaseSigning != null) signingConfigs.create("release") {
+        storeFile = file(releaseSigning.getProperty("storeFile"))
+        storePassword = releaseSigning.getProperty("storePassword")
+        keyAlias = releaseSigning.getProperty("keyAlias")
+        keyPassword = releaseSigning.getProperty("keyPassword")
+    }
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["appLabel"] = "SistemaDocs Dev"
@@ -43,6 +59,7 @@ android {
             buildConfigField("String", "API_ORIGIN", "\"$productionEndpoint\"")
             buildConfigField("boolean", "TECHNICAL_SETTINGS", "false")
             buildConfigField("String", "ENVIRONMENT", "\"Institucional\"")
+            if (releaseSigning != null) signingConfig = signingConfigs.getByName("release")
         }
         create("qa") {
             initWith(getByName("debug"))
