@@ -1,0 +1,68 @@
+# Proyecto generado con XcodeGen (https://github.com/yonaskolb/XcodeGen).
+# En una Mac:  brew install xcodegen && xcodegen generate && open SistemaDocs.xcodeproj
+# Sin Mac: el flujo .github/workflows/ios.yml lo genera y compila en GitHub Actions.
+name: SistemaDocs
+options:
+  bundleIdPrefix: org.sistemadocumentos
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Origen HTTPS de la API, igual que productionApiUrl en Android. Se puede sobrescribir al compilar:
+    #   xcodebuild ... API_ORIGIN=https://otro.dominio/
+    API_ORIGIN: "https://sistemadocs.com/"
+    DEVELOPMENT_TEAM: ""
+targets:
+  SistemaDocs:
+    type: application
+    platform: iOS
+    sources:
+      - path: SistemaDocs
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.sistemadocumentos.ios
+        PRODUCT_NAME: SistemaDocs
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: SistemaDocs
+        INFOPLIST_KEY_NSCameraUsageDescription: "SistemaDocs usa la cámara para leer el código QR de un documento y validarlo."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "SistemaDocs lee el código QR de la foto que elijas para validarlo."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: SistemaDocs/Info.plist
+      properties:
+        SDApiOrigin: $(API_ORIGIN)
+        # Solo HTTPS con certificado confiable (sin excepciones de ATS).
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: false
+  SistemaDocsTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SistemaDocsTests
+    dependencies:
+      - target: SistemaDocs
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: org.sistemadocumentos.ios.tests
+schemes:
+  SistemaDocs:
+    build:
+      targets:
+        SistemaDocs: all
+        SistemaDocsTests: [test]
+    test:
+      targets:
+        - SistemaDocsTests

@@ -1,0 +1,62 @@
+name: SistemaDocs iOS
+
+on:
+  push:
+    branches: [develop, 'ci/**', 'claude/**']
+    paths: ['mobile/SistemaDocumentos.iOS/**', '.github/workflows/ios.yml']
+  pull_request:
+    branches: [develop, main]
+    paths: ['mobile/SistemaDocumentos.iOS/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: Compilar, probar y empaquetar .ipa sin firma
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile/SistemaDocumentos.iOS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Generar proyecto Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -version
+
+      - name: Pruebas unitarias en simulador
+        run: |
+          DEST=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcodebuild test -project SistemaDocs.xcodeproj -scheme SistemaDocs \
+            -destination "id=$DEST" CODE_SIGNING_ALLOWED=NO | tail -n 80
+          exit ${PIPESTATUS[0]}
+
+      - name: Compilar para iPhone (sin firma)
+        run: |
+          xcodebuild build -project SistemaDocs.xcodeproj -scheme SistemaDocs -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -n 40
+          exit ${PIPESTATUS[0]}
+
+      - name: Empaquetar .ipa sin firma
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/SistemaDocs.app out/Payload/
+          cd out && zip -qry SistemaDocs-sin-firma.ipa Payload && ls -l SistemaDocs-sin-firma.ipa
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SistemaDocs-iOS-sin-firma
+          path: mobile/SistemaDocumentos.iOS/out/SistemaDocs-sin-firma.ipa
+          retention-days: 30

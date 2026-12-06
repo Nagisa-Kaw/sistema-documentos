@@ -1,0 +1,8 @@
+# Generados por XcodeGen / Xcode
+*.xcodeproj/
+SistemaDocs/Info.plist
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+xcuserdata/
