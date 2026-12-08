@@ -141,7 +141,10 @@ export Database__Provider=PostgreSql
 # Nunca crear cuentas de prueba en la base compartida.
 export DevelopmentUsers__SeedEnabled=false
 # Los lotes masivos los procesa el servidor principal (allí están las imágenes de las plantillas).
-export Lotes__WorkerEnabled=false
+# Para procesarlos en la Mac (por ejemplo, con la PC apagada) agrega a config.env:
+#   export SD_LOTES_EN_MAC=true
+# Es seguro aunque la PC también procese: cada fila la toma una sola máquina. Los PDF quedan en la máquina que la procesó.
+export Lotes__WorkerEnabled="${SD_LOTES_EN_MAC:-false}"
 export Storage__RootPath="$BASE/datos/recursos"
 # Los QR de los documentos emitidos desde la Mac deben apuntar al sitio público, no a localhost.
 export Documentos__PublicBaseUrl="${SD_URL_PUBLICA:-https://sistemadocs.com}"
