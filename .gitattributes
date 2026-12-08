@@ -3,3 +3,6 @@
 
 # Conservar bytes originales de Quill y sus avisos al clonar en Windows.
 /web/SistemaDocumentos.Web/wwwroot/lib/quill/** -text
+
+# Scripts de shell para macOS/Linux: siempre LF.
+*.sh text eol=lf

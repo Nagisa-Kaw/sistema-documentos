@@ -17,6 +17,16 @@ Centralizar la emisión, consulta y validación de documentos institucionales me
 
 Consulta la [guía de instalación y administración](docs/distribucion-windows-1.0.md) para el instalador de servidor y las modalidades independiente y central.
 
+## Instalación en Mac
+
+En la Terminal de la Mac, un solo comando instala todo y lo conecta a la base de Supabase:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Nagisa-Kaw/sistema-documentos/feature/supabase-migration/scripts/mac/instalar.sh | bash
+```
+
+Detalles, uso y problemas comunes en la [guía de instalación en Mac](docs/instalacion-mac.md).
+
 ## Flujo de trabajo
 
 - `main`: rama estable. No se trabaja directamente aquí.
