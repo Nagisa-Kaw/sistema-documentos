@@ -75,7 +75,7 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
         await page.SetContentAsync("<!doctype html><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'\"><title>Internal document renderer</title>").WaitAsync(ct);
         foreach (var script in scripts) await page.AddScriptTagAsync(new() { Content = script }).WaitAsync(ct);
         var fonts = requiredFonts ?? options.AllowedFonts;
-        string[] load = [.. (usedFonts ?? []).Concat(fonts).Distinct(StringComparer.Ordinal)];
+        string[] load = [.. (usedFonts ?? Array.Empty<string>()).Concat(fonts).Distinct(StringComparer.Ordinal)];
         // Fuentes incluidas: solo las que usa el documento, como data: URLs (CSP sin red).
         await page.EvaluateAsync("async ([urls, fonts]) => { window.DocumentoLayout.setFontSource(f => urls[f]); await window.DocumentoLayout.ensureFonts(fonts); }",
             new object[] { FontCatalog.DataUrls(load), load }).WaitAsync(ct);
