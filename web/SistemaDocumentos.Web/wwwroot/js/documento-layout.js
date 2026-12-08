@@ -13,6 +13,112 @@
             throw Error(`${label}: usa un valor entre ${min} y ${max}.`);
         return value;
     };
+    // Catálogo único de fuentes (debe coincidir con FontCatalog.cs).
+    // - "bundle": fuente incluida en wwwroot/fonts (licencia OFL); se ve igual en Windows, Mac y el PDF.
+    // - "local": fuente de Word/Windows. Se usa la instalada; si falta y hay "bundle", se usa un sustituto
+    //   libre con las mismas medidas (Arimo=Arial, Tinos=Times, Cousine=Courier, Carlito=Calibri, Caladea=Cambria, Gelasio=Georgia).
+    const STYLES4 = ["Regular", "Bold", "Italic", "BoldItalic"];
+    const word = (name, fallback, extra = {}) => ({ name, group: "Fuentes de Word", fallback, local: true, ...extra });
+    const fontCatalog = Object.freeze([
+        word("Arial", "sans-serif", { bundle: "Arimo", ps: "ArialMT|Arial-BoldMT|Arial-ItalicMT|Arial-BoldItalicMT" }),
+        word("Arial Black", "sans-serif"),
+        word("Book Antiqua", "serif"),
+        word("Bookman Old Style", "serif"),
+        word("Calibri", "sans-serif", { bundle: "Carlito", ps: "Calibri|Calibri-Bold|Calibri-Italic|Calibri-BoldItalic" }),
+        word("Calibri Light", "sans-serif"),
+        word("Cambria", "serif", { bundle: "Caladea", ps: "Cambria|Cambria-Bold|Cambria-Italic|Cambria-BoldItalic" }),
+        word("Candara", "sans-serif"),
+        word("Century Gothic", "sans-serif"),
+        word("Comic Sans MS", "cursive"),
+        word("Consolas", "monospace"),
+        word("Constantia", "serif"),
+        word("Corbel", "sans-serif"),
+        word("Courier New", "monospace", { bundle: "Cousine", ps: "CourierNewPSMT|CourierNewPS-BoldMT|CourierNewPS-ItalicMT|CourierNewPS-BoldItalicMT" }),
+        word("Franklin Gothic Medium", "sans-serif"),
+        word("Garamond", "serif"),
+        word("Georgia", "serif", { bundle: "Gelasio", ps: "Georgia|Georgia-Bold|Georgia-Italic|Georgia-BoldItalic" }),
+        word("Gill Sans MT", "sans-serif"),
+        word("Impact", "sans-serif"),
+        word("Lucida Sans Unicode", "sans-serif"),
+        word("Palatino Linotype", "serif"),
+        word("Segoe UI", "sans-serif"),
+        word("Tahoma", "sans-serif"),
+        word("Times New Roman", "serif", { bundle: "Tinos", ps: "TimesNewRomanPSMT|TimesNewRomanPS-BoldMT|TimesNewRomanPS-ItalicMT|TimesNewRomanPS-BoldItalicMT" }),
+        word("Trebuchet MS", "sans-serif"),
+        word("Verdana", "sans-serif"),
+        { name: "Montserrat", group: "Sans serif", fallback: "sans-serif", bundle: "Montserrat" },
+        { name: "Open Sans", group: "Sans serif", fallback: "sans-serif", bundle: "OpenSans" },
+        { name: "Lato", group: "Sans serif", fallback: "sans-serif", bundle: "Lato" },
+        { name: "Roboto", group: "Sans serif", fallback: "sans-serif", bundle: "Roboto" },
+        { name: "Merriweather", group: "Serif", fallback: "serif", bundle: "Merriweather" },
+        { name: "Playfair Display", group: "Serif", fallback: "serif", bundle: "PlayfairDisplay" },
+        { name: "EB Garamond", group: "Serif", fallback: "serif", bundle: "EBGaramond" },
+        { name: "Cinzel", group: "Títulos y caligrafía", fallback: "serif", bundle: "Cinzel", styles: ["Regular", "Bold"] },
+        { name: "Great Vibes", group: "Títulos y caligrafía", fallback: "cursive", bundle: "GreatVibes", styles: ["Regular"] },
+        { name: "Dancing Script", group: "Títulos y caligrafía", fallback: "cursive", bundle: "DancingScript", styles: ["Regular", "Bold"] }
+    ].map(f => Object.freeze(f)));
+    const fontNames = Object.freeze(fontCatalog.map(f => f.name));
+    const isAllowedFont = font => fontNames.includes(font);
+    const fontFiles = font => {
+        const entry = fontCatalog.find(f => f.name === font);
+        if (!entry?.bundle) return [];
+        const ps = entry.ps?.split("|");
+        return (entry.styles ?? STYLES4).map(style => {
+            const i = STYLES4.indexOf(style);
+            const local = entry.local ? [entry.name + ["", " Bold", " Italic", " Bold Italic"][i], ps?.[i]].filter(Boolean) : [];
+            return { file: `${entry.bundle}-${style}.woff2`, weight: style.startsWith("Bold") ? "700" : "400",
+                style: style.endsWith("Italic") ? "italic" : "normal", local };
+        });
+    };
+    // En el navegador las fuentes se descargan de /fonts junto a este script; el renderer oficial inyecta data: URLs.
+    const scriptSrc = document.currentScript?.src;
+    let fontSource = scriptSrc ? file => new URL("../fonts/" + file, scriptSrc).href : null;
+    const setFontSource = source => { fontSource = source; };
+    const loadedFonts = new Map();
+    const ensureFonts = async fonts => {
+        const wanted = [...new Set((fonts ?? fontNames).filter(isAllowedFont))];
+        await Promise.all(wanted.map(font => {
+            if (!loadedFonts.has(font)) {
+                const files = fontFiles(font);
+                const loading = !files.length || !fontSource || typeof FontFace !== "function" ? Promise.resolve(false)
+                    : Promise.all(files.map(async f => {
+                        // Primero la fuente instalada (Word/Windows); si no existe, el archivo incluido.
+                        const src = [...f.local.map(n => `local("${n}")`), `url("${fontSource(f.file)}")`].join(", ");
+                        const face = new FontFace(font, src, { weight: f.weight, style: f.style });
+                        document.fonts.add(await face.load());
+                    })).then(() => { installed.delete(font); return true; }, () => { loadedFonts.delete(font); return false; });
+                loadedFonts.set(font, loading);
+            }
+            return loadedFonts.get(font);
+        }));
+        await document.fonts.ready;
+    };
+    const usedFonts = snapshot => {
+        const fonts = new Set();
+        const walk = node => {
+            if (Array.isArray(node)) { node.forEach(walk); return; }
+            if (!node || typeof node !== "object") return;
+            if (typeof node.fontFamily === "string") fonts.add(node.fontFamily);
+            for (const value of Object.values(node)) if (value && typeof value === "object") walk(value);
+        };
+        walk(snapshot); return [...fonts];
+    };
+    const fillFontSelect = select => {
+        if (!select) return;
+        const current = select.value;
+        select.replaceChildren(...[...new Set(fontCatalog.map(f => f.group))].map(group => {
+            const optgroup = document.createElement("optgroup"); optgroup.label = group;
+            for (const f of fontCatalog.filter(x => x.group === group)) {
+                const option = document.createElement("option"); option.value = option.textContent = f.name;
+                option.style.fontFamily = `"${f.name}",${f.fallback}`;
+                if (!f.bundle && !hasFont(f.name)) option.textContent += " (no instalada en este equipo)";
+                optgroup.append(option);
+            }
+            return optgroup;
+        }));
+        select.value = isAllowedFont(current) ? current : "Arial";
+        select.dataset.sdFonts = "1";
+    };
     const validate = snapshot => {
         if (!snapshot?.canvas || !Array.isArray(snapshot.canvas.objects)) throw Error("El JSON no contiene un diseño válido.");
         finite(snapshot.pageWidth, 72, 2000, "Ancho de hoja (pt)");
@@ -36,7 +142,7 @@
                     finite(p.boxHeight, 1, 2000, "Alto de texto");
                     finite(p.minFontSize, 1, p.baseFontSize, "Tamaño mínimo");
                     if (!["normal", "uppercase", "lowercase"].includes(p.textTransform)) throw Error("Transformación de texto inválida.");
-                    if (!["Arial", "Times New Roman"].includes(p.fontFamily)) throw Error("Fuente no admitida.");
+                    if (!isAllowedFont(p.fontFamily)) throw Error("Fuente no admitida.");
                     if (!["left", "center", "right", "justify"].includes(p.textAlign)) throw Error("Alineación de texto inválida.");
                     if (typeof p.autoFit !== "boolean" || typeof p.autoCenter !== "boolean") throw Error("Ajuste de texto inválido.");
                     if (typeof p.sourceText !== "string" || p.sourceText.length > 20000) throw Error("Contenido de texto inválido.");
@@ -58,7 +164,7 @@
         installed.set(font, found); return found;
     };
     // Fallback explícito solo para texto nuevo opt-in; la familia original se conserva en el JSON.
-    const resolveFont = font => hasFont(font) ? font : font === "Times New Roman" ? "serif" : "sans-serif";
+    const resolveFont = font => hasFont(font) ? font : fontCatalog.find(f => f.name === font)?.fallback ?? "sans-serif";
     const applyText = o => {
         const p = o?.data?.textLayout;
         if (!p || !o.initDimensions || o.__layoutBusy) return;
@@ -128,6 +234,7 @@
         } });
         return o.data.textLayout;
     };
-    window.DocumentoLayout = Object.freeze({ mmToPt, ptToMm, formats, finite, validate, hasFont, resolveFont, applyText, applyCanvas, enableText, install });
+    window.DocumentoLayout = Object.freeze({ mmToPt, ptToMm, formats, finite, validate, hasFont, resolveFont, applyText, applyCanvas, enableText, install,
+        fontCatalog, fontNames, isAllowedFont, fontFiles, setFontSource, ensureFonts, usedFonts, fillFontSelect });
     install(window.fabric);
 })();

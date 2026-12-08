@@ -26,7 +26,7 @@ public static partial class OficioDesignValidation
         if (!o.TryGetProperty("fields", out var fields) || fields.ValueKind != JsonValueKind.Object) throw Invalid();
         Only(fields, Fields);
         foreach (var p in fields.EnumerateObject()) if (p.Value.ValueKind != JsonValueKind.String || p.Value.GetString()!.Length > 2000) throw Invalid();
-        StringChoice(o, "fontFamily", ["Arial", "Times New Roman"]); Range(o, "fontSize", 8, 24); Range(o, "lineHeight", 1, 2);
+        StringChoice(o, "fontFamily", SistemaDocumentos.Api.Services.Rendering.FontCatalog.Names); Range(o, "fontSize", 8, 24); Range(o, "lineHeight", 1, 2);
         StringChoice(o, "headerMode", ["first", "all"]); StringChoice(o, "footerMode", ["first", "last", "all"]);
         foreach (var key in new[] { "showLogo", "showQr" }) if (!o.TryGetProperty(key, out var b) || b.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw Invalid();
         if (!o.TryGetProperty("margins", out var margins) || margins.ValueKind != JsonValueKind.Object) throw Invalid();

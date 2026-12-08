@@ -24,7 +24,7 @@ public static class EditorLayoutValidation
                 Range(p, "boxWidth", 1, 2000, true); Range(p, "boxHeight", 1, 2000, true);
                 if (!p.TryGetProperty("sourceText", out var source) || source.ValueKind != JsonValueKind.String || source.GetString()!.Length > 20000) throw Invalid();
                 if (!p.TryGetProperty("textTransform", out var mode) || mode.ValueKind != JsonValueKind.String || mode.GetString() is not ("normal" or "uppercase" or "lowercase")) throw Invalid();
-                if (!p.TryGetProperty("fontFamily", out var font) || font.ValueKind != JsonValueKind.String || font.GetString() is not ("Arial" or "Times New Roman")) throw Invalid();
+                if (!p.TryGetProperty("fontFamily", out var font) || font.ValueKind != JsonValueKind.String || !SistemaDocumentos.Api.Services.Rendering.FontCatalog.IsAllowed(font.GetString())) throw Invalid();
                 if (!p.TryGetProperty("textAlign", out var align) || align.ValueKind != JsonValueKind.String || align.GetString() is not ("left" or "center" or "right" or "justify")) throw Invalid();
                 foreach (var name in new[] { "autoFit", "autoCenter" })
                     if (!p.TryGetProperty(name, out var flag) || flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw Invalid();

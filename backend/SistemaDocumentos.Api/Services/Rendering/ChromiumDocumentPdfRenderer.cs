@@ -68,13 +68,18 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
         catch { try { await context.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); } catch (Exception e) when (e is PlaywrightException or System.TimeoutException) { } throw; }
     }
 
-    private async Task<IPage> PageAsync(IBrowserContext context, CancellationToken ct, string[]? requiredFonts = null)
+    private async Task<IPage> PageAsync(IBrowserContext context, CancellationToken ct, string[]? requiredFonts = null, string[]? usedFonts = null)
     {
         var page = await context.NewPageAsync().WaitAsync(ct);
         page.SetDefaultTimeout(options.TimeoutSeconds * 1000);
-        await page.SetContentAsync("<!doctype html><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'\"><title>Internal document renderer</title>").WaitAsync(ct);
+        await page.SetContentAsync("<!doctype html><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'\"><title>Internal document renderer</title>").WaitAsync(ct);
         foreach (var script in scripts) await page.AddScriptTagAsync(new() { Content = script }).WaitAsync(ct);
-        var fontsAvailable = await page.EvaluateAsync<bool>("fonts => fonts.every(f=>window.DocumentoLayout.hasFont(f))", requiredFonts ?? options.AllowedFonts).WaitAsync(ct);
+        var fonts = requiredFonts ?? options.AllowedFonts;
+        string[] load = [.. (usedFonts ?? Array.Empty<string>()).Concat(fonts).Distinct(StringComparer.Ordinal)];
+        // Fuentes incluidas: solo las que usa el documento, como data: URLs (CSP sin red).
+        await page.EvaluateAsync("async ([urls, fonts]) => { window.DocumentoLayout.setFontSource(f => urls[f]); await window.DocumentoLayout.ensureFonts(fonts); }",
+            new object[] { FontCatalog.DataUrls(load), load }).WaitAsync(ct);
+        var fontsAvailable = await page.EvaluateAsync<bool>("fonts => fonts.every(f=>window.DocumentoLayout.hasFont(f))", fonts).WaitAsync(ct);
         if (!fontsAvailable) throw PlantillasApiException.Conflict("Falta una fuente de la plantilla histórica. Revísala en una nueva versión; no se sustituirá silenciosamente.");
         return page;
     }
@@ -100,10 +105,12 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
             context = await ContextAsync(engine, timeout.Token);
             // Los textos opt-in poseen fallback explícito compartido. Los históricos se revisan por objeto sin sustituirlos.
             var fonts = new HashSet<string>(StringComparer.Ordinal);
+            var used = new HashSet<string>(StringComparer.Ordinal);
             void RequiredFonts(System.Text.Json.JsonElement node)
             {
                 if (node.ValueKind == System.Text.Json.JsonValueKind.Array) { foreach (var child in node.EnumerateArray()) RequiredFonts(child); return; }
                 if (node.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+                if (node.TryGetProperty("fontFamily", out var anyFont) && anyFont.ValueKind == System.Text.Json.JsonValueKind.String) used.Add(anyFont.GetString()!);
                 if (node.TryGetProperty("type", out _) && node.TryGetProperty("fontFamily", out var font) &&
                     !(node.TryGetProperty("data", out var data) && data.ValueKind == System.Text.Json.JsonValueKind.Object && data.TryGetProperty("textLayout", out _)))
                     fonts.Add(font.GetString()!);
@@ -112,7 +119,7 @@ public sealed class ChromiumDocumentPdfRenderer(IOptions<RenderingOptions> confi
             RequiredFonts(input.Design);
             if (OficioDesignValidation.IsOficio(input.Design))
                 fonts.Add(input.Design.GetProperty("oficio").GetProperty("fontFamily").GetString()!);
-            var page = await PageAsync(context, timeout.Token, [.. fonts]);
+            var page = await PageAsync(context, timeout.Token, [.. fonts], [.. used]);
             var payload = System.Text.Json.JsonSerializer.Serialize(new {
                 folio = input.Folio, urlValidacion = input.ValidationUrl, anchoPt = input.Width, altoPt = input.Height, disenoResuelto = input.Design
             });
