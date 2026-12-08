@@ -38,9 +38,10 @@ foreach($component in @(@{Name='Api';Config=$ApiConfig;Data=$api},@{Name='Web';C
     foreach($field in @('DataProtection:KeysPath','Operations:LogDirectory','Storage:RootPath','Kestrel:Certificates:Default:Path')) { GrantAncestorMetadata $component.Data.settings.$field $identity }
     if($component.Name -eq 'Api') {
         GrantDirectory $component.Data.settings.'Storage:RootPath' $identity 'Modify'
-        $mysqlCa=$component.Data.settings.PSObject.Properties['Operations:MySqlCaPath']
-        if($mysqlCa) {
-            $ca=Assert-SDPath $mysqlCa.Value
+        foreach($caField in @('Operations:MySqlCaPath','Operations:DatabaseCaPath')) {
+            $databaseCa=$component.Data.settings.PSObject.Properties[$caField]
+            if(-not $databaseCa) { continue }
+            $ca=Assert-SDPath $databaseCa.Value
             GrantAncestorMetadata $ca $identity
             $caAcl=Get-Acl -LiteralPath $ca
             $caAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($identity,'Read','Allow'))

@@ -116,7 +116,7 @@ TXT
   fi
   [ -n "$host" ] && [ -n "$usuario" ] && [ -n "$clave" ] || falla "La URI está incompleta."
   clave_cs="${clave//\"/\"\"}"   # comillas dentro de la cadena de conexión
-  conexion="Host=$host;Port=$puerto;Database=$base;Username=$usuario;Password=\"$clave_cs\";SSL Mode=Require;Timeout=30"
+  conexion="Host=$host;Port=$puerto;Database=$base;Username=$usuario;Password=\"$clave_cs\";SSL Mode=Require;Channel Binding=Disable;Timeout=30;Command Timeout=120;Keepalive=30;Maximum Pool Size=4;Minimum Pool Size=0;Connection Idle Lifetime=60"
   umask 077
   {
     echo "# Configuración local de SistemaDocs (privada: contiene la contraseña de la base)."

@@ -92,7 +92,9 @@ function Get-DistributionInitialInput {
         @('Institution','Nombre de la primera institución','text'))
     if ($profile.Profile -eq 'Laboratorio local') {
         $tls = @{WebUrl='https://localhost:7443'; ApiUrl='https://localhost:7444'; Bind='127.0.0.1'}
-        $engine = @{Engine='MySQL dedicado de SistemaDocs'; ConfirmEmpty=$true}
+        $engine = Show-DistributionForm 'SistemaDocs · Base de datos' 'MySQL dedicado instala un servicio de MySQL en esta máquina con una base vacía. Supabase usa una base PostgreSQL en la nube, nueva o con datos de SistemaDocs.' (
+            ,@('Engine','Base de datos',@('MySQL dedicado de SistemaDocs',$supabaseEngine)))
+        $engine.ConfirmEmpty = $true
     } else {
         $tls = Show-DistributionForm 'SistemaDocs · HTTPS institucional' 'Indica los orígenes que usarán los clientes y un PFX válido para ambos. Windows debe confiar en la CA.' @(
         @('WebUrl','Origen HTTPS de la Web','text'),
@@ -100,12 +102,25 @@ function Get-DistributionInitialInput {
         @('Bind','Dirección IPv4 de escucha','text','127.0.0.1'),
         @('Pfx','Ruta absoluta del PFX','text'),
         @('PfxPassword','Contraseña del PFX','secret'))
-        $engine = Show-DistributionForm 'SistemaDocs · MySQL' 'La opción dedicada instala un servicio de MySQL en esta máquina y prepara una base vacía. Con un servidor de TI, autoriza el uso exclusivo de una base nueva y vacía.' @(
-            @('Engine','Base de datos',@('MySQL dedicado de SistemaDocs','MySQL gestionado por TI')),
+        $engine = Show-DistributionForm 'SistemaDocs · Base de datos' 'La opción dedicada instala un servicio de MySQL en esta máquina y prepara una base vacía. Con un servidor de TI, autoriza el uso exclusivo de una base nueva y vacía. Con Supabase, la autorización solo aplica si eliges una base vacía.' @(
+            @('Engine','Base de datos',@('MySQL dedicado de SistemaDocs','MySQL gestionado por TI',$supabaseEngine)),
             @('ConfirmEmpty','Autorizo inicializar una base exclusiva vacía','check'))
     }
-    if (-not $engine.ConfirmEmpty) { throw 'Se requiere autorización para inicializar una base exclusiva vacía.' }
     $db = @{}
+    if ($engine.Engine -eq $supabaseEngine) {
+        $downloads = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads\prod-ca-2021.crt'
+        $supabase = Show-DistributionForm 'SistemaDocs · Supabase' 'En Supabase: Connect > Session pooler (URI) y Project Settings > Database > SSL Configuration > Download certificate. Elige si la base ya tiene datos de SistemaDocs o si está vacía.' @(
+            @('SupabaseMode','Uso de la base',@($supabaseConnect,$supabaseFresh)),
+            @('SupabaseUri','URI de Session pooler (postgresql://...)','text'),
+            @('RuntimePassword','Contraseña de la base','secret'),
+            @('SupabaseCa','Ruta del certificado de Supabase (.crt)','text',$downloads))
+        $db = ConvertFrom-DistributionSupabaseUri $supabase.SupabaseUri
+        $db.SupabaseMode = $supabase.SupabaseMode
+        $db.RuntimePassword = $supabase.RuntimePassword
+        $db.SupabaseCa = $supabase.SupabaseCa.Trim().Trim('"')
+        if ($db.SupabaseMode -eq $supabaseConnect) { $engine.ConfirmEmpty = $true }
+    }
+    if (-not $engine.ConfirmEmpty) { throw 'Se requiere autorización para inicializar una base exclusiva vacía.' }
     if ($engine.Engine -eq 'MySQL gestionado por TI') {
         $db = Show-DistributionForm 'SistemaDocs · MySQL de TI' 'Proporciona la base vacía, dos cuentas dedicadas y, para MySQL remoto, la CA en formato PEM.' @(
         @('DbHost','Servidor MySQL','text','127.0.0.1'),
@@ -116,6 +131,10 @@ function Get-DistributionInitialInput {
         @('RuntimePassword','Contraseña de operación','secret'),
         @('MigrationUser','Usuario de migración','text'),
         @('MigrationPassword','Contraseña de migración','secret'))
+    }
+    if ($db['SupabaseMode'] -eq $supabaseConnect) {
+        # La base ya tiene cuentas: no se crea administrador ni institución.
+        return $profile + $site + $tls + $engine + $db
     }
     $admin = Show-DistributionForm 'SistemaDocs · Administrador inicial' 'La cuenta tiene acceso global. Usa 12 caracteres o más, con mayúscula, minúscula, número y símbolo. El sistema exigirá cambiar la contraseña temporal al ingresar.' @(
         @('AdminEmail','Correo del administrador','text'),

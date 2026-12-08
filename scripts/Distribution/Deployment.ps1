@@ -12,19 +12,38 @@ function Assert-DistributionInput($Data, [switch]$BeforeDatabase) {
         catch { throw 'Los puertos HTTPS deben estar disponibles en la dirección de escucha.' }
         finally { $socket.Stop() }
     }
-    if ($Data.Mode -notin @('Independiente','Central') -or $Data.Institution.Trim().Length -notin (1..200) -or
-        -not $Data.ConfirmGlobal -or $Data.AdminPassword -cne $Data.RepeatPassword -or $Data.AdminPassword.Length -lt 12) {
-        throw 'Revisa modalidad, nombre, confirmación del acceso global y coincidencia de contraseña (mínimo 12 caracteres).'
-    }
-    if ($Data.AdminEmail -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$' -or $Data.AdminEmail.Length -gt 254) { throw 'Indica un correo válido.' }
-    if ($Data.AdminPassword -cnotmatch '[a-z]' -or $Data.AdminPassword -cnotmatch '[A-Z]' -or
-        $Data.AdminPassword -notmatch '[0-9]' -or $Data.AdminPassword -notmatch '[^A-Za-z0-9]') {
-        throw 'La contraseña temporal debe incluir mayúscula, minúscula, número y símbolo.'
+    $supabase = Test-DistributionSupabase $Data
+    $connectExisting = $supabase -and $Data['SupabaseMode'] -eq $supabaseConnect
+    if ($Data.Mode -notin @('Independiente','Central')) { throw 'Revisa la modalidad.' }
+    if (-not $connectExisting) {
+        if ($Data.Institution.Trim().Length -notin (1..200) -or
+            -not $Data.ConfirmGlobal -or $Data.AdminPassword -cne $Data.RepeatPassword -or $Data.AdminPassword.Length -lt 12) {
+            throw 'Revisa modalidad, nombre, confirmación del acceso global y coincidencia de contraseña (mínimo 12 caracteres).'
+        }
+        if ($Data.AdminEmail -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$' -or $Data.AdminEmail.Length -gt 254) { throw 'Indica un correo válido.' }
+        if ($Data.AdminPassword -cnotmatch '[a-z]' -or $Data.AdminPassword -cnotmatch '[A-Z]' -or
+            $Data.AdminPassword -notmatch '[0-9]' -or $Data.AdminPassword -notmatch '[^A-Za-z0-9]') {
+            throw 'La contraseña temporal debe incluir mayúscula, minúscula, número y símbolo.'
+        }
     }
     if ($BeforeDatabase) {
         Assert-DistributionCertificate $Data.Pfx $Data.PfxPassword @($api,$web) -Lab:($Data.Profile -eq 'Laboratorio local')
         return
     }
+    if ($supabase) {
+        $null = Get-DistributionDatabase $Data.Database -Supabase
+        if ($Data.DbHost -notmatch '^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$' -or $Data.DbPort -notmatch '^[0-9]{1,5}$' -or
+            [int]$Data.DbPort -lt 1 -or [int]$Data.DbPort -gt 65535 -or $Data.RuntimeUser -notmatch '^[A-Za-z0-9_.-]{1,63}$' -or
+            [string]::IsNullOrWhiteSpace($Data.RuntimePassword)) {
+            throw 'Revisa la URI de Supabase y la contraseña de la base.'
+        }
+        $caFile = Assert-SDPath $Data.SupabaseCa
+        if (-not (Test-Path -LiteralPath $caFile -PathType Leaf)) {
+            throw 'No se encontró el certificado de Supabase. Descárgalo en Project Settings > Database > SSL Configuration.'
+        }
+        try { $caCertificate = [Security.Cryptography.X509Certificates.X509Certificate2]::new($caFile); $caCertificate.Dispose() }
+        catch { throw 'El certificado de Supabase no es válido. Descárgalo de nuevo desde Supabase.' }
+    } else {
     $null = Get-DistributionDatabase $Data.Database
     if ($Data.DbHost -notmatch '^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$' -or $Data.DbPort -notmatch '^[0-9]{1,5}$' -or
         [int]$Data.DbPort -lt 1 -or [int]$Data.DbPort -gt 65535 -or $Data.RuntimeUser -notmatch '^sd_[a-z0-9_]{1,29}$' -or
@@ -34,6 +53,7 @@ function Assert-DistributionInput($Data, [switch]$BeforeDatabase) {
     }
     if ($Data.DbHost -ne '127.0.0.1' -and -not (Test-Path -LiteralPath (Assert-SDPath $Data.MySqlCa) -PathType Leaf)) {
         throw 'MySQL remoto requiere el archivo de CA en PEM.'
+    }
     }
     $fonts = [Environment]::GetFolderPath('Fonts')
     foreach ($font in @('arial.ttf','arialbd.ttf','ariali.ttf','arialbi.ttf','times.ttf','timesbd.ttf','timesi.ttf','timesbi.ttf')) {
@@ -58,6 +78,25 @@ function Invoke-DistributionFresh($Data, [string]$Release, [string]$Browser, [st
         $null = New-SDPrivateDirectory (Join-Path $dataRoot $directory)
     }
     [IO.File]::Copy((Assert-SDPath $Data.Pfx), (Join-Path $dataRoot 'Private/server.pfx'), $false)
+    if (Test-DistributionSupabase $Data) {
+        [IO.File]::Copy((Assert-SDPath $Data.SupabaseCa), (Join-Path $dataRoot 'Private/supabase-ca.crt'), $true)
+        $null = Initialize-DistributionConfig $Data $Release $Browser $Config
+        $apiConfig = Join-Path $Config 'Api.sdc'
+        if ($Data['SupabaseMode'] -eq $supabaseFresh) {
+            # Supabase no admite bases sd_ propias: --sd-managed-postgres permite el alta en "postgres" (esquema sistemadocs).
+            $managedFlag = @(if ($Data.Database -ceq 'postgres') { '--sd-managed-postgres' })
+            Invoke-DistributionApi $Release $apiConfig (@('--sd-migrate-empty') + $managedFlag)
+            $bootstrap = @{
+                SISTEMADOCS_BOOTSTRAP_EMAIL = $Data.AdminEmail
+                SISTEMADOCS_BOOTSTRAP_PASSWORD = $Data.AdminPassword
+                SISTEMADOCS_BOOTSTRAP_INSTITUTION = $Data.Institution
+            }
+            Invoke-DistributionApi $Release $apiConfig (@('--sd-bootstrap-installation','--confirm-global-access') + $managedFlag) $bootstrap
+        }
+        # Con una base existente solo se comprueba que el esquema coincide con esta versión; no se escribe nada.
+        Invoke-DistributionApi $Release $apiConfig @('--sd-check-schema')
+        return
+    }
     $ca = Join-Path $dataRoot 'Private/mysql-ca.pem'
     if ($Data.DbHost -ne '127.0.0.1') { [IO.File]::Copy((Assert-SDPath $Data.MySqlCa), $ca, $false) }
     $adminConfig = Join-Path $dataRoot 'Private/migrate.sdc'
@@ -108,6 +147,17 @@ function Backup-Distribution($Data, [string]$PreviousRelease, [string]$PreviousI
     } finally {
         if (Test-Path -LiteralPath $backupConfig) { Remove-Item -LiteralPath $backupConfig -Force }
     }
+}
+
+# Con Supabase la base tiene sus propios respaldos en la nube; aquí se copian los archivos y las claves locales.
+function Backup-DistributionFiles([string]$PreviousId) {
+    $target = Join-Path $dataRoot "Backups/archivos-$PreviousId-$([DateTime]::UtcNow.ToString('yyyyMMddHHmmss'))"
+    $null = New-SDPrivateDirectory (Join-Path $dataRoot 'Backups')
+    foreach ($folder in @('Storage','Keys')) {
+        $source = Join-Path $dataRoot $folder
+        if (Test-Path -LiteralPath $source) { Copy-SDTree $source (Join-Path $target $folder) }
+    }
+    Write-DistributionStatus 'Respaldo de archivos y claves copiado. La base de Supabase se respalda en Supabase.'
 }
 
 function Save-DistributionState($State) {

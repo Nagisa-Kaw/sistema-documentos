@@ -168,7 +168,7 @@ try {
                 if (Get-DistributionService $component $release $config) { throw 'El servicio sigue registrado.' }
             }
         }
-        if ($switching -and -not $managed) { $backupInput = Get-DistributionBackupInput }
+        if ($switching -and -not $managed -and -not (Test-DistributionSupabase $data)) { $backupInput = Get-DistributionBackupInput }
     }
 
     $markerValue = if ($fresh -and $managed) { "managed:$($packageInfo.Id)" } else { $packageInfo.Id }
@@ -214,7 +214,8 @@ try {
                 $recoverOld = $true
                 $phase = 'Respaldo verificado antes de actualizar'
                 Stop-DistributionServices $previousRelease $previousConfig
-                Backup-Distribution $data $previousRelease $state.Id $backupInput
+                if (Test-DistributionSupabase $data) { Backup-DistributionFiles $state.Id }
+                else { Backup-Distribution $data $previousRelease $state.Id $backupInput }
                 Remove-DistributionServices $previousRelease $previousConfig
             }
         }

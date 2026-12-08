@@ -9,11 +9,35 @@ function Get-DistributionOrigin([string]$Value) {
     return $uri
 }
 
-function Get-DistributionDatabase([string]$Database) {
+$supabaseEngine = 'Supabase (PostgreSQL en la nube)'
+$supabaseConnect = 'Conectar a una base que ya tiene datos de SistemaDocs'
+$supabaseFresh = 'Base vacía: crear las tablas y el administrador'
+
+function Test-DistributionSupabase($Data) {
+    return ($Data -is [hashtable] -and $Data['Engine'] -eq $supabaseEngine) -or
+        ($Data -isnot [hashtable] -and $Data.PSObject.Properties['Engine'] -and $Data.Engine -eq $supabaseEngine)
+}
+
+function Get-DistributionDatabase([string]$Database, [switch]$Supabase) {
+    # Supabase solo expone la base administrada "postgres"; las tablas viven en el esquema dedicado "sistemadocs".
+    if ($Supabase -and $Database -ceq 'postgres') { return $Database }
     if ($Database -cnotmatch '^sd_[a-z0-9_]{1,56}$') {
         throw 'La base exclusiva debe comenzar por sd_ y usar minúsculas, números o guion bajo.'
     }
     return $Database
+}
+
+# Convierte la URI de Supabase (Connect > Session pooler) en los campos de base del instalador.
+function ConvertFrom-DistributionSupabaseUri([string]$Uri) {
+    $match = [regex]::Match($Uri.Trim(), '^postgres(?:ql)?://(?<u>[^:@/\s]+)(?::[^@\s]*)?@(?<h>[^:/?\s]+)(?::(?<p>\d{1,5}))?(?:/(?<d>[^?\s]*))?(?:\?\S*)?$')
+    if (-not $match.Success) { throw 'Indica la URI de Supabase que empieza con postgresql:// (Connect > Session pooler).' }
+    $database = if ($match.Groups['d'].Value) { [Uri]::UnescapeDataString($match.Groups['d'].Value) } else { 'postgres' }
+    return @{
+        DbHost = $match.Groups['h'].Value
+        DbPort = $(if ($match.Groups['p'].Value) { $match.Groups['p'].Value } else { '5432' })
+        Database = $database
+        RuntimeUser = [Uri]::UnescapeDataString($match.Groups['u'].Value)
+    }
 }
 
 function Assert-DistributionCertificate([string]$Path, [string]$Password, [Uri[]]$Origins, [switch]$Lab) {
@@ -43,6 +67,24 @@ function Assert-DistributionCertificate([string]$Path, [string]$Password, [Uri[]
 
 function New-DistributionConnection($InputData, [string]$User, [string]$Password, [string]$CaPath) {
     $connection = [Data.Common.DbConnectionStringBuilder]::new()
+    if (Test-DistributionSupabase $InputData) {
+        # Npgsql. Producción exige VerifyFull con la CA de Supabase. Pool pequeño para el límite de conexiones del plan.
+        $connection['Host'] = $InputData.DbHost
+        $connection['Port'] = [int]$InputData.DbPort
+        $connection['Database'] = Get-DistributionDatabase $InputData.Database -Supabase
+        $connection['Username'] = $User
+        $connection['Password'] = $Password
+        $connection['SSL Mode'] = 'VerifyFull'
+        $connection['Root Certificate'] = $CaPath
+        $connection['Channel Binding'] = 'Disable'
+        $connection['Timeout'] = 30
+        $connection['Command Timeout'] = 120
+        $connection['Keepalive'] = 30
+        $connection['Maximum Pool Size'] = 6
+        $connection['Minimum Pool Size'] = 0
+        $connection['Connection Idle Lifetime'] = 60
+        return $connection.ConnectionString
+    }
     $connection['Server'] = $InputData.DbHost
     $connection['Port'] = [int]$InputData.DbPort
     $connection['Database'] = Get-DistributionDatabase $InputData.Database
@@ -111,7 +153,15 @@ function New-DistributionSettings($Data, [string]$DataRoot, [string]$Release, [s
         'Rendering:ExecutablePath' = Join-Path $Release $Browser
         'Operations:LogDirectory' = Join-Path $DataRoot 'Logs/Api'
         'Operations:ServiceName' = 'SistemaDocumentos-Distribucion.Api'
-        'ConnectionStrings:DefaultConnection' = New-DistributionConnection $Data $Data.RuntimeUser $Data.RuntimePassword (Join-Path $DataRoot 'Private/mysql-ca.pem')
+    }
+    if (Test-DistributionSupabase $Data) {
+        $ca = Join-Path $DataRoot 'Private/supabase-ca.crt'
+        $api['Database:Provider'] = 'PostgreSql'
+        $api['ConnectionStrings:DefaultConnection'] = New-DistributionConnection $Data $Data.RuntimeUser $Data.RuntimePassword $ca
+        $api['Operations:DatabaseCaPath'] = $ca
+    } else {
+        $api['ConnectionStrings:DefaultConnection'] = New-DistributionConnection $Data $Data.RuntimeUser $Data.RuntimePassword (Join-Path $DataRoot 'Private/mysql-ca.pem')
+        if ($Data.DbHost -ne '127.0.0.1') { $api['Operations:MySqlCaPath'] = Join-Path $DataRoot 'Private/mysql-ca.pem' }
     }
     $web = $base + @{
         urls = "https://$($Data.Bind):$($webOrigin.Port)"
@@ -120,7 +170,6 @@ function New-DistributionSettings($Data, [string]$DataRoot, [string]$Release, [s
         'Operations:LogDirectory' = Join-Path $DataRoot 'Logs/Web'
         'Operations:ServiceName' = 'SistemaDocumentos-Distribucion.Web'
     }
-    if ($Data.DbHost -ne '127.0.0.1') { $api['Operations:MySqlCaPath'] = Join-Path $DataRoot 'Private/mysql-ca.pem' }
     return @{ Api = $api; Web = $web }
 }
 
