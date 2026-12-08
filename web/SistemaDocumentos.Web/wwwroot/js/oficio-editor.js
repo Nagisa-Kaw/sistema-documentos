@@ -2,6 +2,7 @@
     "use strict";
     const root = document.getElementById("templateEditor"); if (root?.dataset.editorMode !== "oficio-v1") return;
     const $ = id => document.getElementById(id), key = "sistema-documentos.oficios.v1", Delta = Quill.import("delta"), Parchment = Quill.import("parchment");
+    window.DocumentoLayout?.fillFontSelect($("oficioFont")); window.DocumentoLayout?.ensureFonts().catch(() => {});
     for (const [name, style] of [["lineHeight", "line-height"], ["spaceBefore", "margin-top"], ["spaceAfter", "margin-bottom"]]) {
         class NumericBlockStyle extends Parchment.StyleAttributor {
             add(node, value) {

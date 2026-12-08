@@ -2293,9 +2293,15 @@
         });
     };
 
+    // Las fuentes incluidas se cargan antes de dibujar para que Fabric mida el texto con la fuente real.
+    const startEditor = () => {
+        const layout = window.DocumentoLayout;
+        layout?.fillFontSelect(document.getElementById("propertyFontFamily"));
+        (layout ? layout.ensureFonts().catch(() => {}) : Promise.resolve()).finally(initializeEditor);
+    };
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initializeEditor);
+        document.addEventListener("DOMContentLoaded", startEditor);
     } else {
-        initializeEditor();
+        startEditor();
     }
 })();

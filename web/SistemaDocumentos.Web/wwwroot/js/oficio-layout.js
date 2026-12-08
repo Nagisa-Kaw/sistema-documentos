@@ -42,7 +42,7 @@
         if (d.editorMode !== mode || !d.oficio?.body?.ops || !Array.isArray(d.oficio.body.ops)) throw Error("JSON de oficio no válido.");
         if (d.canvas.objects.some(o => !["firmante", "institutionLogo"].includes(o.data?.kind))) throw Error("Los elementos visuales libres pertenecen al editor visual, no al cuerpo del oficio.");
         const o = d.oficio;
-        if (!["Arial", "Times New Roman"].includes(o.fontFamily) || !(o.fontSize >= 8 && o.fontSize <= 24) || !(o.lineHeight >= 1 && o.lineHeight <= 2)) throw Error("Fuente o interlineado no válidos.");
+        if (!DocumentoLayout.isAllowedFont(o.fontFamily) || !(o.fontSize >= 8 && o.fontSize <= 24) || !(o.lineHeight >= 1 && o.lineHeight <= 2)) throw Error("Fuente o interlineado no válidos.");
         for (const key of ["top", "bottom", "left", "right"]) DocumentoLayout.finite(o.margins[key], 18, 144, "Margen");
         if (d.pageWidth - o.margins.left - o.margins.right < 120 || d.pageHeight - o.margins.top - o.margins.bottom < 180) throw Error("La página no tiene espacio suficiente entre márgenes.");
         if (o.body.ops.length > 4000 || o.body.ops.reduce((n, op) => n + (typeof op.insert === "string" ? op.insert.length : 1), 0) > 100000) throw Error("El cuerpo excede el límite permitido.");
@@ -115,7 +115,7 @@
     };
     async function render(prepared, host) {
         const d = validate(prepared.disenoResuelto), o = d.oficio, f = o.fields;
-        await document.fonts.ready;
+        await DocumentoLayout.ensureFonts([o.fontFamily, ...DocumentoLayout.usedFonts(d.canvas)]);
         if (!DocumentoLayout.hasFont(o.fontFamily)) throw Error("La fuente del oficio no está disponible; no se sustituirá silenciosamente.");
         const owner = host.ownerDocument;
         if (owner !== document) throw Error("El paginador debe ejecutarse en el documento de destino.");

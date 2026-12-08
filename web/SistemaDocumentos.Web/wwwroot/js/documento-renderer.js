@@ -48,7 +48,7 @@
         updateQrSources(snapshot.canvas?.objects, prepared.urlValidacion);
         const width = Number(snapshot.pageWidth || prepared.anchoPt);
         const height = Number(snapshot.pageHeight || prepared.altoPt);
-        await document.fonts.ready;
+        await (window.DocumentoLayout ? window.DocumentoLayout.ensureFonts(window.DocumentoLayout.usedFonts(snapshot)) : document.fonts.ready);
         const output = new window.fabric.StaticCanvas(document.createElement("canvas"), { width, height });
         try {
             await output.loadFromJSON(snapshot.canvas);

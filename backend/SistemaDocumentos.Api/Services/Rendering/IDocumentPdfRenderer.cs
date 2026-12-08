@@ -21,5 +21,5 @@ public sealed class RenderingOptions
     public int QueueTimeoutSeconds { get; set; } = 30;
     // Ruta administrativa opcional; jamás proviene de requests ni JSON de plantillas.
     public string ExecutablePath { get; set; } = "";
-    public string[] AllowedFonts { get; set; } = ["Arial", "Times New Roman"];
+    public string[] AllowedFonts { get; set; } = [.. FontCatalog.Names];
 }
