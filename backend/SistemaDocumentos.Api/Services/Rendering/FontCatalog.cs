@@ -6,10 +6,24 @@ namespace SistemaDocumentos.Api.Services.Rendering;
 // como recursos (wwwroot/fonts, licencia OFL) y el renderer las inyecta como data: URLs, sin red.
 public static class FontCatalog
 {
-    public static readonly string[] SystemFonts = ["Arial", "Times New Roman"];
+    // Fuentes de Word/Windows: se usa la instalada; las que tienen sustituto libre con las mismas medidas
+    // lo traen incluido para Mac/Linux (local() primero, luego el archivo).
+    public static readonly string[] SystemFonts = ["Arial", "Arial Black", "Book Antiqua", "Bookman Old Style", "Calibri", "Calibri Light",
+        "Cambria", "Candara", "Century Gothic", "Comic Sans MS", "Consolas", "Constantia", "Corbel", "Courier New", "Franklin Gothic Medium",
+        "Garamond", "Georgia", "Gill Sans MT", "Impact", "Lucida Sans Unicode", "Palatino Linotype", "Segoe UI", "Tahoma", "Times New Roman",
+        "Trebuchet MS", "Verdana"];
     public static readonly string[] BundledFonts = ["Montserrat", "Open Sans", "Lato", "Roboto", "Merriweather", "Playfair Display",
         "EB Garamond", "Cinzel", "Great Vibes", "Dancing Script"];
     public static readonly string[] Names = [.. SystemFonts, .. BundledFonts];
+
+    // Familia → prefijo de sus archivos woff2 en wwwroot/fonts.
+    private static readonly Dictionary<string, string> Files = new(StringComparer.Ordinal)
+    {
+        ["Arial"] = "Arimo", ["Times New Roman"] = "Tinos", ["Courier New"] = "Cousine", ["Calibri"] = "Carlito", ["Cambria"] = "Caladea",
+        ["Georgia"] = "Gelasio", ["Montserrat"] = "Montserrat", ["Open Sans"] = "OpenSans", ["Lato"] = "Lato", ["Roboto"] = "Roboto",
+        ["Merriweather"] = "Merriweather", ["Playfair Display"] = "PlayfairDisplay", ["EB Garamond"] = "EBGaramond", ["Cinzel"] = "Cinzel",
+        ["Great Vibes"] = "GreatVibes", ["Dancing Script"] = "DancingScript"
+    };
 
     public static bool IsAllowed(string? font) => font is not null && Names.Contains(font, StringComparer.Ordinal);
 
@@ -20,7 +34,7 @@ public static class FontCatalog
     public static IReadOnlyDictionary<string, string> DataUrls(IEnumerable<string> fonts)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var font in fonts.Distinct(StringComparer.Ordinal).Where(f => BundledFonts.Contains(f, StringComparer.Ordinal)))
+        foreach (var font in fonts.Distinct(StringComparer.Ordinal).Where(Files.ContainsKey))
             foreach (var (file, url) in cache.GetOrAdd(font, Load)) result[file] = url;
         return result;
     }
@@ -28,7 +42,7 @@ public static class FontCatalog
     private static IReadOnlyDictionary<string, string> Load(string font)
     {
         var assembly = typeof(FontCatalog).Assembly;
-        var slug = Prefix + font.Replace(" ", "", StringComparison.Ordinal) + "-";
+        var slug = Prefix + Files[font] + "-";
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith(slug, StringComparison.Ordinal) && n.EndsWith(".woff2", StringComparison.Ordinal)))
         {
