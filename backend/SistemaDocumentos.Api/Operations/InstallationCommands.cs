@@ -29,7 +29,11 @@ public static class InstallationCommands
         using var scope = services.CreateScope();
         scope.ServiceProvider.GetRequiredService<InstitutionAccessScope>().ForQueueMaintenance();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        if ((migrateEmpty || bootstrapInstallation) &&
+        // Supabase only exposes its managed "postgres" database; the app keeps its tables in the
+        // dedicated "sistemadocs" schema there. Allowed only with an explicit flag.
+        var managedPostgres = args.Contains("--sd-managed-postgres") && db.Database.IsNpgsql() &&
+            db.Database.GetDbConnection().Database == "postgres";
+        if ((migrateEmpty || bootstrapInstallation) && !managedPostgres &&
             !Regex.IsMatch(db.Database.GetDbConnection().Database, @"\Asd_[a-z0-9_]{1,56}\z", RegexOptions.CultureInvariant))
             throw new InvalidOperationException("El alta inicial requiere una base exclusiva con prefijo sd_.");
         if (checkSchema)
