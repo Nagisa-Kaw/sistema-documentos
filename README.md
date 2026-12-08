@@ -17,15 +17,15 @@ Centralizar la emisión, consulta y validación de documentos institucionales me
 
 Consulta la [guía de instalación y administración](docs/distribucion-windows-1.0.md) para el instalador de servidor y las modalidades independiente y central.
 
-## Instalación en Mac (desarrollo)
+## Instalación en Mac
 
-Un solo comando en la Terminal instala todo lo necesario (Homebrew, Git, PowerShell, el .NET SDK exacto de `global.json`, ASP.NET Core Runtime 8 y el Chromium de los PDF), clona el repo, compila y guarda la conexión a Supabase con `dotnet user-secrets`:
+Un solo comando en la Terminal instala todo en el usuario (sin Homebrew ni contraseña de administrador): descarga el código de la rama `feature/supabase-migration`, instala .NET, compila, baja el Chromium de los PDF, pide la conexión de Supabase y deja `SistemaDocs.command` en el Escritorio.
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Nagisa-Kaw/sistema-documentos/develop/scripts/mac/instalar-mac.sh)"
+curl -fsSL https://raw.githubusercontent.com/Nagisa-Kaw/sistema-documentos/feature/supabase-migration/scripts/mac/instalar.sh | bash
 ```
 
-Pide la cadena del *Session pooler* de Supabase, el certificado `prod-ca-2021.crt` y la contraseña de la base (no se guarda en el repo). Al terminar, el comando `sistemadocs` arranca la API y la web en `http://localhost:5161`. Para una base de pruebas local en vez de Supabase: `SD_BASE=mysql`. Detalles en [`scripts/mac/instalar-mac.sh`](scripts/mac/instalar-mac.sh).
+Detalles en `docs/instalacion-mac.md` de esa rama.
 
 ## Flujo de trabajo
 
